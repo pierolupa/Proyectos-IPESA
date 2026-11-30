@@ -2438,3 +2438,73 @@ describe('Recordatorio de las 6 p. m.', () => {
     expect((await sinSesion().get('/cron/recordatorio')).status).toBe(401);
   });
 });
+
+describe('comunicados', () => {
+  const comercial = () => como({ nombre: 'Lucia', rol: ROLES.COMERCIAL });
+  const encargado = () => como({ nombre: 'Encargado Lima', rol: ROLES.SUB_ADMINISTRADOR });
+  const vigente = {
+    id: 'a1', imagen_url: 'drive:img1', publicado_por: 'Admin', fecha_publicacion: '2026-11-30T10:00:00.000Z', hasta: '', _row: 2,
+  };
+  const vencido = { ...vigente, id: 'b2', imagen_url: 'drive:img2', hasta: '2020-01-01', _row: 3 };
+
+  beforeEach(() => {
+    repo.listarComunicados.mockResolvedValue([vigente, vencido]);
+    repo.agregarComunicado.mockResolvedValue();
+    repo.eliminarComunicado.mockResolvedValue();
+  });
+
+  it('el comercial ve solo los vigentes; el panel, todos', async () => {
+    const res = await comercial().get('/comunicados');
+    expect(res.status).toBe(200);
+    expect(res.body.map((c) => c.id)).toEqual(['a1']);
+    expect(res.body[0].imagen_url).toBeUndefined();
+    const panel = await request().get('/comunicados');
+    expect(panel.body.map((c) => [c.id, c.vigente])).toEqual([['a1', true], ['b2', false]]);
+  });
+
+  it('sin comunicados, la lista viene vacía', async () => {
+    repo.listarComunicados.mockResolvedValue([]);
+    const res = await comercial().get('/comunicados');
+    expect(res.body).toEqual([]);
+  });
+
+  it('el administrador o el encargado publican uno nuevo; el comercial no', async () => {
+    fotos.guardarFoto.mockResolvedValue('drive:nuevo');
+    const res = await encargado().post('/comunicados').send({ imagen: FOTO_PRUEBA, hasta: '2026-12-31' });
+    expect(res.status).toBe(201);
+    expect(fotos.guardarFoto).toHaveBeenCalledWith(expect.stringMatching(/^COMUNICADO_/), FOTO_PRUEBA);
+    expect(repo.agregarComunicado).toHaveBeenCalledWith(expect.objectContaining({
+      imagen_url: 'drive:nuevo', publicado_por: 'Encargado Lima', hasta: '2026-12-31',
+    }));
+    const prohibido = await comercial().post('/comunicados').send({ imagen: FOTO_PRUEBA });
+    expect(prohibido.status).toBe(403);
+    const sinImagen = await request().post('/comunicados').send({});
+    expect(sinImagen.status).toBe(400);
+    const malaFecha = await request().post('/comunicados').send({ imagen: FOTO_PRUEBA, hasta: '31/12' });
+    expect(malaFecha.status).toBe(400);
+  });
+
+  it('si Drive no guarda la imagen, no se publica', async () => {
+    fotos.guardarFoto.mockRejectedValue(new Error('timeout'));
+    const res = await request().post('/comunicados').send({ imagen: FOTO_PRUEBA });
+    expect(res.status).toBe(503);
+    expect(repo.agregarComunicado).not.toHaveBeenCalled();
+  });
+
+  it('se puede eliminar (también su imagen); el comercial no puede', async () => {
+    fotos.eliminarFoto.mockResolvedValue();
+    const res = await request().delete('/comunicados/a1');
+    expect(res.status).toBe(204);
+    expect(repo.eliminarComunicado).toHaveBeenCalledWith(2);
+    expect(fotos.eliminarFoto).toHaveBeenCalledWith('drive:img1');
+    expect((await comercial().delete('/comunicados/a1')).status).toBe(403);
+    expect((await request().delete('/comunicados/zz')).status).toBe(404);
+  });
+
+  it('la imagen de un comunicado vencido ya no se le muestra al comercial', async () => {
+    fotos.enviarFoto.mockImplementation(async (_url, res) => res.send('img'));
+    expect((await comercial().get('/comunicados/a1/imagen')).status).toBe(200);
+    expect(fotos.enviarFoto).toHaveBeenCalledWith('drive:img1', expect.anything());
+    expect((await comercial().get('/comunicados/b2/imagen')).status).toBe(404);
+  });
+});

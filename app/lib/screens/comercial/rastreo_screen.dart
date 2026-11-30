@@ -11,6 +11,7 @@ import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/escena_ruta.dart';
 import '../../widgets/temporada.dart';
+import '../../widgets/comunicados.dart';
 import 'abrir_guia.dart';
 import 'rastreo_resultados_screen.dart';
 
@@ -235,6 +236,14 @@ class _RastreoScreenState extends State<RastreoScreen> {
                 // En pantallas anchas la marca va grande en la esquina superior
                 // izquierda; en las demás, sobre el saludo.
                 final marcaEnEsquina = ancho >= 1000;
+                // Los comunicados van en la columna de la izquierda si hay
+                // lugar; si no, como una franja sobre el buscador.
+                final anchoComunicados = math.min(
+                  300.0,
+                  (ancho - 560) / 2 - 72,
+                );
+                final comunicadosAlCostado =
+                    marcaEnEsquina && anchoComunicados >= 200;
                 Widget cabecera({
                   bool conBarra = true,
                   bool conSaludo = true,
@@ -355,7 +364,22 @@ class _RastreoScreenState extends State<RastreoScreen> {
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 16,
                                           ),
-                                          child: tarjeta,
+                                          child: comunicadosAlCostado
+                                              ? tarjeta
+                                              : Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: [
+                                                    const TarjetaComunicados(
+                                                      compacta: true,
+                                                      margen: EdgeInsets.only(
+                                                        bottom: 12,
+                                                      ),
+                                                    ),
+                                                    tarjeta,
+                                                  ],
+                                                ),
                                         ),
                                       ),
                                     ),
@@ -390,6 +414,15 @@ class _RastreoScreenState extends State<RastreoScreen> {
                                     ),
                                     const SizedBox(height: 14),
                                     EsloganRpa(tamano: 20, claro: claro),
+                                    // Los comunicados del equipo, a un
+                                    // costado del buscador.
+                                    if (comunicadosAlCostado) ...[
+                                      const SizedBox(height: 28),
+                                      SizedBox(
+                                        width: anchoComunicados,
+                                        child: const TarjetaComunicados(),
+                                      ),
+                                    ],
                                   ],
                                 );
                               },

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
 import '../models/guia.dart';
@@ -700,6 +701,15 @@ class AppState extends ChangeNotifier {
     _sucursales = await _api.listarSucursales();
     notifyListeners();
   }
+
+  Future<List<Comunicado>> listarComunicados() => _api.listarComunicados();
+
+  Future<Uint8List> imagenComunicado(String id) => _api.imagenComunicado(id);
+
+  Future<Comunicado> publicarComunicado(Uint8List imagen, {String? hasta}) =>
+      _api.publicarComunicado(imagen, hasta: hasta);
+
+  Future<void> eliminarComunicado(String id) => _api.eliminarComunicado(id);
 
   Future<PlanArchivo> simularArchivo({String? hasta}) =>
       _api.simularArchivo(hasta: hasta);

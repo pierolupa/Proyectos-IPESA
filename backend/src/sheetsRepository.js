@@ -12,6 +12,9 @@ const {
   SUCURSALES_COLUMNS,
   SUCURSALES_SHEET_NAME,
   SUCURSALES_DATA_RANGE,
+  COMUNICADOS_COLUMNS,
+  COMUNICADOS_SHEET_NAME,
+  COMUNICADOS_DATA_RANGE,
   letraColumna,
 } = require('./columns');
 
@@ -835,6 +838,79 @@ async function eliminarSucursal(rowNumber) {
   });
 }
 
+// La pestaña "Comunicados" también se crea sola la primera vez.
+async function crearHojaComunicados(sheets, spreadsheetId) {
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [{ addSheet: { properties: { title: COMUNICADOS_SHEET_NAME } } }],
+    },
+  });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `${COMUNICADOS_SHEET_NAME}!A1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [COMUNICADOS_COLUMNS] },
+  });
+}
+
+/** Los comunicados publicados, del más nuevo al más antiguo. */
+async function listarComunicados() {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  let res;
+  try {
+    res = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: COMUNICADOS_DATA_RANGE,
+    });
+  } catch (err) {
+    if (!String(err.message).includes('Unable to parse range')) throw err;
+    await crearHojaComunicados(sheets, spreadsheetId);
+    return [];
+  }
+  return (res.data.values || [])
+    .map((row, i) => {
+      const [id = '', imagenUrl = '', por = '', fecha = '', hasta = ''] = row;
+      return {
+        id: String(id).trim(),
+        imagen_url: String(imagenUrl).trim(),
+        publicado_por: String(por).trim(),
+        fecha_publicacion: String(fecha).trim(),
+        hasta: String(hasta).trim(),
+        _row: i + 2,
+      };
+    })
+    .filter((c) => c.id && c.imagen_url)
+    .sort((a, b) => b.fecha_publicacion.localeCompare(a.fecha_publicacion));
+}
+
+async function agregarComunicado(c) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  // Que la pestaña exista antes de agregar la fila.
+  await listarComunicados();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: COMUNICADOS_DATA_RANGE,
+    valueInputOption: 'RAW',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: {
+      values: [[c.id, c.imagen_url, c.publicado_por, c.fecha_publicacion, c.hasta || '']],
+    },
+  });
+}
+
+/** Vacía la fila del comunicado (las filas vacías no se listan). */
+async function eliminarComunicado(rowNumber) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  await sheets.spreadsheets.values.clear({
+    spreadsheetId,
+    range: `${COMUNICADOS_SHEET_NAME}!A${rowNumber}:E${rowNumber}`,
+  });
+}
+
 /**
  * Lee las guías de las pestañas de archivo (solo lectura). Cada una tiene la
  * misma estructura que "Guias"; las guías devueltas llevan `_archivo` para
@@ -1144,6 +1220,9 @@ module.exports = {
   listarSucursales,
   guardarSucursal,
   eliminarSucursal,
+  listarComunicados,
+  agregarComunicado,
+  eliminarComunicado,
   rowToSucursal,
   listarGuias,
   invalidarCacheGuias,

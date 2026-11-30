@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
 import '../models/guia.dart';
@@ -257,6 +258,49 @@ class GuiasApi {
   Future<void> eliminarSucursal(String nombre) async {
     final res = await _client.delete(
       Uri.parse('$apiBaseUrl/sucursales/${Uri.encodeComponent(nombre)}'),
+    );
+    if (res.statusCode != 204) _lanzarError(res);
+  }
+
+  /// Los comunicados del equipo comercial (el comercial solo recibe los
+  /// vigentes; el panel, también los vencidos).
+  Future<List<Comunicado>> listarComunicados() async {
+    final res = await _client.get(Uri.parse('$apiBaseUrl/comunicados'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return (jsonDecode(res.body) as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .map(Comunicado.fromJson)
+        .where((c) => c.id.isNotEmpty)
+        .toList();
+  }
+
+  /// Los bytes de la imagen de un comunicado (es privada: pasa por la API).
+  Future<Uint8List> imagenComunicado(String id) async {
+    final res = await _client.get(
+      Uri.parse('$apiBaseUrl/comunicados/${Uri.encodeComponent(id)}/imagen'),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
+    return res.bodyBytes;
+  }
+
+  /// Publica un comunicado nuevo. [hasta]: último día en que se muestra
+  /// ("2026-12-31"), o null para que quede hasta que lo eliminen.
+  Future<Comunicado> publicarComunicado(
+    Uint8List imagen, {
+    String? hasta,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$apiBaseUrl/comunicados'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'imagen': _fotoJson(imagen), 'hasta': ?hasta}),
+    );
+    if (res.statusCode != 201) _lanzarError(res);
+    return Comunicado.fromJson(_decodeBody(res));
+  }
+
+  Future<void> eliminarComunicado(String id) async {
+    final res = await _client.delete(
+      Uri.parse('$apiBaseUrl/comunicados/${Uri.encodeComponent(id)}'),
     );
     if (res.statusCode != 204) _lanzarError(res);
   }

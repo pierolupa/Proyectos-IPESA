@@ -104,11 +104,13 @@ function aSuNombre(req, guias) {
 // El sub administrador hace lo mismo que el administrador con las guías,
 // pero solo con las de sus transportistas. Lo demás (registrar, sucursales,
 // archivo, regularización, fotos) no le toca. Ver solo, sí: Rastrear busca
-// cualquier guía.
+// cualquier guía. Los comunicados del equipo comercial sí los maneja (el
+// Encargado Lima los publica).
 const RUTA_GUIA = /^\/guias\/([^/]+)(?:\/|$)/;
 const NO_SON_GUIAS = new Set(['lote', 'regularizar', 'transportista']);
 app.use(async (req, res, next) => {
   if (req.usuario?.rol !== ROLES.SUB_ADMINISTRADOR || req.method === 'GET') return next();
+  if (/^\/comunicados(\/|$)/.test(req.path)) return next();
   try {
     const ruta = RUTA_GUIA.exec(req.path);
     const numero = ruta ? decodeURIComponent(ruta[1]) : null;
@@ -437,6 +439,97 @@ app.delete('/sucursales/:nombre', soloAdministrador, async (req, res, next) => {
       return res.status(404).json({ error: `Sucursal no encontrada: ${req.params.nombre}` });
     }
     await repo.eliminarSucursal(sucursal._row);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Comunicados para el equipo comercial (imágenes en Drive, datos en la
+// hoja "Comunicados"). Los publica y borra el administrador o el sub
+// administrador (Encargado); los demás solo ven los vigentes.
+const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** ¿Se sigue mostrando hoy (en Perú)? Sin "hasta", siempre. */
+function comunicadoVigente(c, ahora = Date.now()) {
+  return !c.hasta || c.hasta >= diaPeru(ahora);
+}
+
+function comunicadoPublico(c) {
+  return {
+    id: c.id,
+    publicado_por: c.publicado_por,
+    fecha_publicacion: c.fecha_publicacion,
+    hasta: c.hasta,
+    vigente: comunicadoVigente(c),
+  };
+}
+
+app.get('/comunicados', async (req, res, next) => {
+  try {
+    const todos = await repo.listarComunicados();
+    // El panel ve también los vencidos (para borrarlos); el resto, no.
+    const lista = esAdmin(req) ? todos : todos.filter((c) => comunicadoVigente(c));
+    res.json(lista.map(comunicadoPublico));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/comunicados/:id/imagen', async (req, res, next) => {
+  try {
+    const c = (await repo.listarComunicados()).find((x) => x.id === req.params.id);
+    if (!c || (!esAdmin(req) && !comunicadoVigente(c))) {
+      return res.status(404).json({ error: 'Ese comunicado ya no está publicado.' });
+    }
+    await fotos.enviarFoto(c.imagen_url, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/comunicados', soloAdministradores, async (req, res, next) => {
+  try {
+    const { imagen, hasta } = req.body || {};
+    if (!fotos.esFotoValida(imagen)) {
+      return res.status(400).json({ error: 'Falta la imagen del comunicado.' });
+    }
+    const hastaLimpio = String(hasta ?? '').trim();
+    if (hastaLimpio && !DIA_ISO.test(hastaLimpio)) {
+      return res.status(400).json({ error: 'La fecha "hasta" no es válida.' });
+    }
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    let url;
+    try {
+      url = await fotos.guardarFoto(`COMUNICADO_${id}`, imagen);
+    } catch (err) {
+      console.error(err);
+      return res.status(503).json({
+        error: 'No se pudo guardar la imagen en Google Drive. Inténtalo de nuevo.',
+      });
+    }
+    const comunicado = {
+      id,
+      imagen_url: url,
+      publicado_por: req.usuario?.nombre || '',
+      fecha_publicacion: new Date().toISOString(),
+      hasta: hastaLimpio,
+    };
+    await repo.agregarComunicado(comunicado);
+    res.status(201).json(comunicadoPublico(comunicado));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/comunicados/:id', soloAdministradores, async (req, res, next) => {
+  try {
+    const c = (await repo.listarComunicados()).find((x) => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: 'Ese comunicado ya no existe.' });
+    await repo.eliminarComunicado(c._row);
+    // La imagen va a la papelera de Drive; si falla, el comunicado igual
+    // queda quitado.
+    await fotos.eliminarFoto(c.imagen_url).catch((err) => console.error(err));
     res.status(204).end();
   } catch (err) {
     next(err);

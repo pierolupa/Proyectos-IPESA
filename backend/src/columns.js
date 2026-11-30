@@ -145,6 +145,17 @@ const SUCURSALES_DATA_RANGE = `${SUCURSALES_SHEET_NAME}!A2:${String.fromCharCode
   64 + SUCURSALES_COLUMNS.length,
 )}`;
 
+/**
+ * Hoja "Comunicados": los avisos (imágenes) que el administrador publica
+ * para el equipo comercial en Rastrear guía. Puede haber varios o ninguno;
+ * "hasta" (YYYY-MM-DD, opcional) es el último día en que se muestra.
+ */
+const COMUNICADOS_COLUMNS = ['id', 'imagen_url', 'publicado_por', 'fecha_publicacion', 'hasta'];
+const COMUNICADOS_SHEET_NAME = 'Comunicados';
+const COMUNICADOS_DATA_RANGE = `${COMUNICADOS_SHEET_NAME}!A2:${String.fromCharCode(
+  64 + COMUNICADOS_COLUMNS.length,
+)}`;
+
 const ROLES = Object.freeze({
   TRANSPORTISTA: 'transportista',
   ADMINISTRADOR: 'administrador',
@@ -174,6 +185,9 @@ module.exports = {
   SUCURSALES_COLUMNS,
   SUCURSALES_SHEET_NAME,
   SUCURSALES_DATA_RANGE,
+  COMUNICADOS_COLUMNS,
+  COMUNICADOS_SHEET_NAME,
+  COMUNICADOS_DATA_RANGE,
   ROLES,
   TRANSBORDO,
 };

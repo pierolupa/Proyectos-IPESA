@@ -1,3 +1,5 @@
+import 'comunicados_admin.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
@@ -53,6 +55,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'Transportistas',
     'Dashboard',
     'Sucursales',
+    'Comunicados',
   ];
 
   Future<void> _activarNotificaciones() async {
@@ -170,7 +173,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   0 => _PestanaGuias(ancha: ancha),
                   1 => const PestanaTransportistas(),
                   2 => const _PestanaDashboard(),
-                  _ => const _PestanaSucursales(),
+                  3 => const _PestanaSucursales(),
+                  _ => const PestanaComunicados(),
                 },
               ),
             ],
@@ -289,6 +293,7 @@ const _secciones = [
   (Icons.local_shipping_sharp, 'Transportistas'),
   (Icons.bar_chart_sharp, 'Dashboard'),
   (Icons.store_sharp, 'Sucursales'),
+  (Icons.campaign_outlined, 'Comunicados'),
 ];
 
 /// Menú lateral del administrador en computadora (se abre con ☰ en la
