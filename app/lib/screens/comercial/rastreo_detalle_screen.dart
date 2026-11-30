@@ -12,6 +12,7 @@ import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/escena_ruta.dart';
+import '../../widgets/temporada.dart';
 import '../../widgets/aviso_observacion.dart';
 import '../../widgets/foto_entrega.dart';
 import '../../widgets/lugares_sucursal.dart';
@@ -117,6 +118,10 @@ class RastreoDetalleScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // En Navidad, al abrir la guía cae un poco de nieve y
+                    // confeti.
+                    if (Temporada.navidad)
+                      const Positioned.fill(child: LluviaNavidad()),
                   ],
                 ),
               ),
@@ -586,6 +591,8 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           children: [
             const _Encabezado(),
             Container(height: 4, color: const Color(0xFF0E7A3A)),
+            // En Navidad, de la franja cuelga una guirnalda.
+            if (Temporada.navidad) const GuirnaldaNavidad(alto: 20),
             LayoutBuilder(
               builder: (context, c) => c.maxWidth >= 700
                   // Ancho: el talón con el sello va al costado, como el de
@@ -900,6 +907,19 @@ class _Sello extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sello = _marco();
+    if (!Temporada.navidad) return sello;
+    // En Navidad, una ramita de acebo en la esquina del sello.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        sello,
+        const Positioned(top: -30, left: -30, child: AceboNavidad(tamano: 70)),
+      ],
+    );
+  }
+
+  Widget _marco() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       decoration: BoxDecoration(

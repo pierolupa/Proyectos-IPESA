@@ -10,6 +10,7 @@ import '../../theme.dart';
 import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/escena_ruta.dart';
+import '../../widgets/temporada.dart';
 import 'abrir_guia.dart';
 import 'rastreo_resultados_screen.dart';
 
@@ -517,6 +518,10 @@ class _Cabecera extends StatelessWidget {
             'Sigue el recorrido de tus guías en tiempo real.',
             style: TextStyle(fontSize: 15, color: cielo.textoSuave),
           ),
+          if (Temporada.navidad) ...[
+            const SizedBox(height: 12),
+            const SaludoNavidad(),
+          ],
         ],
       ],
     );
@@ -577,6 +582,23 @@ class _TarjetaBusqueda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tarjeta = _tarjeta(context);
+    if (!Temporada.navidad) return tarjeta;
+    // En Navidad, una guirnalda fina en el borde de arriba.
+    return Stack(
+      children: [
+        tarjeta,
+        const Positioned(
+          top: 0,
+          left: 18,
+          right: 18,
+          child: GuirnaldaNavidad(alto: 18),
+        ),
+      ],
+    );
+  }
+
+  Widget _tarjeta(BuildContext context) {
     const separacion = SizedBox(width: 10, height: 10);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),

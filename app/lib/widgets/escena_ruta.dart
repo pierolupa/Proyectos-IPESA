@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'temporada.dart';
 
 /// Cielo de la escena de día, a la altura del paisaje.
 const cieloEscena = Color(0xFFE3F1EE);
@@ -146,6 +147,8 @@ class _FondoCieloState extends State<FondoCielo> {
               child: CustomPaint(painter: _PintorCielo(_paleta)),
             ),
           ),
+          // En Navidad nieva sobre el cielo, detrás de la tarjeta.
+          if (Temporada.navidad) const Positioned.fill(child: NieveNavidad()),
           widget.child,
         ],
       ),
@@ -383,6 +386,7 @@ class _EscenaRutaState extends State<EscenaRuta>
   @override
   Widget build(BuildContext context) {
     final paleta = FondoCielo.paletaDe(context);
+    final navidad = Temporada.navidad;
     return ExcludeSemantics(
       child: SizedBox(
         height: widget.alto,
@@ -403,7 +407,12 @@ class _EscenaRutaState extends State<EscenaRuta>
                   children: [
                     Positioned.fill(
                       child: CustomPaint(
-                        painter: _PintorEscena(t, paleta, _vuelta),
+                        painter: _PintorEscena(
+                          t,
+                          paleta,
+                          _vuelta,
+                          navidad: navidad,
+                        ),
                       ),
                     ),
                     // De noche, la luz de los faros sobre la pista.
@@ -419,6 +428,7 @@ class _EscenaRutaState extends State<EscenaRuta>
                       left: (ancho - _Camion.ancho) / 2,
                       bottom: 20 + rebote,
                       child: _Camion(
+                        luces: navidad ? t : null,
                         giroRuedas:
                             viaje.avance /
                             (_tramo * _sucursalesPorRegion.length) *
@@ -464,7 +474,10 @@ class _PintorFaros extends CustomPainter {
 }
 
 class _PintorEscena extends CustomPainter {
-  _PintorEscena(this.t, this.p, this.vuelta);
+  _PintorEscena(this.t, this.p, this.vuelta, {this.navidad = false});
+
+  /// Adornos de Navidad (ver temporada.dart).
+  final bool navidad;
 
   /// Avance de 0 a 1 en cada vuelta de la animación.
   final double t;
@@ -567,6 +580,22 @@ class _PintorEscena extends CustomPainter {
           colors: [Color(0xFF9CCB6A), Color(0xFF6E9E45)],
         ).createShader(pasto),
     );
+    if (navidad) {
+      // Un manto de nieve sobre el pasto, con lomitas, que avanza con el
+      // camión.
+      final manto = Path()..moveTo(0, suelo + 8);
+      final desp = d % 60;
+      for (var x = -desp; x < w + 60; x += 60) {
+        manto.quadraticBezierTo(x + 30, suelo - 9, x + 60, suelo - 2);
+      }
+      manto
+        ..lineTo(w + 60, suelo + 8)
+        ..close();
+      canvas.drawPath(
+        manto,
+        Paint()..color = Colors.white.withValues(alpha: .93),
+      );
+    }
     final n = _sucursalesPorRegion.length;
     final largo = _tramo * n;
     // La sucursal queda justo detrás del camión cuando se detiene.
@@ -611,6 +640,7 @@ class _PintorEscena extends CustomPainter {
     for (final aviso in avisos) {
       _entregado(canvas, aviso);
     }
+    if (navidad) _nieve(canvas, w, h - 40);
 
     // Carretera (más clara al fondo) con las líneas del centro avanzando.
     final pista = Rect.fromLTWH(0, h - 40, w, 40);
@@ -1264,6 +1294,7 @@ class _PintorEscena extends CustomPainter {
         ..close(),
       Paint()..color = const Color(0xFF1B6C7F),
     );
+    if (navidad) _nieveTecho(canvas, x - 52, x + 62, y - 53, y - 44);
     // Frente.
     final frente = Rect.fromLTRB(x - 52, y - 44, x + 50, y);
     canvas.drawRect(
@@ -1298,6 +1329,21 @@ class _PintorEscena extends CustomPainter {
         vidrio,
       );
     }
+    if (navidad) {
+      _nevado(
+        canvas,
+        izq: x - 52,
+        der: x + 50,
+        bordeTecho: y - 44,
+        base: y,
+        ventanas: [
+          Rect.fromLTWH(x - 42, y - 22, 12, 8),
+          Rect.fromLTWH(x + 28, y - 22, 12, 8),
+        ],
+        puerta: (x - 20, x + 18),
+      );
+      _corona(canvas, Offset(x - 1, y - 18), 4.5);
+    }
   }
 
   /// Tienda con toldo a rayas, vitrina, puerta y el letrero.
@@ -1327,6 +1373,7 @@ class _PintorEscena extends CustomPainter {
       Rect.fromLTRB(x - 46, y - 46, x + 44, y),
       Paint()..color = const Color(0xFFF6EBD6),
     );
+    if (navidad) _nieveTecho(canvas, x - 46, x + 54, y - 54, y - 46);
     _letreroEn(canvas, Rect.fromLTRB(x - 42, y - 43, x + 40, y - 33), nombre);
     // Toldo a rayas.
     for (var k = 0; k < 9; k++) {
@@ -1356,6 +1403,18 @@ class _PintorEscena extends CustomPainter {
       Rect.fromLTRB(x + 9, y - 17, x + 19, y - 9),
       Paint()..color = const Color(0xFFB9DDEB),
     );
+    if (navidad) {
+      _nevado(
+        canvas,
+        izq: x - 46,
+        der: x + 44,
+        bordeTecho: y - 46,
+        base: y,
+        ventanas: [Rect.fromLTRB(x - 38, y - 19, x - 6, y - 4)],
+        puerta: (x + 6, x + 22),
+      );
+      _corona(canvas, Offset(x + 14, y - 13), 3.6);
+    }
   }
 
   /// La caja del pedido, apoyada en [base] (el centro de abajo).
@@ -1375,6 +1434,190 @@ class _PintorEscena extends CustomPainter {
       Rect.fromLTWH(caja.center.dx - 1, caja.top, 2, caja.height),
       Paint()..color = const Color(0xFFEAD3A6),
     );
+    if (navidad) {
+      // De regalo: cinta roja en cruz y el lazo arriba.
+      final cinta = Paint()..color = rojoNavidad;
+      canvas.drawRect(
+        Rect.fromLTWH(caja.center.dx - 1.2, caja.top, 2.4, caja.height),
+        cinta,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(caja.left, caja.center.dy - 1.2, caja.width, 2.4),
+        cinta,
+      );
+      final arriba = Offset(caja.center.dx, caja.top);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: arriba + const Offset(-3, -2),
+          width: 6,
+          height: 4,
+        ),
+        cinta,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: arriba + const Offset(3, -2),
+          width: 6,
+          height: 4,
+        ),
+        cinta,
+      );
+    }
+  }
+
+  /// Foquito de Navidad que titila según [k] (cada uno a su ritmo).
+  void _foco(Canvas canvas, Offset c, int k, {double r = 1.8}) {
+    final color = lucesNavidad[k % lucesNavidad.length];
+    final brillo = math.sin(t * 2 * math.pi * 14 + k * 1.7) > -.35;
+    if (brillo) {
+      canvas.drawCircle(
+        c,
+        r * 2.2,
+        Paint()..color = color.withValues(alpha: .3),
+      );
+    }
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()..color = brillo ? color : Color.lerp(color, Colors.black, .45)!,
+    );
+  }
+
+  /// Guirnalda con foquitos colgada de [x0] a [x1] a la altura [y].
+  void _guirnalda(
+    Canvas canvas,
+    double x0,
+    double x1,
+    double y, {
+    double caida = 6,
+  }) {
+    const paso = 14.0;
+    final cable = Path()..moveTo(x0, y);
+    var k = 0;
+    for (var x = x0; x < x1 - 1; x += paso) {
+      final fin = math.min(x + paso, x1);
+      cable.quadraticBezierTo((x + fin) / 2, y + caida, fin, y);
+    }
+    canvas.drawPath(
+      cable,
+      Paint()
+        ..color = const Color(0xFF166534)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2,
+    );
+    for (var x = x0; x < x1 - 1; x += paso) {
+      _foco(canvas, Offset(x + paso / 2, y + caida * .55), k++ + x0.round());
+    }
+  }
+
+  /// Corona verde con lazo rojo, en la puerta.
+  void _corona(Canvas canvas, Offset c, double r) {
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = const Color(0xFF166534)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * .55,
+    );
+    canvas.drawCircle(
+      c + Offset(0, r * .9),
+      r * .35,
+      Paint()..color = rojoNavidad,
+    );
+  }
+
+  /// Nieve acumulada sobre un techo (de [izq] a [der], entre [arriba] y
+  /// [abajo]), con gotitas colgando del borde.
+  void _nieveTecho(
+    Canvas canvas,
+    double izq,
+    double der,
+    double arriba,
+    double abajo,
+  ) {
+    final blanco = Paint()..color = Colors.white;
+    final techo = Path()
+      ..moveTo(izq, abajo)
+      ..lineTo(izq + 12, arriba - 1)
+      ..lineTo(der, arriba - 1)
+      ..lineTo(der - 12, abajo)
+      ..close();
+    canvas.drawPath(techo, blanco);
+    // Montoncitos de nieve acumulada encima.
+    for (var x = izq + 14; x < der - 4; x += 12) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, arriba - 1), width: 16, height: 9),
+        blanco,
+      );
+    }
+  }
+
+  /// La sucursal cubierta de nieve (se pinta encima del edificio): el
+  /// borde del techo nevado con la tira de luces, nieve sobre las
+  /// ventanas y montones al pie de las paredes. La puerta queda
+  /// despejada (de [puerta].$1 a [puerta].$2): por ahí se sigue entregando.
+  void _nevado(
+    Canvas canvas, {
+    required double izq,
+    required double der,
+    required double bordeTecho,
+    required double base,
+    required List<Rect> ventanas,
+    required (double, double) puerta,
+  }) {
+    final blanco = Paint()..color = Colors.white;
+    // Borde del techo nevado.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(izq - 2, bordeTecho - 2, der + 2, bordeTecho + 2.5),
+        const Radius.circular(2),
+      ),
+      blanco,
+    );
+    // Nieve sobre las ventanas.
+    for (final r in ventanas) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(r.left - 1, r.top - 2.5, r.right + 1, r.top + 1),
+          const Radius.circular(2),
+        ),
+        blanco,
+      );
+    }
+    // Montones al pie de las paredes, menos frente a la puerta.
+    for (var x = izq - 8; x < der + 18; x += 9) {
+      if (x > puerta.$1 - 4 && x < puerta.$2 + 4) continue;
+      final alto = 7.0 + (x * 7).abs() % 5;
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, base), width: 18, height: alto * 2),
+        blanco,
+      );
+    }
+    // El camino despejado hasta la puerta.
+    canvas.drawRect(
+      Rect.fromLTRB(puerta.$1, base - 1, puerta.$2, base + 3),
+      Paint()..color = const Color(0xFF8C9A92),
+    );
+    // Sobre la nieve del borde del techo, la tira de luces (sin tapar el
+    // letrero).
+    _guirnalda(canvas, izq, der, bordeTecho - 1.5, caida: 2.5);
+  }
+
+  /// Nieve suave que cae sobre el paisaje (no sobre la pista).
+  void _nieve(Canvas canvas, double w, double alto) {
+    final copo = Paint()..color = Colors.white.withValues(alpha: .9);
+    final borde = Paint()..color = const Color(0x470F4C5C);
+    for (var i = 0; i < 110; i++) {
+      final r = math.Random(i * 104729);
+      final x0 = r.nextDouble() * w;
+      final vel = .6 + r.nextDouble() * .8;
+      final y = (r.nextDouble() + t * 6 * vel) % 1 * alto;
+      final x = x0 + math.sin(t * 2 * math.pi * 5 + i) * 8 - t * w * .3;
+      final tam = 1.8 + r.nextDouble() * 2.4;
+      canvas.drawCircle(Offset(x % w, y), tam + .7, borde);
+      canvas.drawCircle(Offset(x % w, y), tam, copo);
+    }
   }
 
   /// Globito "Entregado" con el check, sobre la sucursal.
@@ -1468,12 +1711,34 @@ class _PintorEscena extends CustomPainter {
         hojaSombra,
       );
     }
+    if (navidad && !lejos) {
+      // Foquitos en cada piso y la estrella en la punta.
+      for (var i = 0; i < 3; i++) {
+        final y = base.dy - alto * .16 - i * alto * 0.28 - alto * .03;
+        final ancho = alto * (0.5 - i * 0.1);
+        final n = 3 - i;
+        for (var j = 0; j < n; j++) {
+          final f = n == 1 ? 0.0 : (j / (n - 1) - .5) * .7;
+          _foco(
+            canvas,
+            Offset(base.dx + f * ancho, y - (j.isOdd ? alto * .04 : 0)),
+            i * 3 + j + base.dx.round(),
+            r: alto < 50 ? 1.4 : 1.8,
+          );
+        }
+      }
+      if (alto >= 52) {
+        final cima = base.dy - alto * .16 - 2 * alto * .28 - alto * .42;
+        estrellaNavidad(canvas, Offset(base.dx, cima), alto * .07);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_PintorEscena anterior) =>
       anterior.t != t ||
       anterior.vuelta != vuelta ||
+      anterior.navidad != navidad ||
       anterior.p.momento != p.momento;
 }
 
@@ -1481,9 +1746,13 @@ class _PintorEscena extends CustomPainter {
 /// cara de arriba y la del costado), la cabina petróleo con reflejo en la
 /// ventana y ruedas con aro. De noche, con el faro encendido.
 class _Camion extends StatelessWidget {
-  const _Camion({required this.giroRuedas});
+  const _Camion({required this.giroRuedas, this.luces});
 
   final double giroRuedas;
+
+  /// En Navidad, el momento de la animación (para que titilen las luces
+  /// de la caja); null, sin luces.
+  final double? luces;
 
   static const ancho = 176.0;
 
@@ -1496,8 +1765,17 @@ class _Camion extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: _PintorCamion(giroRuedas)),
+            child: CustomPaint(painter: _PintorCamion(giroRuedas, luces)),
           ),
+          // En Navidad, la cabina lleva gorro navideño.
+          if (luces != null)
+            const Positioned(
+              left: 124,
+              top: -6,
+              width: 46,
+              height: 34,
+              child: CustomPaint(painter: _PintorGorro()),
+            ),
           // El logo sobre el costado de la caja.
           Positioned(
             left: 0,
@@ -1518,10 +1796,55 @@ class _Camion extends StatelessWidget {
   }
 }
 
+/// Gorro navideño sobre el techo de la cabina: rojo, con borde y pompón
+/// blancos, caído hacia atrás.
+class _PintorGorro extends CustomPainter {
+  const _PintorGorro();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    // El cuerpo rojo, con la punta doblada hacia atrás.
+    final cuerpo = Path()
+      ..moveTo(w * .1, h * .86)
+      ..quadraticBezierTo(w * .22, h * .2, w * .5, h * .12)
+      ..quadraticBezierTo(w * .2, h * .05, w * .06, h * .26)
+      ..quadraticBezierTo(w * .4, h * .3, w * .7, h * .86)
+      ..close();
+    canvas.drawPath(cuerpo, Paint()..color = rojoNavidad);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .45, h * .86)
+        ..quadraticBezierTo(w * .5, h * .45, w * .42, h * .2)
+        ..quadraticBezierTo(w * .62, h * .5, w * .7, h * .86)
+        ..close(),
+      Paint()..color = const Color(0xFF9B1C1C),
+    );
+    // Borde de piel y pompón.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .02, h * .76, w * .78, h * .2),
+        Radius.circular(h * .1),
+      ),
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(
+      Offset(w * .07, h * .27),
+      h * .13,
+      Paint()..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PintorGorro anterior) => false;
+}
+
 class _PintorCamion extends CustomPainter {
-  _PintorCamion(this.giro);
+  _PintorCamion(this.giro, [this.luces]);
 
   final double giro;
+  final double? luces;
 
   static Paint _degradado(Rect r, List<Color> colores) => Paint()
     ..shader = LinearGradient(
@@ -1563,6 +1886,40 @@ class _PintorCamion extends CustomPainter {
         ..color = Colors.white.withValues(alpha: .14)
         ..strokeWidth = 1,
     );
+    // En Navidad, una tira de luces en el borde de arriba de la caja.
+    if (luces case final t?) {
+      final cable = Path()..moveTo(2, 7);
+      for (var x = 2.0; x < 114; x += 12) {
+        cable.quadraticBezierTo(x + 6, 12, x + 12, 7);
+      }
+      canvas.drawPath(
+        cable,
+        Paint()
+          ..color = const Color(0xFF166534)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+      var k = 0;
+      for (var x = 2.0; x < 114; x += 12) {
+        final color = lucesNavidad[k % lucesNavidad.length];
+        final c = Offset(x + 6, 10);
+        final brillo = math.sin(t * 2 * math.pi * 14 + k * 1.7) > -.35;
+        if (brillo) {
+          canvas.drawCircle(
+            c,
+            4.2,
+            Paint()..color = color.withValues(alpha: .35),
+          );
+        }
+        canvas.drawCircle(
+          c,
+          2.2,
+          Paint()
+            ..color = brillo ? color : Color.lerp(color, Colors.black, .45)!,
+        );
+        k++;
+      }
+    }
     // Franja verde y chasis.
     canvas.drawRect(
       const Rect.fromLTWH(0, 64, 124, 6),
@@ -1688,5 +2045,6 @@ class _PintorCamion extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PintorCamion anterior) => anterior.giro != giro;
+  bool shouldRepaint(_PintorCamion anterior) =>
+      anterior.giro != giro || anterior.luces != luces;
 }
