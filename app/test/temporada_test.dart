@@ -6,13 +6,14 @@ import 'package:ipesa_guias/widgets/temporada.dart';
 void main() {
   tearDown(() => Temporada.reloj = () => DateTime(2026, 9, 15, 12));
 
-  test('la Navidad va del 1 de diciembre al 6 de enero', () {
+  test('la Navidad va del 30 de noviembre al 6 de enero', () {
     bool en(DateTime d) {
       Temporada.reloj = () => d;
       return Temporada.navidad;
     }
 
-    expect(en(DateTime(2026, 11, 30)), isFalse);
+    expect(en(DateTime(2026, 11, 29)), isFalse);
+    expect(en(DateTime(2026, 11, 30)), isTrue);
     expect(en(DateTime(2026, 12, 1)), isTrue);
     expect(en(DateTime(2026, 12, 25)), isTrue);
     expect(en(DateTime(2027, 1, 6)), isTrue);

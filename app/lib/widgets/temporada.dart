@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Adornos de temporada de la vista comercial (Rastrear guía). Se prenden
-/// solos del 1 de diciembre al 6 de enero y se apagan el resto del año.
+/// solos del 30 de noviembre al 6 de enero y se apagan el resto del año.
 class Temporada {
   Temporada._();
 
@@ -12,7 +12,9 @@ class Temporada {
 
   static bool get navidad {
     final hoy = reloj();
-    return hoy.month == 12 || (hoy.month == 1 && hoy.day <= 6);
+    return (hoy.month == 11 && hoy.day == 30) ||
+        hoy.month == 12 ||
+        (hoy.month == 1 && hoy.day <= 6);
   }
 }
 
