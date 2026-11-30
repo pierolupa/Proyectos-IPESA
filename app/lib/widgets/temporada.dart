@@ -170,60 +170,6 @@ class _PintorAcebo extends CustomPainter {
   bool shouldRepaint(_PintorAcebo anterior) => false;
 }
 
-/// Pinito con estrella para el saludo de temporada.
-class PinitoNavidad extends StatelessWidget {
-  const PinitoNavidad({super.key, this.tamano = 18});
-
-  final double tamano;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      width: tamano,
-      height: tamano,
-      child: const CustomPaint(painter: _PintorPinito()),
-    ),
-  );
-}
-
-class _PintorPinito extends CustomPainter {
-  const _PintorPinito();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    canvas.drawRect(
-      Rect.fromLTWH(w * .44, h * .82, w * .12, h * .18),
-      Paint()..color = const Color(0xFF7A5634),
-    );
-    final verde = Paint()..color = const Color(0xFF16A34A);
-    for (var i = 0; i < 3; i++) {
-      final base = h * (.86 - i * .22);
-      final ancho = w * (.9 - i * .22);
-      canvas.drawPath(
-        Path()
-          ..moveTo(w / 2 - ancho / 2, base)
-          ..lineTo(w / 2, base - h * .34)
-          ..lineTo(w / 2 + ancho / 2, base)
-          ..close(),
-        verde,
-      );
-    }
-    for (final (x, y, c) in [
-      (.36, .74, lucesNavidad[0]),
-      (.62, .58, lucesNavidad[1]),
-      (.42, .44, lucesNavidad[3]),
-    ]) {
-      canvas.drawCircle(Offset(w * x, h * y), w * .055, Paint()..color = c);
-    }
-    _estrella(canvas, Offset(w / 2, h * .1), w * .13);
-  }
-
-  @override
-  bool shouldRepaint(_PintorPinito anterior) => false;
-}
-
 void _estrella(Canvas canvas, Offset c, double r) {
   final p = Path();
   for (var i = 0; i < 10; i++) {
@@ -238,58 +184,6 @@ void _estrella(Canvas canvas, Offset c, double r) {
 /// Estrella amarilla (la punta de los pinos de la escena).
 void estrellaNavidad(Canvas canvas, Offset c, double r) =>
     _estrella(canvas, c, r);
-
-/// El saludo de temporada: una pastilla roja con el pinito, que resalta
-/// sobre el cielo de día y de noche.
-class SaludoNavidad extends StatelessWidget {
-  const SaludoNavidad({super.key});
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
-      decoration: BoxDecoration(
-        color: rojoNavidad,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFFFC94A), width: 1.5),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40C62828),
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(3),
-              child: PinitoNavidad(tamano: 20),
-            ),
-          ),
-          SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              '¡Felices fiestas! Te desea el equipo de Distribución',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
 /// Nieve que cae sin parar sobre el cielo de Rastrear (detrás de la
 /// tarjeta), de día y de noche.

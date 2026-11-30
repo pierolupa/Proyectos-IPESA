@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/estado_guia.dart';
+import '../comercial/rastreo_screen.dart';
 import '../../models/guia.dart';
 import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
@@ -115,6 +116,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
+  /// Rastrear guía, como el comercial (con sus guías y los comunicados);
+  /// "Atrás" vuelve a sus tareas.
+  void _rastrear() => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => const RastreoScreen(desdeAdmin: true)),
+  );
+
   void _entregaConIA() =>
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const EntregaIAScreen()));
@@ -163,6 +170,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
           nombre: nombre,
           onDespachoCorte: _despachoCorte,
           onEntregaConIA: _entregaConIA,
+          onRastrear: _rastrear,
           onCerrarSesion: _cerrarSesion,
         ),
         bottomNavigationBar: const BandaMarcas(),
@@ -188,6 +196,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 entregadas: entregadasHoy.length,
                 avance: avance,
                 onMenu: () => _scaffold.currentState?.openDrawer(),
+                onRastrear: _rastrear,
               ),
               _Pestanas(
                 izquierda: 'Pendientes · ${pendientes.length}',
@@ -394,12 +403,14 @@ class _MenuTransportista extends StatelessWidget {
     required this.nombre,
     required this.onDespachoCorte,
     required this.onEntregaConIA,
+    required this.onRastrear,
     required this.onCerrarSesion,
   });
 
   final String nombre;
   final VoidCallback onDespachoCorte;
   final VoidCallback onEntregaConIA;
+  final VoidCallback onRastrear;
   final VoidCallback onCerrarSesion;
 
   @override
@@ -522,6 +533,12 @@ class _MenuTransportista extends StatelessWidget {
             onEntregaConIA,
             chispa: true,
           ),
+          opcion(
+            Icons.manage_search_rounded,
+            'Rastrear guía',
+            'Busca tus guías y mira los comunicados',
+            onRastrear,
+          ),
           const Spacer(),
           const Divider(height: 1),
           SafeArea(
@@ -548,9 +565,11 @@ class _Cabecera extends StatelessWidget {
     required this.entregadas,
     required this.avance,
     required this.onMenu,
+    required this.onRastrear,
   });
 
   final VoidCallback onMenu;
+  final VoidCallback onRastrear;
   final String saludo;
   final String nombre;
   final int pendientes;
@@ -647,6 +666,45 @@ class _Cabecera extends StatelessWidget {
                           style: Ipesa.titulo(19, color: Colors.white),
                         ),
                       ],
+                    ),
+                  ),
+                  // Rastrear guía (como el comercial): ahí también ve los
+                  // comunicados.
+                  Tooltip(
+                    message: 'Rastrear guía',
+                    child: Material(
+                      color: const Color(0x1FFFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: onRastrear,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ancho >= 420 ? 14 : 10,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.manage_search_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                              if (ancho >= 420) ...[
+                                const SizedBox(width: 6),
+                                const Text(
+                                  'Rastrear',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   // El logo de RPA; con espacio, también el nombre y el

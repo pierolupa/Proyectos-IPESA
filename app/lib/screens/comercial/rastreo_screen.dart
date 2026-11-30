@@ -239,11 +239,11 @@ class _RastreoScreenState extends State<RastreoScreen> {
                 // Los comunicados van en la columna de la izquierda si hay
                 // lugar; si no, como una franja sobre el buscador.
                 final anchoComunicados = math.min(
-                  300.0,
+                  160.0,
                   (ancho - 560) / 2 - 72,
                 );
                 final comunicadosAlCostado =
-                    marcaEnEsquina && anchoComunicados >= 200;
+                    marcaEnEsquina && anchoComunicados >= 130;
                 Widget cabecera({
                   bool conBarra = true,
                   bool conSaludo = true,
@@ -551,10 +551,6 @@ class _Cabecera extends StatelessWidget {
             'Sigue el recorrido de tus guías en tiempo real.',
             style: TextStyle(fontSize: 15, color: cielo.textoSuave),
           ),
-          if (Temporada.navidad) ...[
-            const SizedBox(height: 12),
-            const SaludoNavidad(),
-          ],
         ],
       ],
     );

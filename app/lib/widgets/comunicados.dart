@@ -150,21 +150,21 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
     );
   }
 
-  Widget _encabezado({double tamano = 15}) => Row(
+  Widget _encabezado({double tamano = 15, bool conNuevo = true}) => Row(
     children: [
       Container(
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(tamano * .36),
         decoration: const BoxDecoration(
           color: rojoComunicado,
           shape: BoxShape.circle,
         ),
-        child: const Icon(
+        child: Icon(
           Icons.campaign_rounded,
           color: Colors.white,
-          size: 16,
+          size: tamano + 1,
         ),
       ),
-      const SizedBox(width: 8),
+      SizedBox(width: tamano * .5),
       Flexible(
         child: Text(
           _lista.length > 1
@@ -173,17 +173,17 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
           style: Ipesa.titulo(tamano, color: rojoComunicado),
         ),
       ),
-      if (_hayNuevo) ...[const SizedBox(width: 8), const _Nuevo()],
+      if (_hayNuevo && conNuevo) ...[const SizedBox(width: 8), const _Nuevo()],
     ],
   );
 
   Widget _tarjeta() {
     final c = _lista[_actual];
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(Ipesa.radio),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: rojoComunicado.withValues(alpha: .35)),
         boxShadow: const [
           BoxShadow(
@@ -197,25 +197,27 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _encabezado(),
-          const SizedBox(height: 10),
+          _encabezado(tamano: 12, conNuevo: false),
+          const SizedBox(height: 6),
           Semantics(
             button: true,
             label: 'Ver el comunicado en grande',
             child: InkWell(
               onTap: _abrir,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 child: AspectRatio(
                   aspectRatio: 4 / 4.4,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       ImagenComunicado(key: ValueKey(c.id), id: c.id),
+                      if (_hayNuevo)
+                        const Positioned(left: 6, top: 6, child: _Nuevo()),
                       const Positioned(
-                        right: 8,
-                        bottom: 8,
+                        right: 6,
+                        bottom: 6,
                         child: _PastillaVer(),
                       ),
                     ],
@@ -225,19 +227,21 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
             ),
           ),
           if (_lista.length > 1) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
                   tooltip: 'Anterior',
                   visualDensity: VisualDensity.compact,
+                  iconSize: 18,
                   onPressed: () => _mover(-1),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Text(
                   '${_actual + 1} de ${_lista.length}',
                   style: const TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: Ipesa.textoSuave,
                   ),
@@ -245,6 +249,7 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
                 IconButton(
                   tooltip: 'Siguiente',
                   visualDensity: VisualDensity.compact,
+                  iconSize: 18,
                   onPressed: () => _mover(1),
                   icon: const Icon(Icons.chevron_right),
                 ),
@@ -270,14 +275,14 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: rojoComunicado.withValues(alpha: .35)),
           ),
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(6),
           child: Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
-                  width: 58,
-                  height: 58,
+                  width: 40,
+                  height: 40,
                   child: ImagenComunicado(key: ValueKey(c.id), id: c.id),
                 ),
               ),
@@ -287,13 +292,16 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _encabezado(tamano: 14),
-                    const SizedBox(height: 4),
+                    _encabezado(tamano: 12),
+                    const SizedBox(height: 2),
                     Text(
                       _lista.length > 1
                           ? 'Toca para ver los ${_lista.length}'
                           : 'Toca para verlo en grande',
-                      style: const TextStyle(color: Ipesa.textoSuave),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Ipesa.textoSuave,
+                      ),
                     ),
                   ],
                 ),
@@ -333,7 +341,7 @@ class _PastillaVer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
       color: Colors.black.withValues(alpha: .66),
       borderRadius: BorderRadius.circular(999),
@@ -341,13 +349,13 @@ class _PastillaVer extends StatelessWidget {
     child: const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.zoom_in, color: Colors.white, size: 16),
-        SizedBox(width: 4),
+        Icon(Icons.zoom_in, color: Colors.white, size: 14),
+        SizedBox(width: 3),
         Text(
-          'Toca para ver',
+          'Ver',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
         ),

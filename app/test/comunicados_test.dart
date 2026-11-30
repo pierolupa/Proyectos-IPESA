@@ -80,7 +80,7 @@ void main() {
     await tester.pump();
     expect(find.text('2 de 2'), findsOneWidget);
 
-    await tester.tap(find.text('Toca para ver'));
+    await tester.tap(find.text('Ver'));
     await tester.pumpAndSettle();
     expect(find.text('Comunicado 2 de 2'), findsOneWidget);
 
