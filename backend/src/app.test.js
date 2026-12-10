@@ -1708,10 +1708,9 @@ describe('GET /despachos (hoja Despachos Ate)', () => {
   });
 
   it('devuelve solo las que no están en la base de la app', async () => {
-    repo.listarDespachos.mockResolvedValue([
-      despacho('T001-1', '2026-10-10T15:00:00.000Z'),
-      despacho('T001-2', '2026-10-10T16:00:00.000Z'),
-    ]);
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => (fuente === 'ate'
+      ? [despacho('T001-1', '2026-10-10T15:00:00.000Z'), despacho('T001-2', '2026-10-10T16:00:00.000Z')]
+      : []));
     repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-1' })]);
     const res = await request(app)
       .get('/despachos')
@@ -1721,12 +1720,35 @@ describe('GET /despachos (hoja Despachos Ate)', () => {
     expect(repo.listarDespachos).toHaveBeenCalledWith({
       desde: Date.parse('2026-10-10T05:00:00.000Z'),
       hasta: Date.parse('2026-10-11T05:00:00.000Z'),
+      fuente: 'ate',
     });
+  });
+
+  it('Santa Clara trae todas, aunque ya estén en la app', async () => {
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => (fuente === 'santa_clara'
+      ? [{ ...despacho('T001-1', '2026-10-10T17:00:00.000Z'), origen: 'santa_clara' }]
+      : [{ ...despacho('T001-1', '2026-10-10T15:00:00.000Z'), origen: 'ate' }]));
+    repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-1' })]);
+    const res = await request(app).get('/despachos').query({ desde: '2026-10-10T05:00:00.000Z' });
+    expect(res.status).toBe(200);
+    expect(res.body.map((d) => d.origen)).toEqual(['santa_clara']);
+  });
+
+  it('si solo falla una hoja, devuelve la otra', async () => {
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => {
+      if (fuente === 'santa_clara') throw new Error('The caller does not have permission');
+      return [despacho('T001-2', '2026-10-10T16:00:00.000Z')];
+    });
+    repo.listarGuias.mockResolvedValue([]);
+    const res = await request(app).get('/despachos').query({ desde: '2026-10-10T05:00:00.000Z' });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
   });
 
   it('tampoco repite las que están archivadas', async () => {
     repo.infoArchivo.mockResolvedValue({ pestanas: ['Guías 2026'], ultima: Date.parse('2026-09-30T23:00:00Z') });
-    repo.listarDespachos.mockResolvedValue([despacho('T001-9', '2026-09-29T15:00:00.000Z')]);
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => (fuente === 'ate'
+      ? [despacho('T001-9', '2026-09-29T15:00:00.000Z')] : []));
     repo.listarGuiasArchivadas.mockResolvedValue([guia({ numero_guia: 'T001-9' })]);
     const res = await request(app).get('/despachos').query({ desde: '2026-09-28T05:00:00.000Z' });
     expect(res.body).toEqual([]);

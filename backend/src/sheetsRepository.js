@@ -96,8 +96,7 @@ const {
   rangoDeFilas,
 } = require('./archivo');
 const {
-  DESPACHOS_PESTANA,
-  despachosSheetId,
+  fuenteDespachos,
   columnasDespachos,
   filasADespachos,
   filasDelRango,
@@ -1161,27 +1160,43 @@ async function archivarGuias(hasta, { ejecutar = false } = {}) {
  * para no leer dos veces en cada búsqueda: una fila nueva puede tardar hasta
  * TTL_FECHAS_DESPACHOS_MS en aparecer.
  */
-let encabezadoDespachos = null; // { cols, vence }
+// Por hoja (Ate, Santa Clara): el encabezado y la columna de fechas, para no
+// leerlos en cada búsqueda.
+const cacheDespachos = new Map(); // id → { pestana, cols, vence, fechas, fechasVencen }
 const TTL_ENCABEZADO_MS = 10 * 60 * 1000;
-let fechasDespachos = null; // { fechas, vence }
 const TTL_FECHAS_DESPACHOS_MS = 60 * 1000;
 
-async function listarDespachos({ desde = null, hasta = null } = {}) {
+/** El nombre de la pestaña con ese gid (el número tras "gid=" en el enlace). */
+async function pestanaPorGid(sheets, spreadsheetId, gid) {
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: 'sheets.properties(sheetId,title)',
+  });
+  const hoja = (res.data.sheets || []).find((h) => h.properties?.sheetId === gid);
+  if (!hoja) throw new Error(`No se encontró la pestaña (gid ${gid}) de la hoja de despachos.`);
+  return hoja.properties.title;
+}
+
+async function listarDespachos({ desde = null, hasta = null, fuente = 'ate' } = {}) {
   const sheets = await getSheetsClient();
-  const spreadsheetId = despachosSheetId();
-  const pestana = `'${DESPACHOS_PESTANA}'`;
+  const origen = fuenteDespachos(fuente);
+  const spreadsheetId = origen.sheetId();
   const opciones = { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' };
-  if (!encabezadoDespachos || encabezadoDespachos.vence <= Date.now()) {
+  let cache = cacheDespachos.get(origen.id);
+  if (!cache || cache.vence <= Date.now()) {
+    const titulo = origen.gid ? await pestanaPorGid(sheets, spreadsheetId, origen.gid()) : origen.pestana;
     const encabezado = (
-      await sheets.spreadsheets.values.get({ spreadsheetId, range: `${pestana}!1:1` })
+      await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${titulo}'!1:1` })
     ).data.values?.[0] || [];
-    encabezadoDespachos = {
-      cols: columnasDespachos(encabezado),
+    cache = {
+      pestana: `'${titulo}'`,
+      cols: columnasDespachos(encabezado, origen.nombre, titulo),
       vence: Date.now() + TTL_ENCABEZADO_MS,
     };
+    cacheDespachos.set(origen.id, cache);
   }
-  const { cols } = encabezadoDespachos;
-  if (!fechasDespachos || fechasDespachos.vence <= Date.now()) {
+  const { cols, pestana } = cache;
+  if (!cache.fechas || cache.fechasVencen <= Date.now()) {
     const letra = letraColumna(cols.fecha + 1);
     const leidas = (
       await sheets.spreadsheets.values.get({
@@ -1190,12 +1205,10 @@ async function listarDespachos({ desde = null, hasta = null } = {}) {
         ...opciones,
       })
     ).data.values || [];
-    fechasDespachos = {
-      fechas: leidas.map((f) => (f && f[0]) ?? ''),
-      vence: Date.now() + TTL_FECHAS_DESPACHOS_MS,
-    };
+    cache.fechas = leidas.map((f) => (f && f[0]) ?? '');
+    cache.fechasVencen = Date.now() + TTL_FECHAS_DESPACHOS_MS;
   }
-  const span = filasDelRango(fechasDespachos.fechas, desde, hasta);
+  const span = filasDelRango(cache.fechas, desde, hasta);
   if (span === null) return [];
   const ultimaCol = letraColumna(Math.max(...Object.values(cols)) + 1);
   const res = await sheets.spreadsheets.values.get({
@@ -1204,7 +1217,7 @@ async function listarDespachos({ desde = null, hasta = null } = {}) {
     ...opciones,
   });
   // Dentro del tramo puede quedar alguna fila de otro día: se descarta.
-  return filasADespachos(res.data.values || [], cols).filter((d) => {
+  return filasADespachos(res.data.values || [], cols, origen.id).filter((d) => {
     const t = Date.parse(d.fecha);
     return (desde === null || t >= desde) && (hasta === null || t < hasta);
   });

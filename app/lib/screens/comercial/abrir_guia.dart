@@ -32,7 +32,7 @@ Future<void> abrirGuiaRastreo(BuildContext context, Guia guia) async {
   );
 }
 
-/// Una guía que solo está en Despachos Ate (no tiene foto).
+/// Una guía de una hoja de despachos (Ate o Santa Clara; no tiene foto).
 Future<void> abrirDespachoRastreo(BuildContext context, Despacho d) async {
   final abrir = await _mostrarPasos(context);
   if (!abrir || !context.mounted) return;

@@ -205,7 +205,8 @@ class AppState extends ChangeNotifier {
     await cargarGuias();
   }
 
-  /// Guías de la hoja "Despachos Ate" que no están en la base (ver
+  /// Guías de las hojas de despachos (Ate: las que no están en la base; Santa
+  /// Clara: todas) (ver
   /// [asegurarDespachos]). Solo las usa Rastrear.
   List<Despacho> _despachos = [];
   (DateTime, DateTime)? _rangoDespachos;

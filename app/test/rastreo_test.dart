@@ -360,6 +360,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Las de Santa Clara dicen "Despacho Santa Clara"', (
+    tester,
+  ) async {
+    final hoy = DateUtils.dateOnly(DateTime.now());
+    String a(int h) => hoy.add(Duration(hours: h)).toUtc().toIso8601String();
+    await _abrirRastreo(
+      tester,
+      despachos: [
+        {
+          'numero_guia': 'T044-1',
+          'cliente': 'Cliente SC',
+          'fecha': a(12),
+          'numero_pedido': '',
+          'numero_entrega': '',
+          'transporte': 'Natale',
+          'origen': 'santa_clara',
+        },
+        {
+          'numero_guia': 'T044-2',
+          'cliente': 'Cliente Ate',
+          'fecha': a(11),
+          'numero_pedido': '',
+          'numero_entrega': '',
+        },
+      ],
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'N° de guía'),
+      'T044',
+    );
+    await tester.pump();
+    await tester.ensureVisible(find.text('Buscar'));
+    await tester.tap(find.text('Buscar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Despacho Santa Clara'), findsOneWidget);
+    expect(find.text('Despachado'), findsOneWidget);
+    expect(find.textContaining('Salió de Almacen Santa Clara'), findsOneWidget);
+    await tester.tap(find.text('T044-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Almacen Santa Clara'), findsOneWidget);
+    expect(
+      find.textContaining('Registrada en Despacho Santa Clara'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Una guía entregada lleva el sello ENTREGADO y su foto', (
     tester,
   ) async {

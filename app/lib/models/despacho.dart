@@ -1,5 +1,6 @@
-/// Una guía de la hoja externa "Despachos Ate" que no está en la base de la
-/// app: solo se sabe que salió de Ate (no hay seguimiento de la entrega).
+/// Una guía de una hoja externa de despachos: "Despachos Ate" (solo las que
+/// no están en la app) o "Despacho Santa Clara" (todas). Solo se sabe que
+/// salió del almacén (no hay seguimiento de la entrega).
 class Despacho {
   const Despacho({
     required this.numeroGuia,
@@ -9,6 +10,7 @@ class Despacho {
     required this.numeroEntrega,
     this.sucursal = '',
     this.transporte = '',
+    this.origen = 'ate',
   });
 
   final String numeroGuia;
@@ -25,6 +27,17 @@ class Despacho {
   /// Empresa de transporte a la que se entregó (Natale, Toscano, Amazon...).
   final String transporte;
 
+  /// De qué hoja viene: 'ate' o 'santa_clara'.
+  final String origen;
+
+  bool get esSantaClara => origen == 'santa_clara';
+
+  /// Nombre de la hoja, para mostrarlo ("Despacho Santa Clara").
+  String get hoja => esSantaClara ? 'Despacho Santa Clara' : 'Despachos Ate';
+
+  /// El almacén del que salió.
+  String get almacen => esSantaClara ? 'Almacen Santa Clara' : 'Almacen Ate';
+
   factory Despacho.fromJson(Map<String, dynamic> json) => Despacho(
     numeroGuia: json['numero_guia'] as String? ?? '',
     cliente: json['cliente'] as String? ?? '',
@@ -33,5 +46,6 @@ class Despacho {
     numeroEntrega: json['numero_entrega'] as String? ?? '',
     sucursal: json['sucursal'] as String? ?? '',
     transporte: json['transporte'] as String? ?? '',
+    origen: json['origen'] as String? ?? 'ate',
   );
 }

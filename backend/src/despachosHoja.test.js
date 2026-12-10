@@ -1,9 +1,10 @@
 // Lectura de la hoja Despachos Ate contra una hoja simulada: solo la columna
 // de fechas y después solo las filas del rango.
 const mockValores = { get: jest.fn() };
+const mockLibro = jest.fn();
 
 jest.mock('googleapis', () => ({
-  google: { sheets: () => ({ spreadsheets: { values: mockValores } }) },
+  google: { sheets: () => ({ spreadsheets: { values: mockValores, get: mockLibro } }) },
 }));
 jest.mock('google-auth-library', () => ({
   GoogleAuth: jest.fn().mockImplementation(() => ({ getClient: async () => ({}) })),
@@ -54,5 +55,22 @@ describe('listarDespachos', () => {
     const despues = await repo.listarDespachos({ desde, hasta });
     ahora.mockRestore();
     expect(despues.map((d) => d.numero_guia)).toEqual(['T001-2', 'T001-3', 'T001-9']);
+  });
+
+  it('Santa Clara busca la pestaña por su gid y marca el origen', async () => {
+    jest.resetModules();
+    mockValores.get.mockReset();
+    mockLibro.mockResolvedValue({
+      data: { sheets: [{ properties: { sheetId: 0, title: 'Otra' } }, { properties: { sheetId: 2110343510, title: 'Escaneos' } }] },
+    });
+    mockValores.get.mockImplementation(async ({ range }) => {
+      if (range.endsWith('!1:1')) return { data: { values: [['Fecha', 'Hora', 'Guía', 'Cliente', 'Transporte']] } };
+      if (range.endsWith('!A2:A')) return { data: { values: [['10/12/2026']] } };
+      return { data: { values: [['10/12/2026', '14:30', 'T001-7', 'Cliente', 'Natale']] } };
+    });
+    const repo = require('./sheetsRepository');
+    const lista = await repo.listarDespachos({ desde: Date.parse('2026-12-10T05:00:00Z'), fuente: 'santa_clara' });
+    expect(lista).toMatchObject([{ numero_guia: 'T001-7', origen: 'santa_clara', fecha: '2026-12-10T19:30:00.000Z', transporte: 'Natale' }]);
+    expect(mockValores.get.mock.calls[0][0].range).toBe("'Escaneos'!1:1");
   });
 });

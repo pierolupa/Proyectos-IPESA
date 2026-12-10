@@ -84,7 +84,7 @@ class FiltrosRastreo {
     return true;
   }
 
-  /// Un despacho de "Despachos Ate" pasa los filtros de texto y la fecha de
+  /// Un despacho (Ate o Santa Clara) pasa los filtros de texto y la fecha de
   /// salida (no tiene estado ni entrega: con un estado elegido no entra).
   bool aceptaDespacho(Despacho d) {
     if (!_contiene(d.numeroGuia, numeroGuia)) return false;

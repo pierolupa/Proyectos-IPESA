@@ -20,7 +20,7 @@ const {
 const fotos = require('./fotos');
 const { documentoCliente, DOC_POR_CORREO } = require('./documentoCliente');
 const { hacenFaltaArchivo, corteMaximo } = require('./archivo');
-const { despachosNuevos } = require('./despachos');
+const { despachosNuevos, FUENTES_DESPACHOS } = require('./despachos');
 const auth = require('./auth');
 const avisos = require('./avisos');
 
@@ -816,9 +816,11 @@ app.get('/cron/recordatorio', async (req, res, next) => {
 /** Solo para pruebas: olvida el último recordatorio enviado. */
 app.olvidarRecordatorio = () => { ultimoRecordatorio = null; };
 
-// Guías de la hoja externa "Despachos Ate" que NO están en la base de la
-// app (las repetidas se omiten): guía, cliente, fecha, pedido y entrega.
-// Solo lectura; requiere `desde` (ISO) y acepta `hasta` (exclusivo).
+// Guías de las hojas externas de despachos (solo lectura): de "Despachos
+// Ate", las que NO están en la base de la app (las repetidas se omiten); de
+// "Despachos escaneos SANTA CLARA", todas, de todos los transportes. Cada una
+// dice de qué hoja salió (`origen`). Requiere `desde` (ISO) y acepta `hasta`
+// (exclusivo). Si una hoja no se puede leer, salen las de la otra.
 app.get('/despachos', async (req, res, next) => {
   try {
     if (esTransportista(req)) {
@@ -829,33 +831,55 @@ app.get('/despachos', async (req, res, next) => {
     if (!Number.isFinite(desde) || Number.isNaN(hasta)) {
       return res.status(400).json({ error: 'Fechas inválidas (usa formato ISO; desde es obligatorio).' });
     }
-    let despachos;
-    try {
-      despachos = await repo.listarDespachos({ desde, hasta });
-    } catch (err) {
-      console.error(err);
+    const leidas = await Promise.allSettled(
+      FUENTES_DESPACHOS.map((f) => repo.listarDespachos({ desde, hasta, fuente: f.id })),
+    );
+    const fallas = [];
+    const porFuente = [];
+    leidas.forEach((r, i) => {
+      const fuente = FUENTES_DESPACHOS[i];
+      if (r.status === 'fulfilled') porFuente.push({ fuente, despachos: r.value || [] });
+      else {
+        console.error(r.reason);
+        fallas.push({ fuente, err: r.reason });
+      }
+    });
+    if (porFuente.length === 0) {
+      const { fuente, err } = fallas[0];
       // Un encabezado que falta se dice tal cual: no es un problema de permisos.
-      const deEncabezado = String(err.message).startsWith('La hoja Despachos Ate no tiene');
+      const deEncabezado = String(err?.message).startsWith(`La hoja ${fuente.nombre} no tiene`);
       return res.status(503).json({
         error: deEncabezado
           ? err.message
-          : 'No se pudo leer la hoja Despachos Ate (¿está compartida con la cuenta de la app?).',
+          : `No se pudo leer la hoja ${fuente.nombre} (¿está compartida con la cuenta de la app?).`,
       });
     }
-    if (despachos.length === 0) return res.json([]);
-    const numeros = (await repo.listarGuias()).map((g) => g.numero_guia);
-    // También las archivadas de esas fechas (con un margen de una semana:
-    // la guía pudo registrarse en la app unos días antes o después).
-    const info = await repo.infoArchivo();
-    const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
-    if (hacenFaltaArchivo(desde - SEMANA_MS, info)) {
-      const archivadas = await repo.listarGuiasArchivadas(info.pestanas, {
-        desde: desde - SEMANA_MS,
-        hasta: hasta === null ? null : hasta + SEMANA_MS,
-      });
-      numeros.push(...archivadas.map((g) => g.numero_guia));
+    // Los números de guía de la app solo hacen falta para las hojas que
+    // omiten las guías ya registradas.
+    let numeros = null;
+    const numerosEnApp = async () => {
+      if (numeros) return numeros;
+      numeros = (await repo.listarGuias()).map((g) => g.numero_guia);
+      // También las archivadas de esas fechas (con un margen de una semana:
+      // la guía pudo registrarse en la app unos días antes o después).
+      const info = await repo.infoArchivo();
+      const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
+      if (hacenFaltaArchivo(desde - SEMANA_MS, info)) {
+        const archivadas = await repo.listarGuiasArchivadas(info.pestanas, {
+          desde: desde - SEMANA_MS,
+          hasta: hasta === null ? null : hasta + SEMANA_MS,
+        });
+        numeros.push(...archivadas.map((g) => g.numero_guia));
+      }
+      return numeros;
+    };
+    const todos = [];
+    for (const { fuente, despachos } of porFuente) {
+      if (despachos.length === 0) continue;
+      const enApp = fuente.todos ? [] : await numerosEnApp();
+      todos.push(...despachosNuevos(despachos, enApp, desde, hasta, { todos: fuente.todos }));
     }
-    res.json(despachosNuevos(despachos, numeros, desde, hasta));
+    res.json(todos.sort((a, b) => b.fecha.localeCompare(a.fecha)));
   } catch (err) {
     next(err);
   }

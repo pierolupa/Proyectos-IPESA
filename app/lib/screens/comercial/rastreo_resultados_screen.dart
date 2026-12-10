@@ -188,8 +188,8 @@ class RastreoResultadosScreen extends StatelessWidget {
   }
 }
 
-/// Las guías que solo están en Despachos Ate: "Despachado", sin
-/// seguimiento.
+/// Las guías de las hojas de despachos: "Despachado" (Ate) o "Despacho
+/// Santa Clara", sin seguimiento.
 const _colorDespacho = colorDespachado;
 
 void _abrirDespacho(BuildContext context, Despacho d) =>
@@ -202,7 +202,7 @@ final _hora = DateFormat('HH:mm');
 const _dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 /// Un resultado de la línea de tiempo: una guía de la app o un despacho de
-/// Despachos Ate, con lo que se muestra de cada uno.
+/// una hoja de despachos, con lo que se muestra de cada uno.
 class _Evento {
   _Evento.guia(BuildContext context, Guia g)
     : fecha = g.fechaCreacion.toLocal(),
@@ -218,10 +218,10 @@ class _Evento {
     : fecha = d.fecha.toLocal(),
       numero = d.numeroGuia,
       cliente = d.cliente,
-      estado = 'Despachado',
+      estado = d.esSantaClara ? d.hoja : 'Despachado',
       color = _colorDespacho,
       detalle = [
-        'Salió de Almacen Ate',
+        'Salió de ${d.almacen}',
         if (d.transporte.isNotEmpty) 'Entregada a ${d.transporte}',
         if (d.sucursal.isNotEmpty) d.sucursal,
       ].join(' · '),
@@ -431,13 +431,18 @@ class _FilaEvento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = evento;
-    final estado = Text(
-      e.estado,
-      style: TextStyle(
-        fontFamily: Ipesa.fuenteTitulos,
-        fontSize: 14,
-        fontWeight: FontWeight.w800,
-        color: e.color,
+    // Uno largo ("Despacho Santa Clara") baja a dos líneas sin empujar.
+    final estado = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 96),
+      child: Text(
+        e.estado,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontFamily: Ipesa.fuenteTitulos,
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          color: e.color,
+        ),
       ),
     );
     return Stack(

@@ -4,6 +4,8 @@ const {
   filasDelRango,
   despachosNuevos,
   instanteDe,
+  serialDe,
+  fuenteDespachos,
 } = require('./despachos');
 
 // Serial de Sheets de un día (días desde el 30/12/1899).
@@ -46,6 +48,7 @@ describe('hoja Despachos Ate', () => {
         numero_entrega: '81115782',
         sucursal: 'CERRO COLORADO - AREQUIPA - AREQUIPA',
         transporte: 'Toscano',
+        origen: 'ate',
       },
       {
         numero_guia: 'T001-95668',
@@ -55,6 +58,7 @@ describe('hoja Despachos Ate', () => {
         numero_entrega: '',
         sucursal: '',
         transporte: '',
+        origen: 'ate',
       },
     ]);
   });
@@ -118,5 +122,24 @@ describe('encabezado de fechas borrado', () => {
 
   it('si no hay columna de guía, lo dice claro', () => {
     expect(() => columnasDespachos(['', 'Hora', 'Cliente'])).toThrow(/"Fecha" y "Nro de guia" en la fila 1/);
+  });
+});
+
+describe('hoja Despacho Santa Clara', () => {
+  it('entiende fechas escritas como texto', () => {
+    expect(serialDe('10/12/2026')).toBe(serial('2026-12-10'));
+    expect(serialDe('2026-12-10 14:30')).toBeCloseTo(serial('2026-12-10') + 14.5 / 24, 6);
+    expect(new Date(instanteDe('10/12/2026', '14:30')).toISOString()).toBe('2026-12-10T19:30:00.000Z');
+    expect(serialDe('')).toBeNull();
+  });
+
+  it('marca el origen y trae todas las guías, aunque estén en la app', () => {
+    const cols = columnasDespachos(ENCABEZADO);
+    const filas = [[serial('2026-10-10'), 0.5, 'T001-1', 'C', 1, '', '', 1, 2, 0, 1, 'Natale']];
+    const lista = filasADespachos(filas, cols, 'santa_clara');
+    expect(lista[0].origen).toBe('santa_clara');
+    const nuevos = despachosNuevos(lista, ['T001-1'], Date.parse('2026-10-10T05:00:00Z'), Date.parse('2026-10-11T05:00:00Z'), { todos: true });
+    expect(nuevos.map((x) => x.numero_guia)).toEqual(['T001-1']);
+    expect(fuenteDespachos('santa_clara')).toMatchObject({ nombre: 'Despacho Santa Clara', todos: true });
   });
 });

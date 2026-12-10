@@ -336,8 +336,9 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     ),
   );
 
-  /// Una guía de Despachos Ate: lo que se sabe (guía, cliente, pedido,
-  /// entrega, salida) y el sello DESPACHADO, sin foto ni ubicación.
+  /// Una guía de una hoja de despachos (Ate o Santa Clara): lo que se sabe
+  /// (guía, cliente, pedido, entrega, salida) y el sello DESPACHADO, sin foto
+  /// ni ubicación.
   Widget _boletoDespacho(Despacho d) {
     final datos = Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -371,7 +372,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(child: _Dato('Recogida en', 'Almacen Ate')),
+              Expanded(child: _Dato('Recogida en', d.almacen)),
               const SizedBox(width: 16),
               Expanded(child: _Dato('Entregada a', d.transporte)),
             ],
@@ -392,11 +393,11 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             colorDespachado,
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Registrada en Despachos Ate. Sin seguimiento de la entrega en '
+          Text(
+            'Registrada en ${d.hoja}. Sin seguimiento de la entrega en '
             'la app.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Ipesa.textoSuave),
+            style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
           ),
         ],
       ),
