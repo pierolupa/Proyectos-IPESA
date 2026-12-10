@@ -221,7 +221,9 @@ class _Evento {
       estado = d.esSantaClara ? d.hoja : 'Despachado',
       color = _colorDespacho,
       detalle = [
-        'Salió de ${d.almacen}',
+        d.tieneHora
+            ? 'Salió ${_hora.format(d.fecha.toLocal())} de ${d.almacen}'
+            : 'Salió de ${d.almacen}',
         if (d.transporte.isNotEmpty) 'Entregada a ${d.transporte}',
         if (d.sucursal.isNotEmpty) d.sucursal,
       ].join(' · '),

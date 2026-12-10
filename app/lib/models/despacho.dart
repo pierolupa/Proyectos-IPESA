@@ -35,6 +35,12 @@ class Despacho {
   /// Nombre de la hoja, para mostrarlo ("Despacho Santa Clara").
   String get hoja => esSantaClara ? 'Despacho Santa Clara' : 'Despachos Ate';
 
+  /// Si la hoja trajo la hora (sin hora llega a las 00:00:00 de Perú).
+  bool get tieneHora {
+    final peru = fecha.toUtc().subtract(const Duration(hours: 5));
+    return peru.hour != 0 || peru.minute != 0 || peru.second != 0;
+  }
+
   /// El almacén del que salió.
   String get almacen => esSantaClara ? 'Almacen Santa Clara' : 'Almacen Ate';
 

@@ -195,8 +195,10 @@ class _NoEncontrada extends StatelessWidget {
 /// las entregadas.
 const colorDespachado = Color(0xFF1D6B41);
 
-/// Las guías de Despachos Ate van solo con la fecha (sin hora).
-final _soloFecha = DateFormat('dd/MM/yyyy');
+/// Fecha del despacho, con la hora si la hoja la tiene.
+String _salida(Despacho d) =>
+    DateFormat(d.tieneHora ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy')
+        .format(d.fecha.toLocal());
 
 /// Lo que dice el sello según el estado de la guía.
 (String, String) _textoSello(Guia guia) {
@@ -378,7 +380,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             ],
           ),
           const SizedBox(height: 10),
-          _Dato('Salió', _soloFecha.format(d.fecha.toLocal())),
+          _Dato('Salió', _salida(d)),
         ],
       ),
     );
@@ -387,11 +389,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _selloAnimado(
-            'DESPACHADO',
-            _soloFecha.format(d.fecha.toLocal()),
-            colorDespachado,
-          ),
+          _selloAnimado('DESPACHADO', _salida(d), colorDespachado),
           const SizedBox(height: 10),
           Text(
             'Registrada en ${d.hoja}. Sin seguimiento de la entrega en '

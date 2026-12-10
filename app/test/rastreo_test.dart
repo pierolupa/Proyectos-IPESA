@@ -397,7 +397,11 @@ void main() {
 
     expect(find.text('Despacho Santa Clara'), findsOneWidget);
     expect(find.text('Despachado'), findsOneWidget);
-    expect(find.textContaining('Salió de Almacen Santa Clara'), findsOneWidget);
+    final hora = DateFormat('HH:mm').format(hoy.add(const Duration(hours: 12)));
+    expect(
+      find.textContaining('Salió $hora de Almacen Santa Clara'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('T044-1'));
     await tester.pumpAndSettle();
     expect(find.text('Almacen Santa Clara'), findsOneWidget);
