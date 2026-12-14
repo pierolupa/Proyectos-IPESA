@@ -2329,7 +2329,7 @@ describe('Seguridad: un transportista no puede tocar lo que no es suyo', () => {
     expect(res.status).toBe(403);
   });
 
-  it('solo recibe sus guías y las de sus transbordos, y solo ve sus fotos', async () => {
+  it('solo recibe sus guías y las de sus transbordos (fuera de Rastrear)', async () => {
     repo.listarGuias.mockResolvedValue([
       deDiego({ numero_guia: 'A' }),
       guia({ numero_guia: 'B', transportista: 'juan pérez' }),
@@ -2339,11 +2339,27 @@ describe('Seguridad: un transportista no puede tocar lo que no es suyo', () => {
     expect(res.status).toBe(200);
     expect(res.body.map((g) => g.numero_guia)).toEqual(['B', 'C']);
 
+    // Sin `desde`, `rastreo` no abre toda la base.
+    const sinRango = await juan().get('/guias').query({ rastreo: 1 });
+    expect(sinRango.body.map((g) => g.numero_guia)).toEqual(['B', 'C']);
+  });
+
+  it('en Rastrear busca en toda la base y ve las fotos y despachos', async () => {
+    repo.listarGuias.mockResolvedValue([
+      deDiego({ numero_guia: 'A' }),
+      guia({ numero_guia: 'B', transportista: 'juan pérez' }),
+    ]);
+    const res = await juan()
+      .get('/guias')
+      .query({ rastreo: 1, desde: '2000-01-01T00:00:00.000Z' });
+    expect(res.body.map((g) => g.numero_guia)).toEqual(['A', 'B']);
+
     repo.listarGuias.mockResolvedValue([]);
     repo.buscarPorNumero.mockResolvedValue(deDiego({ foto_entrega_url: 'drive:x' }));
-    expect((await juan().get('/guias/IPE-2026-000123/foto')).status).toBe(403);
-    expect(fotos.enviarFoto).not.toHaveBeenCalled();
-    expect((await juan().get('/despachos?desde=2026-01-01')).status).toBe(403);
+    fotos.enviarFoto.mockImplementation(async (_url, r) => r.end());
+    expect((await juan().get('/guias/IPE-2026-000123/foto')).status).toBe(200);
+    repo.listarDespachos.mockResolvedValue([]);
+    expect((await juan().get('/despachos?desde=2026-01-01')).status).toBe(200);
   });
 
   it('sigue pudiendo entregar su propia guía', async () => {

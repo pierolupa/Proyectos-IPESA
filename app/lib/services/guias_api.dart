@@ -323,14 +323,17 @@ class GuiasApi {
   }
 
   /// [vigentes]: solo las abiertas más las registradas o modificadas desde
-  /// ese momento (ver GET /guias en el backend).
+  /// ese momento (ver GET /guias en el backend). [rastreo] (con [desde]):
+  /// el transportista recibe toda la base, no solo las suyas.
   Future<List<Guia>> listarGuias({
     EstadoGuia? estado,
     DateTime? desde,
     DateTime? hasta,
     DateTime? vigentes,
+    bool rastreo = false,
   }) async {
     final consulta = {
+      if (rastreo) 'rastreo': '1',
       if (estado != null) 'estado': estado.valorApi,
       if (desde != null) 'desde': desde.toUtc().toIso8601String(),
       if (hasta != null) 'hasta': hasta.toUtc().toIso8601String(),

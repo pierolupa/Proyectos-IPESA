@@ -116,7 +116,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
-  /// Rastrear guía, como el comercial (con sus guías y los comunicados);
+  /// Rastrear guía, como el comercial (toda la base y los comunicados);
   /// "Atrás" vuelve a sus tareas.
   void _rastrear() => Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => const RastreoScreen(desdeAdmin: true)),
@@ -536,7 +536,7 @@ class _MenuTransportista extends StatelessWidget {
           opcion(
             Icons.manage_search_rounded,
             'Rastrear guía',
-            'Busca tus guías y mira los comunicados',
+            'Busca cualquier guía y mira los comunicados',
             onRastrear,
           ),
           const Spacer(),

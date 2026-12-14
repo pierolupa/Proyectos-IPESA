@@ -197,6 +197,7 @@ class AppState extends ChangeNotifier {
   Future<void> asegurarRangoTareas(DateTime desde, DateTime hasta) async {
     _desdeTareas = _inicioDelDia(desde);
     _hastaTareas = _inicioDelDia(hasta);
+    if (_rolActual == RolUsuario.transportista) return _cargarRastreo();
     // Administrador y sub administrador: tienen cargadas las recientes; si
     // Rastrear pide fechas anteriores, se traen esas (también archivadas).
     if (!_pideRango) return asegurarDesde(desde);
@@ -239,6 +240,37 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Transportista: lo que busca en Rastrear, de toda la base (sus tareas
+  /// siguen siendo solo las suyas, en [_guias]).
+  List<Guia> _guiasRastreo = [];
+  (DateTime, DateTime)? _rangoRastreo;
+  DateTime? _rastreoLeido;
+
+  Future<void> _cargarRastreo() async {
+    final rango = (_desdeTareas, _hastaTareas);
+    final leido = _rastreoLeido;
+    if (_rangoRastreo == rango &&
+        leido != null &&
+        DateTime.now().difference(leido) < const Duration(minutes: 1)) {
+      return;
+    }
+    try {
+      _guiasRastreo = await _api.listarGuias(
+        desde: rango.$1,
+        hasta: rango.$2.add(const Duration(days: 1)),
+        rastreo: true,
+      );
+      _rangoRastreo = rango;
+      _rastreoLeido = DateTime.now();
+    } catch (e) {
+      // Sin conexión: busca en lo que tiene (sus guías).
+      debugPrint('Rastreo no disponible: $e');
+      _guiasRastreo = [];
+      _rangoRastreo = null;
+    }
+    notifyListeners();
+  }
+
   /// Sub administrador: los transportistas a su cargo (en minúsculas).
   Set<String> _equipo = {};
 
@@ -255,8 +287,13 @@ class AppState extends ChangeNotifier {
   );
 
   /// Todas las cargadas, también las que no son de su zona: Rastrear busca
-  /// cualquier guía.
-  List<Guia> get todasLasGuias => List.unmodifiable(_guias);
+  /// cualquier guía. Al transportista, las de toda la base que trajo
+  /// Rastrear (si no se pudieron traer, las suyas).
+  List<Guia> get todasLasGuias => List.unmodifiable(
+    _rolActual == RolUsuario.transportista && _rangoRastreo != null
+        ? _unir(_guiasRastreo, _guias)
+        : _guias,
+  );
   List<Sucursal> get sucursales => List.unmodifiable(_sucursales);
   RolUsuario? get rolActual => _rolActual;
 
@@ -519,6 +556,8 @@ class AppState extends ChangeNotifier {
     _nombreUsuario = null;
     _api.token = null;
     _guias = [];
+    _guiasRastreo = [];
+    _rangoRastreo = null;
     _sucursales = [];
     _equipo = {};
     error = null;

@@ -86,13 +86,6 @@ function puedeTocar(req, guia) {
 
 const NO_ES_TUYA = { error: 'Esta guía no es tuya.' };
 
-/** Las fotos: el transportista ve las de sus guías; los demás roles, todas. */
-function puedeVer(req, guia) {
-  if (!esTransportista(req)) return true;
-  const yo = req.usuario.nombre;
-  return mismoNombre(guia.transportista, yo) || mismoNombre(guia.transbordo_de, yo);
-}
-
 /** Las guías que registra un transportista van a su nombre (el de la sesión). */
 function aSuNombre(req, guias) {
   if (!esTransportista(req) || !Array.isArray(guias)) return;
@@ -548,7 +541,7 @@ app.delete('/comunicados/:id', soloAdministradores, async (req, res, next) => {
 //   así la app nota también las que se borraron).
 app.get('/guias', async (req, res, next) => {
   try {
-    const { estado, desde, hasta, vigentes } = req.query;
+    const { estado, desde, hasta, vigentes, rastreo } = req.query;
     let guias = await repo.listarGuias();
     // Fechas que pueden estar archivadas: también se mira el archivo por año
     // (solo los años y filas del rango). El refresco cada 15 s pide desde
@@ -599,8 +592,10 @@ app.get('/guias', async (req, res, next) => {
       });
     }
     // Un transportista solo recibe sus guías, las que le quieren pasar y las
-    // que él pasó a otro (para ver si las aceptaron).
-    if (esTransportista(req)) {
+    // que él pasó a otro (para ver si las aceptaron). En Rastrear
+    // (`rastreo` con `desde`) busca en toda la base, como los demás perfiles.
+    const paraRastreo = rastreo !== undefined && desde !== undefined;
+    if (esTransportista(req) && !paraRastreo) {
       const yo = req.usuario.nombre;
       guias = guias.filter(
         (g) =>
@@ -823,9 +818,6 @@ app.olvidarRecordatorio = () => { ultimoRecordatorio = null; };
 // (exclusivo). Si una hoja no se puede leer, salen las de la otra.
 app.get('/despachos', async (req, res, next) => {
   try {
-    if (esTransportista(req)) {
-      return res.status(403).json({ error: 'Tu cuenta no puede consultar los despachos.' });
-    }
     const desde = Date.parse(req.query.desde);
     const hasta = req.query.hasta ? Date.parse(req.query.hasta) : null;
     if (!Number.isFinite(desde) || Number.isNaN(hasta)) {
@@ -1747,7 +1739,6 @@ app.get('/guias/:numeroGuia/foto', async (req, res, next) => {
     if (!guia) {
       return res.status(404).json({ error: `Guía no encontrada: ${req.params.numeroGuia}` });
     }
-    if (!puedeVer(req, guia)) return res.status(403).json(NO_ES_TUYA);
     if (!guia.foto_entrega_url) {
       return res.status(404).json({ error: 'Esta guía no tiene foto de entrega.' });
     }
@@ -1765,7 +1756,6 @@ app.get('/guias/:numeroGuia/doc-cliente', async (req, res, next) => {
     if (!guia) {
       return res.status(404).json({ error: `Guía no encontrada: ${req.params.numeroGuia}` });
     }
-    if (!puedeVer(req, guia)) return res.status(403).json(NO_ES_TUYA);
     if (!guia.doc_cliente || guia.doc_cliente === DOC_POR_CORREO) {
       return res.status(404).json({ error: 'Esta guía no tiene foto del documento del cliente.' });
     }
