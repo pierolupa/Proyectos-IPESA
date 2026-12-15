@@ -24,12 +24,13 @@ describe('claveGuia', () => {
 describe('leerNumeroGuia', () => {
   beforeEach(() => mockGenerateContent.mockReset());
 
-  it('manda los candidatos a la IA y devuelve el de la lista', async () => {
+  it('no le pasa la lista a la IA (que lea el número tal cual)', async () => {
     responde({ numero_guia: 'T001-93506' });
     const r = await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', ['T001-93506', 'T001-93507']);
     expect(r).toEqual({ numero_guia: 'T001-93506', agencia_razon_social: null, agencia_ruc: null, agencia_monto: null, agencia_comprobante: null });
     const prompt = mockGenerateContent.mock.calls[0][0].contents[1].text;
-    expect(prompt).toContain('- T001-93507');
+    expect(prompt).not.toContain('T001-93507');
+    expect(prompt).not.toContain('T001-93506');
   });
 
   it('si la IA lo lee con ceros u otra forma, lo cambia por el de la lista', async () => {

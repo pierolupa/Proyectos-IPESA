@@ -65,7 +65,10 @@ void main() {
       final ruta = r.url.path;
       if (ruta.endsWith('/sucursales')) return http.Response('[]', 200);
       if (ruta.endsWith('/ocr/numero-guia')) {
-        return http.Response(jsonEncode(lectura), 200);
+        return http.Response(
+          jsonEncode(lectura),
+          lectura.containsKey('error') ? 503 : 200,
+        );
       }
       if (r.method == 'PATCH' && ruta.endsWith('/estado')) {
         final cuerpo = jsonDecode(r.body) as Map<String, dynamic>;
@@ -176,7 +179,9 @@ void main() {
     expect((cuerpo['comprobante'] as Map)['numero'], 'G003-0072373');
   });
 
-  testWidgets('Si la IA se equivoca, puede entregar igual', (tester) async {
+  testWidgets('Si la foto es de otra guía, no se puede entregar', (
+    tester,
+  ) async {
     lectura = {'numero_guia': 'X999-1'};
     await abrir(tester);
 
@@ -184,12 +189,28 @@ void main() {
       find.text('Esta foto es de la guía X999-1, no de T500'),
       findsOneWidget,
     );
+    expect(find.textContaining('entregar igual'), findsNothing);
     expect(confirmarHabilitado(tester), isFalse);
-    await tester.tap(find.text('La foto es correcta, entregar igual'));
+
+    // Al volver a leer con la foto correcta, ya se puede.
+    lectura = {'numero_guia': 'T500'};
+    await tester.tap(find.text('Volver a leer'));
     await tester.pumpAndSettle();
     expect(confirmarHabilitado(tester), isTrue);
-    await tester.tap(find.text('Confirmar'));
-    await tester.pumpAndSettle();
-    expect(entregas.single.$1, 'T500');
+  });
+
+  testWidgets('Sin número legible tampoco se puede entregar', (tester) async {
+    lectura = {'numero_guia': null};
+    await abrir(tester);
+    expect(find.text('No se ve el número de guía en la foto'), findsOneWidget);
+    expect(confirmarHabilitado(tester), isFalse);
+  });
+
+  testWidgets('Si no se pudo verificar, no deja entregar', (tester) async {
+    lectura = {'error': 'La IA está ocupada'};
+    await abrir(tester);
+    expect(find.text('No se pudo verificar el número de guía'), findsOneWidget);
+    expect(confirmarHabilitado(tester), isFalse);
+    expect(entregas, isEmpty);
   });
 }

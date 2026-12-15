@@ -333,7 +333,8 @@ app.post('/ocr/leer-guia', async (req, res) => {
 });
 
 // Entrega inteligente: solo el número de guía de una foto de entrega, que
-// la IA compara con las guías en ruta del transportista (candidatos).
+// se compara (sin ceros ni espacios) con las guías en ruta del
+// transportista (candidatos), que no se le pasan a la IA.
 const MAX_CANDIDATOS = 300;
 app.post('/ocr/numero-guia', async (req, res) => {
   try {

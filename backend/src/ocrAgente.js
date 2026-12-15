@@ -320,23 +320,20 @@ function claveGuia(numero) {
 
 /**
  * Lee solo el número de guía de una foto de entrega (Entrega inteligente).
- * Con [candidatos] (las guías en ruta del transportista) la IA dice cuál
- * de ellas es; si la foto no es de ninguna, devuelve lo que leyó. Al final
- * se compara también sin ceros a la izquierda ni confusiones O/0 o I/1.
+ * La IA lee el número tal cual está impreso, SIN la lista de guías en ruta:
+ * con la lista tendía a "elegir" una de ellas aunque la foto fuera de otra
+ * guía (mismo cliente, misma orden de compra). La comparación con
+ * [candidatos] se hace aquí, sin ceros a la izquierda ni confusiones O/0 o
+ * I/1, y solo para devolver el número como está en la lista.
  */
 async function leerNumeroGuia(imagenBase64, mediaType, candidatos = []) {
-  const lista = candidatos.length
-    ? `\n\nEl transportista tiene en ruta estas guías:\n${candidatos
-        .map((c) => `- ${c}`)
-        .join('\n')}\n\nSi el número de la foto es uno de ellos (aunque \
-cambien los ceros a la izquierda o los espacios), responde ese valor \
-EXACTAMENTE como está en la lista. Si no es ninguno, responde el número tal \
-como lo lees.`
-    : '';
   const respuesta = await generarRapido([
     { inlineData: { mimeType: mediaType, data: imagenBase64 } },
     {
-      text: `${PROMPT_NUMERO}${lista}
+      text: `${PROMPT_NUMERO}
+
+Cópialo tal cual lo ves impreso en la foto, sin \
+suponer ni completar dígitos.
 
 Además: ${INSTRUCCIONES_COMPROBANTE}
 

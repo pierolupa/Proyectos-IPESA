@@ -66,7 +66,18 @@ Future<Uint8List?> _abrirFoto(ImageSource origen) async {
 }
 
 /// Qué dice la IA del número de guía de la foto de entrega.
-enum _Verificacion { ninguna, leyendo, coincide, otraTarea, fuera, sinLeer }
+///
+/// Solo se entrega si el número leído es el de esta guía: con otro número,
+/// sin número legible o sin poder leerlo, no se puede confirmar.
+enum _Verificacion {
+  ninguna,
+  leyendo,
+  coincide,
+  otraTarea,
+  fuera,
+  sinLeer,
+  error,
+}
 
 class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     with GpsTransportista {
@@ -78,7 +89,6 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
   _Verificacion _verificacion = _Verificacion.ninguna;
   LecturaEntrega? _lectura;
   Guia? _otraTarea;
-  bool _entregarIgual = false;
 
   @override
   void initState() {
@@ -90,12 +100,6 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
       });
     }
   }
-
-  /// La foto es de otra guía (y no eligió entregar igual).
-  bool get _guiaEquivocada =>
-      !_entregarIgual &&
-      (_verificacion == _Verificacion.otraTarea ||
-          _verificacion == _Verificacion.fuera);
 
   Future<void> _verificarGuia(Uint8List foto) async {
     final g = widget.guia;
@@ -111,9 +115,9 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
       _verificacion = _Verificacion.leyendo;
       _lectura = null;
       _otraTarea = null;
-      _entregarIgual = false;
     });
     LecturaEntrega? lectura;
+    var fallo = false;
     try {
       lectura = await appState.leerNumeroGuia(
         foto,
@@ -123,7 +127,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
         }.toList(),
       );
     } catch (_) {
-      lectura = null;
+      fallo = true;
     }
     // Cambió la foto mientras tanto: esta lectura ya no vale.
     if (!mounted || !identical(_fotoBytes, foto)) return;
@@ -131,7 +135,9 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     final clave = numero == null ? null : claveGuia(numero);
     setState(() {
       _lectura = lectura;
-      if (clave == null) {
+      if (fallo) {
+        _verificacion = _Verificacion.error;
+      } else if (clave == null) {
         _verificacion = _Verificacion.sinLeer;
       } else if (clave == claveGuia(g.numeroGuia)) {
         _verificacion = _Verificacion.coincide;
@@ -295,8 +301,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     return _fotoSimulada &&
         _fotoConfirmada &&
         _documentoListo &&
-        _verificacion != _Verificacion.leyendo &&
-        !_guiaEquivocada;
+        _verificacion == _Verificacion.coincide;
   }
 
   /// Foto del documento del cliente: se guarda tal cual, sin IA.
@@ -581,8 +586,9 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     }
   }
 
-  /// Avisa solo si la foto es de otra guía o no se pudo leer (esto último
-  /// no bloquea la entrega); si coincide, no muestra nada.
+  /// Avisa si la foto es de otra guía, no se lee el número o no se pudo
+  /// verificar (en todos esos casos no se puede confirmar); si coincide, no
+  /// muestra nada.
   Widget _avisoVerificacion() {
     final g = widget.guia;
     final leido = _lectura?.numero ?? '';
@@ -629,9 +635,10 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
       ),
     );
     const naranja = Color(0xFFB45309);
-    final entregarIgual = TextButton(
-      onPressed: () => setState(() => _entregarIgual = true),
-      child: const Text('La foto es correcta, entregar igual'),
+    final foto = _fotoBytes;
+    final reintentar = TextButton(
+      onPressed: foto == null ? null : () => _verificarGuia(foto),
+      child: const Text('Volver a leer'),
     );
     return switch (_verificacion) {
       _Verificacion.leyendo => tarjeta(
@@ -639,7 +646,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
         icono: Icons.manage_search_rounded,
         titulo: 'Verificando el número de guía de la foto…',
       ),
-      _Verificacion.otraTarea when !_entregarIgual => tarjeta(
+      _Verificacion.otraTarea => tarjeta(
         color: naranja,
         icono: Icons.warning_amber_rounded,
         titulo: 'Esta foto es de la guía $leido, no de ${g.numeroGuia}',
@@ -651,27 +658,32 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
             onPressed: _entregarLaOtra,
             child: Text('Entregar $leido'),
           ),
-          entregarIgual,
         ],
       ),
-      _Verificacion.fuera when !_entregarIgual => tarjeta(
+      _Verificacion.fuera => tarjeta(
         color: naranja,
         icono: Icons.warning_amber_rounded,
         titulo: 'Esta foto es de la guía $leido, no de ${g.numeroGuia}',
-        detalle: '$leido no está en tus tareas en ruta. Revisa la foto.',
-        acciones: [entregarIgual],
-      ),
-      _Verificacion.otraTarea || _Verificacion.fuera => tarjeta(
-        color: naranja,
-        icono: Icons.info_outline_rounded,
-        titulo: 'Se entregará ${g.numeroGuia} con esta foto',
-        detalle: 'La IA leyó $leido; confirmaste que la foto es correcta.',
+        detalle:
+            '$leido no está en tus tareas en ruta. Toma la foto de la guía '
+            '${g.numeroGuia}.',
+        acciones: [reintentar],
       ),
       _Verificacion.sinLeer => tarjeta(
-        color: Ipesa.textoSuave,
-        icono: Icons.info_outline_rounded,
-        titulo: 'No se pudo leer el número de guía en la foto',
-        detalle: 'Revisa que sea la guía ${g.numeroGuia} antes de confirmar.',
+        color: naranja,
+        icono: Icons.warning_amber_rounded,
+        titulo: 'No se ve el número de guía en la foto',
+        detalle:
+            'Toma otra foto donde se lea bien el número ${g.numeroGuia} '
+            '(arriba a la derecha de la guía).',
+        acciones: [reintentar],
+      ),
+      _Verificacion.error => tarjeta(
+        color: naranja,
+        icono: Icons.wifi_off_rounded,
+        titulo: 'No se pudo verificar el número de guía',
+        detalle: 'Revisa tu conexión y vuelve a intentar.',
+        acciones: [reintentar],
       ),
       // Si coincide, sigue sin avisos.
       _Verificacion.ninguna ||

@@ -69,6 +69,10 @@ void main() {
     final client = MockClient((request) async {
       final ruta = request.url.path;
       if (ruta.endsWith('/sucursales')) return http.Response('[]', 200);
+      // La foto es de esta guía (sin eso no se puede confirmar).
+      if (ruta.endsWith('/ocr/numero-guia')) {
+        return http.Response(jsonEncode({'numero_guia': 'T500'}), 200);
+      }
       if (request.method == 'PATCH' && ruta.endsWith('/estado')) {
         final cuerpo = jsonDecode(request.body) as Map<String, dynamic>;
         cambios.add(cuerpo);
