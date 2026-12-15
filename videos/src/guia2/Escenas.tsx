@@ -22,10 +22,10 @@ export const Intro: React.FC = () => {
       <Noche />
       <AbsoluteFill style={{ transformOrigin: "0 0", transform: `translate(${700}px, ${330 - (z - 0.62) * 300}px) scale(${z})`, opacity: interpolate(t, [0.3, 1.6], [0, 1], clamp) }}>
         <Almacen
-          personas={ids.map((id) => ({ id, u: BASE[id][0], v: BASE[id][1], caminando: false, paso: 0, usando: id !== "carla", mirando: 1, resalte: interpolate(t, [per, per + 0.5], [0, 1], clamp) }))}
+          personas={ids.map((id) => ({ id, u: BASE[id][0], v: BASE[id][1], caminando: false, paso: 0, usando: id !== "eduard", mirando: 1, resalte: interpolate(t, [per, per + 0.5], [0, 1], clamp) }))}
           etiquetas={interpolate(t, [per, per + 0.5], [0, 1], clamp)}
           zonas={0.7}
-          pantallaCarla={0.9}
+          pantallaEduard={0.9}
         />
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(6,13,34,0.95) 0%, rgba(6,13,34,0.75) 38%, rgba(6,13,34,0) 62%)" }} />
@@ -64,7 +64,7 @@ export const Intro: React.FC = () => {
 
 // ------------------------------------------------------------------ Por qué importa
 const FilaLista: React.FC<{ y: number; urg?: boolean; txt: string; fecha: string }> = ({ y, urg, txt, fecha }) => (
-  <div style={{ position: "absolute", left: 0, right: 0, top: y, height: 46, borderRadius: 12, display: "flex", alignItems: "center", gap: 12, padding: "0 14px", background: urg ? "rgba(232,89,12,0.18)" : "rgba(255,255,255,0.05)", border: `1px solid ${urg ? "rgba(255,138,61,0.6)" : D.linea}` }}>
+  <div style={{ position: "absolute", left: 0, right: 0, top: y, height: 36, borderRadius: 10, display: "flex", alignItems: "center", gap: 12, padding: "0 14px", background: urg ? "rgba(232,89,12,0.18)" : "rgba(255,255,255,0.05)", border: `1px solid ${urg ? "rgba(255,138,61,0.6)" : D.linea}` }}>
     <span style={{ fontFamily: F.mono, fontSize: 17, color: D.suave }}>{fecha}</span>
     <span style={{ fontFamily: F.mono, fontSize: 18, color: D.tinta, fontWeight: 600 }}>{txt}</span>
     {urg && <span style={{ marginLeft: "auto", fontSize: 15, fontWeight: 800, color: "#ffd0ad" }}>URGENTE</span>}
@@ -73,8 +73,10 @@ const FilaLista: React.FC<{ y: number; urg?: boolean; txt: string; fecha: string
 export const PorQue: React.FC = () => {
   const t = useT();
   const k = "porque";
-  const [re, dv, fl, or, dob, reg] = [pal(k, "reclamos"), pal(k, "devoluciones"), pal(k, "fletes"), pal(k, "orden"), pal(k, "doble"), pal(k, "registrado")];
-  const sube = interpolate(t, [or + 0.9, or + 1.8], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const [re, dv, fl, or, dob, est, reg] = [pal(k, "reclamos"), pal(k, "devoluciones"), pal(k, "fletes"), pal(k, "orden"), pal(k, "doble"), pal(k, "estado"), pal(k, "registrado")];
+  const ESTADOS = ["Libre", "Asignada", "En picking", "Guiado", "En validación", "Concluida"];
+  const paso = Math.floor((t - est - 0.2) / 0.38);
+  const sube = interpolate(t, [or + 0.6, or + 1.5], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const pick = interpolate(t, [dob + 0.5, dob + 1.1], [0, 1], clamp), verif = interpolate(t, [dob + 1.6, dob + 2.2], [0, 1], clamp);
   const hitos = ["08:00 Carga", "08:20 Picking", "09:40 Verificación", "10:20 Concluido"];
   return (
@@ -96,33 +98,33 @@ export const PorQue: React.FC = () => {
           ))}
         </div>
       </div>
-      <div style={{ position: "absolute", left: 860, right: 110, top: 150, display: "flex", flexDirection: "column", gap: 26 }}>
+      <div style={{ position: "absolute", left: 820, right: 90, top: 96, display: "flex", flexDirection: "column", gap: 18 }}>
         <Entra t={or - 0.2}>
-          <Vidrio style={{ padding: "28px 34px", display: "flex", gap: 34, alignItems: "center" }}>
-            <div style={{ width: 300 }}>
-              <div style={{ fontSize: 40, fontWeight: 700 }}>Orden</div>
-              <div style={{ fontSize: 26, color: D.suave, marginTop: 8, lineHeight: 1.35 }}>Primero lo urgente, luego lo más antiguo.</div>
+          <Vidrio style={{ padding: "20px 30px", display: "flex", gap: 30, alignItems: "center" }}>
+            <div style={{ width: 290 }}>
+              <div style={{ fontSize: 36, fontWeight: 700 }}>Orden</div>
+              <div style={{ fontSize: 23, color: D.suave, marginTop: 6, lineHeight: 1.3 }}>Primero lo urgente, luego lo más antiguo.</div>
             </div>
-            <div style={{ position: "relative", flex: 1, height: 3 * 54 + 46 }}>
-              <FilaLista y={0 + sube * 54} txt="81130016" fecha="12/12" />
-              <FilaLista y={54 + sube * 54} txt="81130008" fecha="12/12" />
-              <FilaLista y={108 + sube * 54} txt="81130011" fecha="13/12" />
-              <FilaLista y={162 - sube * 162} urg={sube > 0.02} txt="81130102" fecha="15/12" />
+            <div style={{ position: "relative", flex: 1, height: 3 * 42 + 36 }}>
+              <FilaLista y={0 + sube * 42} txt="81130016" fecha="12/12" />
+              <FilaLista y={42 + sube * 42} txt="81130008" fecha="12/12" />
+              <FilaLista y={84 + sube * 42} txt="81130011" fecha="13/12" />
+              <FilaLista y={126 - sube * 126} urg={sube > 0.02} txt="81130102" fecha="15/12" />
             </div>
           </Vidrio>
         </Entra>
         <Entra t={dob - 0.2}>
-          <Vidrio style={{ padding: "28px 34px", display: "flex", gap: 34, alignItems: "center" }}>
-            <div style={{ width: 300 }}>
-              <div style={{ fontSize: 40, fontWeight: 700 }}>Doble control</div>
-              <div style={{ fontSize: 26, color: D.suave, marginTop: 8, lineHeight: 1.35 }}>Se pickea y luego se verifica.</div>
+          <Vidrio style={{ padding: "20px 30px", display: "flex", gap: 30, alignItems: "center" }}>
+            <div style={{ width: 290 }}>
+              <div style={{ fontSize: 36, fontWeight: 700 }}>Doble control</div>
+              <div style={{ fontSize: 23, color: D.suave, marginTop: 6, lineHeight: 1.3 }}>Se pickea y luego se verifica.</div>
             </div>
             <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 0 }}>
               {[["Pickeado", ROL.pick.color, pick], ["Verificado", ROL.verif.color, verif]].map(([n, c, p], i) => (
                 <React.Fragment key={n as string}>
                   {i === 1 && <div style={{ flex: 1, height: 4, borderRadius: 2, background: `linear-gradient(90deg, ${ROL.pick.color} ${verif * 100}%, rgba(255,255,255,0.1) ${verif * 100}%)` }} />}
                   <div style={{ textAlign: "center" }}>
-                    <div style={{ width: 84, height: 84, borderRadius: 42, margin: "0 auto", display: "grid", placeItems: "center", fontSize: 42, color: "#0b1020", background: (p as number) > 0.5 ? (c as string) : "rgba(255,255,255,0.08)", scale: String(0.8 + 0.2 * (p as number)) }}>
+                    <div style={{ width: 70, height: 70, borderRadius: 35, margin: "0 auto", display: "grid", placeItems: "center", fontSize: 42, color: "#0b1020", background: (p as number) > 0.5 ? (c as string) : "rgba(255,255,255,0.08)", scale: String(0.8 + 0.2 * (p as number)) }}>
                       {(p as number) > 0.5 ? "✓" : ""}
                     </div>
                     <div style={{ marginTop: 10, fontSize: 22, fontWeight: 700, color: D.suave }}>{n as string}</div>
@@ -132,11 +134,30 @@ export const PorQue: React.FC = () => {
             </div>
           </Vidrio>
         </Entra>
+        <Entra t={est - 0.3}>
+          <Vidrio style={{ padding: "20px 30px", display: "flex", gap: 30, alignItems: "center" }}>
+            <div style={{ width: 290 }}>
+              <div style={{ fontSize: 36, fontWeight: 700 }}>Estado en tiempo real</div>
+              <div style={{ fontSize: 23, color: D.suave, marginTop: 6, lineHeight: 1.3 }}>Sabes en qué paso va cada pedido.</div>
+            </div>
+            <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 10 }}>
+              {ESTADOS.map((e, i) => {
+                const hecho = i < paso, on = i === Math.min(paso, ESTADOS.length - 1) && paso >= 0;
+                return (
+                  <div key={e} style={{ fontSize: 20, fontWeight: 700, padding: "9px 16px", borderRadius: 999, color: on ? "#0b1020" : hecho ? "#86efac" : D.tenue, background: on ? "#ffffff" : hecho ? "rgba(34,197,94,0.14)" : "rgba(255,255,255,0.05)", border: `1px solid ${on ? "#ffffff" : D.linea}` }}>
+                    {hecho && !on ? "✓ " : ""}
+                    {e}
+                  </div>
+                );
+              })}
+            </div>
+          </Vidrio>
+        </Entra>
         <Entra t={reg - 0.3}>
-          <Vidrio style={{ padding: "28px 34px", display: "flex", gap: 34, alignItems: "center" }}>
-            <div style={{ width: 300 }}>
-              <div style={{ fontSize: 40, fontWeight: 700 }}>Trazabilidad</div>
-              <div style={{ fontSize: 26, color: D.suave, marginTop: 8, lineHeight: 1.35 }}>Quién hizo cada paso, y cuándo.</div>
+          <Vidrio style={{ padding: "20px 30px", display: "flex", gap: 30, alignItems: "center" }}>
+            <div style={{ width: 290 }}>
+              <div style={{ fontSize: 36, fontWeight: 700 }}>Trazabilidad</div>
+              <div style={{ fontSize: 23, color: D.suave, marginTop: 6, lineHeight: 1.3 }}>Quién hizo cada paso, y cuándo.</div>
             </div>
             <div style={{ flex: 1, display: "flex", justifyContent: "space-between", position: "relative" }}>
               <div style={{ position: "absolute", left: 12, right: 12, top: 12, height: 3, background: "rgba(255,255,255,0.12)" }} />
@@ -155,6 +176,7 @@ export const PorQue: React.FC = () => {
       </div>
       <Sfx s="pop" t={or} vol={0.35} />
       <Sfx s="exito" t={dob + 1.6} vol={0.35} />
+      <Sfx s="pop" t={est} vol={0.35} />
       <Sfx s="pop" t={reg} vol={0.35} />
       <Voz k={k} />
     </AbsoluteFill>
@@ -163,16 +185,16 @@ export const PorQue: React.FC = () => {
 
 // ------------------------------------------------------------------ El equipo
 const FUNC: Record<string, [string, string]> = {
-  carla: ["Computadora", "Carga los pedidos y decide quién hace qué."],
-  juan: ["Celular", "Recorre los pasillos y saca los materiales."],
-  luis: ["Celular", "Vuelve a contar lo que se pickeó."],
-  rosa: ["Tablet", "Busca los materiales que faltaron."],
+  eduard: ["Computadora", "Carga los pedidos y decide quién hace qué."],
+  pancho: ["Celular", "Recorre los pasillos y saca los materiales."],
+  victor: ["Celular", "Vuelve a contar lo que se pickeó."],
+  emerson: ["Tablet", "Busca los materiales que faltaron."],
 };
 export const Equipo: React.FC = () => {
   const t = useT();
   const k = "equipo";
-  const orden = ["carla", "juan", "luis", "rosa"] as const;
-  const tiempos = { carla: pal(k, "Carla"), juan: pal(k, "Juan"), luis: pal(k, "Luis"), rosa: pal(k, "Rosa") };
+  const orden = ["eduard", "pancho", "victor", "emerson"] as const;
+  const tiempos = { eduard: pal(k, "Eduard"), pancho: pal(k, "Pancho"), victor: pal(k, "Victor"), emerson: pal(k, "Emerson") };
   const activo = [...orden].reverse().find((id) => t >= tiempos[id] - 0.2);
   return (
     <AbsoluteFill>
@@ -195,7 +217,7 @@ export const Equipo: React.FC = () => {
               <Vidrio acento={on ? c : undefined} style={{ height: "100%", padding: "26px 26px 30px", textAlign: "center", position: "relative", overflow: "hidden" }}>
                 <div style={{ position: "absolute", left: "50%", top: 300, width: 260, height: 60, marginLeft: -130, borderRadius: "50%", background: `radial-gradient(${c}66, transparent 70%)` }} />
                 <div style={{ display: "flex", justifyContent: "center", translate: `0px ${bob}px` }}>
-                  <Persona a={a} alto={330} usando={id !== "carla"} />
+                  <Persona a={a} alto={330} usando={id !== "eduard"} />
                 </div>
                 <div style={{ fontFamily: F.serif, fontSize: 64, marginTop: 10 }}>{a.nombre}</div>
                 <div style={{ display: "inline-block", marginTop: 6, fontSize: 22, fontWeight: 700, color: "#0b1020", background: c, borderRadius: 999, padding: "6px 18px" }}>{ROL[a.rol].nombre}</div>
@@ -226,7 +248,7 @@ export const Cierre: React.FC = () => {
   ];
   const gr = pal(k, "Gracias");
   const final = interpolate(t, [gr - 1.2, gr - 0.4], [0, 1], clamp);
-  const ids = ["carla", "juan", "luis", "rosa"] as const;
+  const ids = ["eduard", "pancho", "victor", "emerson"] as const;
   return (
     <AbsoluteFill>
       <Noche />
@@ -254,7 +276,7 @@ export const Cierre: React.FC = () => {
       <AbsoluteFill style={{ opacity: final, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
         <div style={{ display: "flex", gap: 40, justifyContent: "center", marginBottom: 30 }}>
           {ids.map((id) => (
-            <Persona key={id} a={ELENCO[id]} alto={220} usando={id !== "carla"} />
+            <Persona key={id} a={ELENCO[id]} alto={220} usando={id !== "eduard"} />
           ))}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 20, justifyContent: "center" }}>

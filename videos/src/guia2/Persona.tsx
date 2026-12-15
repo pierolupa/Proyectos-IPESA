@@ -7,16 +7,17 @@ export type Aspecto = {
   peinado: "corto" | "mono" | "cola" | "rapado";
   casco?: string;
   lentes?: boolean;
+  barba?: boolean;
   camisa: string;
   pantalon: string;
   dispositivo: "celular" | "laptop" | "tablet";
 };
 
-export const ELENCO: Record<"carla" | "juan" | "luis" | "rosa", Aspecto & { nombre: string }> = {
-  carla: { nombre: "Carla", rol: "admin", piel: "#c68863", pelo: "#2b1a12", peinado: "mono", camisa: "#e2e8f0", pantalon: "#1e293b", dispositivo: "laptop" },
-  juan: { nombre: "Juan", rol: "pick", piel: "#a86b47", pelo: "#111111", peinado: "corto", casco: "#facc15", camisa: "#334155", pantalon: "#1e3a5f", dispositivo: "celular" },
-  luis: { nombre: "Luis", rol: "verif", piel: "#7a4b2f", pelo: "#1a1a1a", peinado: "rapado", casco: "#f8fafc", lentes: true, camisa: "#475569", pantalon: "#27303f", dispositivo: "celular" },
-  rosa: { nombre: "Rosa", rol: "inv", piel: "#e2b08e", pelo: "#7c2d12", peinado: "cola", casco: "#e0e7ff", camisa: "#3f3f5a", pantalon: "#312e81", dispositivo: "tablet" },
+export const ELENCO: Record<"eduard" | "pancho" | "victor" | "emerson", Aspecto & { nombre: string }> = {
+  eduard: { nombre: "Eduard", rol: "admin", piel: "#c68863", pelo: "#1c1410", peinado: "corto", barba: true, camisa: "#e2e8f0", pantalon: "#1e293b", dispositivo: "laptop" },
+  pancho: { nombre: "Pancho", rol: "pick", piel: "#a86b47", pelo: "#111111", peinado: "corto", casco: "#facc15", camisa: "#334155", pantalon: "#1e3a5f", dispositivo: "celular" },
+  victor: { nombre: "Víctor", rol: "verif", piel: "#7a4b2f", pelo: "#1a1a1a", peinado: "rapado", casco: "#f8fafc", lentes: true, camisa: "#475569", pantalon: "#27303f", dispositivo: "celular" },
+  emerson: { nombre: "Emerson", rol: "inv", piel: "#d39b76", pelo: "#2a1a10", peinado: "corto", casco: "#e0e7ff", camisa: "#3f3f5a", pantalon: "#312e81", dispositivo: "tablet" },
 };
 
 // Persona ilustrada de frente. `paso` (0..1 cíclico) mueve piernas y brazos al caminar;
@@ -81,7 +82,8 @@ export const Persona: React.FC<{ a: Aspecto; alto: number; paso?: number; camina
           {a.peinado === "cola" && !a.casco && <path d="M30 40 Q30 18 50 18 Q70 18 70 40 Q60 26 48 28 Q36 30 30 40 Z" fill={a.pelo} />}
           <circle cx={43} cy={41} r={2.3} fill="#1e1b18" />
           <circle cx={57} cy={41} r={2.3} fill="#1e1b18" />
-          <path d="M44 49 Q50 54 56 49" stroke="#5b2f20" strokeWidth={2.2} fill="none" strokeLinecap="round" />
+          {a.barba && <path d="M31 42 Q32 62 50 63 Q68 62 69 42 Q66 55 50 56 Q34 55 31 42 Z" fill={a.pelo} />}
+          <path d="M44 49 Q50 54 56 49" stroke={a.barba ? "#f1d3c0" : "#5b2f20"} strokeWidth={2.2} fill="none" strokeLinecap="round" />
           {a.lentes && (
             <g stroke="#111827" strokeWidth={1.8} fill="rgba(255,255,255,0.15)">
               <circle cx={43} cy={41} r={5.5} />

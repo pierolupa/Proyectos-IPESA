@@ -126,7 +126,7 @@ export const EscenaMapa: React.FC<{ g: GuionMapa; inicio?: Partial<Record<Id, [n
           avisos={avisos}
           marcas={marcas}
           camionU={camionU}
-          pantallaCarla={pantalla}
+          pantallaEduard={pantalla}
           brillos={brillos}
           etiquetas={g.etiquetas ?? 1}
           extra={(g.fichas ?? []).map((f, i) => <Ficha key={i} f={f} t={t} />)}

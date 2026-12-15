@@ -7,8 +7,8 @@ import { Entra, Etapa, Hud, Kicker, Noche, Sfx, Vidrio, Voz } from "./piezas";
 import { D, F, ROL } from "./tema";
 
 const ETAPA_DE: Record<string, Etapa> = {
-  a_lista: "cargar", a_excel: "cargar", a_urg: "asignar", a_asig: "asignar",
-  p_home: "picking", p_ok: "picking", p_ubic: "picking", p_falta: "picking", p_fin: "picking",
+  a_lista: "cargar", a_excel: "cargar", a_urg: "asignar", a_asig: "asignar", a_ejec: "asignar",
+  p_marca: "picking", p_home: "picking", p_ok: "picking", p_ubic: "picking", p_falta: "picking", p_fin: "picking",
   a_guiado: "guiado", i_rev: "inventario", a_valid: "verificar", v_ver: "verificar",
   a_concl: "concluir", a_linea: "concluir", a_dash: "concluir",
 };

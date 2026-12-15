@@ -19,7 +19,7 @@ export const D = {
 
 // Color de cada rol (chaleco, etiquetas y avisos).
 export const ROL = {
-  admin: { color: "#3b82f6", nombre: "Administradora" },
+  admin: { color: "#3b82f6", nombre: "Administrador" },
   pick: { color: "#ff7a1a", nombre: "Pickeador" },
   verif: { color: "#22c55e", nombre: "Verificador" },
   inv: { color: "#a78bfa", nombre: "Inventario" },

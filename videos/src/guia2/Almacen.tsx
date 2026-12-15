@@ -113,27 +113,27 @@ export const Almacen: React.FC<{
   avisos?: Aviso[];
   marcas?: Marca[];
   camionU?: number;
-  pantallaCarla?: number; // brillo de la laptop (0..1)
+  pantallaEduard?: number; // brillo de la laptop (0..1)
   etiquetas?: number;
   zonas?: number; // opacidad de los rótulos de zona
   brillos?: Partial<Record<"oficina" | "racks" | "despacho" | "inventario", number>>;
   extra?: React.ReactNode; // capa encima (fichas que vuelan)
   debajo?: React.ReactNode; // capa sobre el piso (rutas)
-}> = ({ personas, avisos = [], marcas = [], camionU = -0.5, pantallaCarla = 0.4, etiquetas = 1, zonas = 1, brillos = {}, extra, debajo }) => {
+}> = ({ personas, avisos = [], marcas = [], camionU = -0.5, pantallaEduard = 0.4, etiquetas = 1, zonas = 1, brillos = {}, extra, debajo }) => {
   const alto = 128;
   // Objetos ordenados por profundidad (v); las personas se intercalan entre los racks.
   const capas: { k: number; el: React.ReactNode }[] = [];
   capas.push({ k: 1.0, el: <Rack key="r1" nombre="12-01" /> });
   capas.push({ k: 4.6, el: <Rack key="r2" nombre="12-02" /> });
   capas.push({ k: 8.2, el: <Rack key="r3" nombre="12-03" /> });
-  // Oficina: escritorio y laptop de Carla.
+  // Oficina: escritorio y laptop de Eduard.
   capas.push({
     k: 1.6,
     el: (
       <g key="esc">
         <Caja u={1.6} v={1.6} w={2.6} d={1.0} h={0.72} top="#334155" left="#1e293b" right="#0f172a" />
         <Caja u={2.5} v={1.75} w={0.9} d={0.6} h={0.04} z={0.72} top="#cbd5e1" left="#94a3b8" right="#64748b" />
-        <polygon points={pts([[2.5, 1.75, 0.76], [3.4, 1.75, 0.76], [3.4, 1.75, 1.32], [2.5, 1.75, 1.32]])} fill={`rgba(96,165,250,${0.35 + pantallaCarla * 0.6})`} stroke="#cbd5e1" strokeWidth={1.5} />
+        <polygon points={pts([[2.5, 1.75, 0.76], [3.4, 1.75, 0.76], [3.4, 1.75, 1.32], [2.5, 1.75, 1.32]])} fill={`rgba(96,165,250,${0.35 + pantallaEduard * 0.6})`} stroke="#cbd5e1" strokeWidth={1.5} />
       </g>
     ),
   });
