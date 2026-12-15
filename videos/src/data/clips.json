@@ -1,0 +1,170 @@
+[
+ {
+  "id": "admin-1",
+  "mode": "desk",
+  "file": "clips/admin-1.mp4",
+  "duracion": 60.767,
+  "marcas": [
+   {
+    "k": "a_lista",
+    "t": 0.773,
+    "paso": "Administrador",
+    "titulo": "Lista de tareas",
+    "texto": "Urgentes arriba y luego por fecha de solicitud, de la más antigua a la más nueva."
+   },
+   {
+    "k": "a_excel",
+    "t": 14.881,
+    "paso": "Administrador",
+    "titulo": "Cargar el Excel",
+    "texto": "Sube el archivo, revisa el resumen y confirma la carga."
+   },
+   {
+    "k": "a_urg",
+    "t": 34.975,
+    "paso": "Administrador",
+    "titulo": "Marcar urgente",
+    "texto": "En el Tablero, la llama sube el pedido al primer lugar."
+   },
+   {
+    "k": "a_asig",
+    "t": 48.501,
+    "paso": "Administrador",
+    "titulo": "Asignar",
+    "texto": "Ve quién está libre, ocupado y cuántas tareas tiene en cola."
+   }
+  ]
+ },
+ {
+  "id": "pickeador",
+  "mode": "phone",
+  "file": "clips/pickeador.mp4",
+  "duracion": 66.6,
+  "marcas": [
+   {
+    "k": "p_home",
+    "t": 0.752,
+    "paso": "Pickeador",
+    "titulo": "Empezar",
+    "texto": "El urgente aparece primero. Empezar, revisar la lista y Empezar picking."
+   },
+   {
+    "k": "p_ok",
+    "t": 20.275,
+    "paso": "Pickeador",
+    "titulo": "Encontró todo",
+    "texto": "Toca el visto. Para corregir, tócalo de nuevo y se reabre."
+   },
+   {
+    "k": "p_ubic",
+    "t": 31.373,
+    "paso": "Pickeador",
+    "titulo": "Dos ubicaciones",
+    "texto": "Toca la ubicación y registra cuánto sacó de cada una."
+   },
+   {
+    "k": "p_falta",
+    "t": 42.873,
+    "paso": "Pickeador",
+    "titulo": "Un faltante",
+    "texto": "Escribe lo que sí encontró. La diferencia queda en naranja."
+   },
+   {
+    "k": "p_fin",
+    "t": 55.913,
+    "paso": "Pickeador",
+    "titulo": "Finalizar picking",
+    "texto": "Revisa el resumen de diferencias y confirma."
+   }
+  ]
+ },
+ {
+  "id": "admin-2",
+  "mode": "desk",
+  "file": "clips/admin-2.mp4",
+  "duracion": 20.8,
+  "marcas": [
+   {
+    "k": "a_guiado",
+    "t": 0.751,
+    "paso": "Administrador",
+    "titulo": "Guiado",
+    "texto": "El triángulo naranja avisa faltantes. Aquí se revisan y se exporta a Excel."
+   }
+  ]
+ },
+ {
+  "id": "inventario",
+  "mode": "desk",
+  "file": "clips/inventario.mp4",
+  "duracion": 19.667,
+  "marcas": [
+   {
+    "k": "i_rev",
+    "t": 0.751,
+    "paso": "Inventario",
+    "titulo": "Revisar el faltante",
+    "texto": "Sí, lo encontré: cuántas unidades, dónde estaba y un comentario."
+   }
+  ]
+ },
+ {
+  "id": "admin-3",
+  "mode": "desk",
+  "file": "clips/admin-3.mp4",
+  "duracion": 14.6,
+  "marcas": [
+   {
+    "k": "a_valid",
+    "t": 4.741,
+    "paso": "Administrador",
+    "titulo": "Pasar a verificación",
+    "texto": "Pedido completo: pasar a validación y elegir verificador."
+   }
+  ]
+ },
+ {
+  "id": "verificador",
+  "mode": "phone",
+  "file": "clips/verificador.mp4",
+  "duracion": 23.833,
+  "marcas": [
+   {
+    "k": "v_ver",
+    "t": 0.75,
+    "paso": "Verificador",
+    "titulo": "Verificar",
+    "texto": "Contar otra vez cada material y tocar el visto si coincide."
+   }
+  ]
+ },
+ {
+  "id": "admin-4",
+  "mode": "desk",
+  "file": "clips/admin-4.mp4",
+  "duracion": 40.7,
+  "marcas": [
+   {
+    "k": "a_concl",
+    "t": 4.704,
+    "paso": "Administrador",
+    "titulo": "Concluir",
+    "texto": "En Finalizado, toca Concluir."
+   },
+   {
+    "k": "a_linea",
+    "t": 13.076,
+    "paso": "Administrador",
+    "titulo": "Línea de tiempo",
+    "texto": "Clic derecho → Ver línea de tiempo: todo lo que pasó con el pedido."
+   },
+   {
+    "k": "a_dash",
+    "t": 25.737,
+    "paso": "Administrador",
+    "titulo": "Dashboard",
+    "texto": "El resumen del día y el rendimiento de cada persona."
+   }
+  ]
+ }
+]
