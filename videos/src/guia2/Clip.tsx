@@ -78,7 +78,7 @@ export const EscenaClip: React.FC<{ id: string; quien: keyof typeof ELENCO; hora
   const col = ROL[a.rol].color;
   const idx = Math.max(0, c.marcas.findIndex((m, i) => t >= m.t - 0.05 && (i === c.marcas.length - 1 || t < c.marcas[i + 1].t - 0.05)));
   const m = c.marcas[idx];
-  const entra = interpolate(frame, [0, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) });
+  const entra = interpolate(frame, [0, 0.73 * FPS], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) });
   const dispositivo = tel ? (
     <div style={{ position: "absolute", left: 430, top: 150, padding: 14, borderRadius: 70, background: "#05070d", boxShadow: `0 50px 120px -30px rgba(0,0,0,0.9), 0 0 0 2px #2a3350, 0 0 90px -20px ${col}55`, scale: String(0.86 + 0.14 * entra), opacity: entra }}>
       <Pantalla c={c} w={Math.round((880 * 780) / 1688)} h={880} radio={56} />

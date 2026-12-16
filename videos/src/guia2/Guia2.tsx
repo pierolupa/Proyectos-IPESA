@@ -1,6 +1,6 @@
 import { Audio } from "@remotion/media";
-import { fade } from "@remotion/transitions/fade";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
+import { suave } from "./transicion";
 import React from "react";
 import { AbsoluteFill, interpolate, staticFile } from "remotion";
 import { beatAlmacen, beatCarga, beatDespacho, beatGuiado, beatInventario, beatPicking, beatVerifica } from "./beats";
@@ -66,11 +66,19 @@ export const duracionGuia2 = () => {
 export const Guia2: React.FC = () => {
   const e = escenas();
   const total = duracionGuia2();
+  // centro de cada transición: ahí la música sube un poco y acompaña el corte
+  const cortes: number[] = [];
+  e.reduce((ini, x, i) => { if (i > 0) cortes.push(ini + FUNDIDO / 2); return ini + x.dur - FUNDIDO; }, 0);
+  const musica = (f: number) => {
+    const ola = Math.max(0, ...cortes.map((c) => Math.exp(-(((f - c) / (1.1 * FPS)) ** 2))));
+    const borde = interpolate(f, [0, 1.5 * FPS, total - 3 * FPS, total - 5], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    return (0.12 + 0.11 * ola) * borde;
+  };
   return (
     <AbsoluteFill style={{ background: "#060d22" }}>
       <TransitionSeries>
         {e.flatMap((x, i) => [
-          ...(i > 0 ? [<TransitionSeries.Transition key={`t${i}`} presentation={fade()} timing={linearTiming({ durationInFrames: FUNDIDO })} />] : []),
+          ...(i > 0 ? [<TransitionSeries.Transition key={`t${i}`} presentation={suave()} timing={linearTiming({ durationInFrames: FUNDIDO })} />] : []),
           <TransitionSeries.Sequence key={x.nombre} name={x.nombre} durationInFrames={x.dur}>
             {x.el}
           </TransitionSeries.Sequence>,
@@ -79,7 +87,7 @@ export const Guia2: React.FC = () => {
       <Audio
         src={staticFile("sonido/musica.mp3")}
         name="Música"
-        volume={(f) => 0.16 * interpolate(f, [0, 45, total - 90, total - 5], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+        volume={musica}
       />
     </AbsoluteFill>
   );

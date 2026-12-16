@@ -1,9 +1,9 @@
 import vozJson from "../data/voz.json";
 import clipsJson from "../data/clips2.json";
 
-export const FPS = 30;
+export const FPS = 60;
 export const INI = 0.5; // segundos antes de que empiece la voz en cada escena
-export const FUNDIDO = 16;
+export const FUNDIDO = Math.round(0.9 * FPS); // transición entre escenas (0,9 s)
 
 export type Palabra = { w: string; s: number; e: number };
 export type Voz = { dur: number; palabras: Palabra[] };

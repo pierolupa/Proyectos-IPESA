@@ -11,7 +11,7 @@ export const Noche: React.FC<{ luna?: boolean; estrellas?: number }> = ({ luna =
     <AbsoluteFill style={{ background: `radial-gradient(1500px 900px at 70% 10%, #13265a, ${D.noche} 60%), ${D.noche}` }}>
       {Array.from({ length: estrellas }).map((_, i) => {
         const x = random(`x${i}`) * 1920, y = random(`y${i}`) * 900, r = 0.6 + random(`r${i}`) * 1.6;
-        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame / (14 + random(`t${i}`) * 30) + i));
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin((frame * 30) / FPS / (14 + random(`t${i}`) * 30) + i));
         return <div key={i} style={{ position: "absolute", left: x, top: y, width: r * 2, height: r * 2, borderRadius: r, background: "#fff", opacity: tw * 0.8 }} />;
       })}
       {luna && (
