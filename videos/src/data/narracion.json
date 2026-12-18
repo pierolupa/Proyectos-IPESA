@@ -1,0 +1,5952 @@
+{
+ "intro": {
+  "texto": "Bienvenido. Esta es la guía de uso de Almacén Picking, la aplicación con la que preparamos los pedidos del almacén. En los próximos minutos verás para qué sirve, quién la usa, y una simulación completa de un pedido: desde que llega en el Excel, hasta que queda concluido.",
+  "duracion": 17.717,
+  "captions": [
+   {
+    "text": "Bienvenido.",
+    "startMs": 91,
+    "endMs": 889,
+    "timestampMs": 490,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Esta",
+    "startMs": 1047,
+    "endMs": 1360,
+    "timestampMs": 1203,
+    "confidence": null
+   },
+   {
+    "text": " es",
+    "startMs": 1360,
+    "endMs": 1569,
+    "timestampMs": 1464,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 1569,
+    "endMs": 1777,
+    "timestampMs": 1673,
+    "confidence": null
+   },
+   {
+    "text": " guía",
+    "startMs": 1777,
+    "endMs": 2090,
+    "timestampMs": 1934,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 2090,
+    "endMs": 2299,
+    "timestampMs": 2195,
+    "confidence": null
+   },
+   {
+    "text": " uso",
+    "startMs": 2299,
+    "endMs": 2560,
+    "timestampMs": 2429,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 2560,
+    "endMs": 2769,
+    "timestampMs": 2664,
+    "confidence": null
+   },
+   {
+    "text": " Almacén",
+    "startMs": 2769,
+    "endMs": 3238,
+    "timestampMs": 3003,
+    "confidence": null
+   },
+   {
+    "text": " Picking,",
+    "startMs": 3238,
+    "endMs": 3760,
+    "timestampMs": 3499,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 3760,
+    "endMs": 3969,
+    "timestampMs": 3864,
+    "confidence": null
+   },
+   {
+    "text": " aplicación",
+    "startMs": 3969,
+    "endMs": 4595,
+    "timestampMs": 4282,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 4595,
+    "endMs": 4855,
+    "timestampMs": 4725,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 4855,
+    "endMs": 5064,
+    "timestampMs": 4960,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 5064,
+    "endMs": 5325,
+    "timestampMs": 5195,
+    "confidence": null
+   },
+   {
+    "text": " preparamos",
+    "startMs": 5325,
+    "endMs": 5951,
+    "timestampMs": 5638,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 5951,
+    "endMs": 6212,
+    "timestampMs": 6082,
+    "confidence": null
+   },
+   {
+    "text": " pedidos",
+    "startMs": 6212,
+    "endMs": 6681,
+    "timestampMs": 6447,
+    "confidence": null
+   },
+   {
+    "text": " del",
+    "startMs": 6681,
+    "endMs": 6942,
+    "timestampMs": 6812,
+    "confidence": null
+   },
+   {
+    "text": " almacén.",
+    "startMs": 6942,
+    "endMs": 7464,
+    "timestampMs": 7203,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 7681,
+    "endMs": 7896,
+    "timestampMs": 7789,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 7896,
+    "endMs": 8165,
+    "timestampMs": 8031,
+    "confidence": null
+   },
+   {
+    "text": " próximos",
+    "startMs": 8165,
+    "endMs": 8703,
+    "timestampMs": 8434,
+    "confidence": null
+   },
+   {
+    "text": " minutos",
+    "startMs": 8703,
+    "endMs": 9187,
+    "timestampMs": 8945,
+    "confidence": null
+   },
+   {
+    "text": " verás",
+    "startMs": 9187,
+    "endMs": 9564,
+    "timestampMs": 9375,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 9564,
+    "endMs": 9886,
+    "timestampMs": 9725,
+    "confidence": null
+   },
+   {
+    "text": " qué",
+    "startMs": 9886,
+    "endMs": 10155,
+    "timestampMs": 10021,
+    "confidence": null
+   },
+   {
+    "text": " sirve,",
+    "startMs": 10155,
+    "endMs": 10585,
+    "timestampMs": 10370,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 10585,
+    "endMs": 10962,
+    "timestampMs": 10774,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 10962,
+    "endMs": 11177,
+    "timestampMs": 11069,
+    "confidence": null
+   },
+   {
+    "text": " usa,",
+    "startMs": 11177,
+    "endMs": 11500,
+    "timestampMs": 11338,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11500,
+    "endMs": 11661,
+    "timestampMs": 11580,
+    "confidence": null
+   },
+   {
+    "text": " una",
+    "startMs": 11661,
+    "endMs": 11930,
+    "timestampMs": 11795,
+    "confidence": null
+   },
+   {
+    "text": " simulación",
+    "startMs": 11930,
+    "endMs": 12575,
+    "timestampMs": 12253,
+    "confidence": null
+   },
+   {
+    "text": " completa",
+    "startMs": 12575,
+    "endMs": 13113,
+    "timestampMs": 12844,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 13113,
+    "endMs": 13328,
+    "timestampMs": 13221,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 13328,
+    "endMs": 13543,
+    "timestampMs": 13436,
+    "confidence": null
+   },
+   {
+    "text": " pedido:",
+    "startMs": 13543,
+    "endMs": 14027,
+    "timestampMs": 13785,
+    "confidence": null
+   },
+   {
+    "text": " desde",
+    "startMs": 14027,
+    "endMs": 14404,
+    "timestampMs": 14216,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 14404,
+    "endMs": 14673,
+    "timestampMs": 14538,
+    "confidence": null
+   },
+   {
+    "text": " llega",
+    "startMs": 14673,
+    "endMs": 15049,
+    "timestampMs": 14861,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 15049,
+    "endMs": 15264,
+    "timestampMs": 15157,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 15264,
+    "endMs": 15479,
+    "timestampMs": 15372,
+    "confidence": null
+   },
+   {
+    "text": " Excel,",
+    "startMs": 15479,
+    "endMs": 15910,
+    "timestampMs": 15695,
+    "confidence": null
+   },
+   {
+    "text": " hasta",
+    "startMs": 15910,
+    "endMs": 16286,
+    "timestampMs": 16098,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 16286,
+    "endMs": 16555,
+    "timestampMs": 16421,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 16555,
+    "endMs": 16931,
+    "timestampMs": 16743,
+    "confidence": null
+   },
+   {
+    "text": " concluido.",
+    "startMs": 16931,
+    "endMs": 17577,
+    "timestampMs": 17254,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "obj": {
+  "texto": "Los objetivos son cuatro. Orden: atender primero lo urgente, y después la fecha de solicitud más antigua. Exactitud: un doble control, porque el pickeador saca el material y el verificador lo vuelve a contar. Visibilidad: el administrador ve en tiempo real quién tiene cada pedido y cuánto le falta. Y trazabilidad: queda registrado quién hizo cada paso, y cuándo.",
+  "duracion": 25.403,
+  "captions": [
+   {
+    "text": "Los",
+    "startMs": 123,
+    "endMs": 387,
+    "timestampMs": 255,
+    "confidence": null
+   },
+   {
+    "text": " objetivos",
+    "startMs": 387,
+    "endMs": 968,
+    "timestampMs": 678,
+    "confidence": null
+   },
+   {
+    "text": " son",
+    "startMs": 968,
+    "endMs": 1233,
+    "timestampMs": 1101,
+    "confidence": null
+   },
+   {
+    "text": " cuatro.",
+    "startMs": 1233,
+    "endMs": 1708,
+    "timestampMs": 1471,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Orden:",
+    "startMs": 1846,
+    "endMs": 2311,
+    "timestampMs": 2078,
+    "confidence": null
+   },
+   {
+    "text": " atender",
+    "startMs": 2311,
+    "endMs": 2835,
+    "timestampMs": 2573,
+    "confidence": null
+   },
+   {
+    "text": " primero",
+    "startMs": 2835,
+    "endMs": 3358,
+    "timestampMs": 3096,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 3358,
+    "endMs": 3591,
+    "timestampMs": 3475,
+    "confidence": null
+   },
+   {
+    "text": " urgente,",
+    "startMs": 3591,
+    "endMs": 4173,
+    "timestampMs": 3882,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 4173,
+    "endMs": 4347,
+    "timestampMs": 4260,
+    "confidence": null
+   },
+   {
+    "text": " después",
+    "startMs": 4347,
+    "endMs": 4871,
+    "timestampMs": 4609,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 4871,
+    "endMs": 5103,
+    "timestampMs": 4987,
+    "confidence": null
+   },
+   {
+    "text": " fecha",
+    "startMs": 5103,
+    "endMs": 5510,
+    "timestampMs": 5307,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 5510,
+    "endMs": 5743,
+    "timestampMs": 5627,
+    "confidence": null
+   },
+   {
+    "text": " solicitud",
+    "startMs": 5743,
+    "endMs": 6383,
+    "timestampMs": 6063,
+    "confidence": null
+   },
+   {
+    "text": " más",
+    "startMs": 6383,
+    "endMs": 6674,
+    "timestampMs": 6528,
+    "confidence": null
+   },
+   {
+    "text": " antigua.",
+    "startMs": 6674,
+    "endMs": 7256,
+    "timestampMs": 6965,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Exactitud:",
+    "startMs": 7427,
+    "endMs": 8062,
+    "timestampMs": 7745,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 8062,
+    "endMs": 8274,
+    "timestampMs": 8168,
+    "confidence": null
+   },
+   {
+    "text": " doble",
+    "startMs": 8274,
+    "endMs": 8644,
+    "timestampMs": 8459,
+    "confidence": null
+   },
+   {
+    "text": " control,",
+    "startMs": 8644,
+    "endMs": 9174,
+    "timestampMs": 8909,
+    "confidence": null
+   },
+   {
+    "text": " porque",
+    "startMs": 9174,
+    "endMs": 9597,
+    "timestampMs": 9385,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 9597,
+    "endMs": 9809,
+    "timestampMs": 9703,
+    "confidence": null
+   },
+   {
+    "text": " pickeador",
+    "startMs": 9809,
+    "endMs": 10391,
+    "timestampMs": 10100,
+    "confidence": null
+   },
+   {
+    "text": " saca",
+    "startMs": 10391,
+    "endMs": 10708,
+    "timestampMs": 10550,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 10708,
+    "endMs": 10920,
+    "timestampMs": 10814,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 10920,
+    "endMs": 11449,
+    "timestampMs": 11185,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11449,
+    "endMs": 11608,
+    "timestampMs": 11529,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 11608,
+    "endMs": 11820,
+    "timestampMs": 11714,
+    "confidence": null
+   },
+   {
+    "text": " verificador",
+    "startMs": 11820,
+    "endMs": 12508,
+    "timestampMs": 12164,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 12508,
+    "endMs": 12720,
+    "timestampMs": 12614,
+    "confidence": null
+   },
+   {
+    "text": " vuelve",
+    "startMs": 12720,
+    "endMs": 13143,
+    "timestampMs": 12931,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 13143,
+    "endMs": 13302,
+    "timestampMs": 13222,
+    "confidence": null
+   },
+   {
+    "text": " contar.",
+    "startMs": 13302,
+    "endMs": 13778,
+    "timestampMs": 13540,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Visibilidad:",
+    "startMs": 13928,
+    "endMs": 14791,
+    "timestampMs": 14360,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 14791,
+    "endMs": 15038,
+    "timestampMs": 14915,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 15038,
+    "endMs": 15964,
+    "timestampMs": 15501,
+    "confidence": null
+   },
+   {
+    "text": " ve",
+    "startMs": 15964,
+    "endMs": 16210,
+    "timestampMs": 16087,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 16210,
+    "endMs": 16457,
+    "timestampMs": 16334,
+    "confidence": null
+   },
+   {
+    "text": " tiempo",
+    "startMs": 16457,
+    "endMs": 16951,
+    "timestampMs": 16704,
+    "confidence": null
+   },
+   {
+    "text": " real",
+    "startMs": 16951,
+    "endMs": 17321,
+    "timestampMs": 17136,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 17321,
+    "endMs": 17753,
+    "timestampMs": 17537,
+    "confidence": null
+   },
+   {
+    "text": " tiene",
+    "startMs": 17753,
+    "endMs": 18184,
+    "timestampMs": 17968,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 18184,
+    "endMs": 18555,
+    "timestampMs": 18369,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 18555,
+    "endMs": 19048,
+    "timestampMs": 18801,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 19048,
+    "endMs": 19233,
+    "timestampMs": 19141,
+    "confidence": null
+   },
+   {
+    "text": " cuánto",
+    "startMs": 19233,
+    "endMs": 19727,
+    "timestampMs": 19480,
+    "confidence": null
+   },
+   {
+    "text": " le",
+    "startMs": 19727,
+    "endMs": 19973,
+    "timestampMs": 19850,
+    "confidence": null
+   },
+   {
+    "text": " falta.",
+    "startMs": 19973,
+    "endMs": 20467,
+    "timestampMs": 20220,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Y",
+    "startMs": 20606,
+    "endMs": 20792,
+    "timestampMs": 20699,
+    "confidence": null
+   },
+   {
+    "text": " trazabilidad:",
+    "startMs": 20792,
+    "endMs": 21724,
+    "timestampMs": 21258,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 21724,
+    "endMs": 22159,
+    "timestampMs": 21942,
+    "confidence": null
+   },
+   {
+    "text": " registrado",
+    "startMs": 22159,
+    "endMs": 22905,
+    "timestampMs": 22532,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 22905,
+    "endMs": 23339,
+    "timestampMs": 23122,
+    "confidence": null
+   },
+   {
+    "text": " hizo",
+    "startMs": 23339,
+    "endMs": 23712,
+    "timestampMs": 23526,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 23712,
+    "endMs": 24085,
+    "timestampMs": 23899,
+    "confidence": null
+   },
+   {
+    "text": " paso,",
+    "startMs": 24085,
+    "endMs": 24520,
+    "timestampMs": 24302,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 24520,
+    "endMs": 24706,
+    "timestampMs": 24613,
+    "confidence": null
+   },
+   {
+    "text": " cuándo.",
+    "startMs": 24706,
+    "endMs": 25265,
+    "timestampMs": 24986,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "imp": {
+  "texto": "¿Por qué es importante usarla bien? Porque un material equivocado o incompleto significa reclamos, devoluciones y fletes repetidos. Con la aplicación, los faltantes se detectan durante el picking, antes de emitir la guía. Además, cada cantidad se guarda al instante: si el celular se apaga, o se sale de la página, el avance no se pierde.",
+  "duracion": 23.255,
+  "captions": [
+   {
+    "text": "¿Por",
+    "startMs": 124,
+    "endMs": 408,
+    "timestampMs": 266,
+    "confidence": null
+   },
+   {
+    "text": " qué",
+    "startMs": 408,
+    "endMs": 645,
+    "timestampMs": 526,
+    "confidence": null
+   },
+   {
+    "text": " es",
+    "startMs": 645,
+    "endMs": 834,
+    "timestampMs": 740,
+    "confidence": null
+   },
+   {
+    "text": " importante",
+    "startMs": 834,
+    "endMs": 1403,
+    "timestampMs": 1119,
+    "confidence": null
+   },
+   {
+    "text": " usarla",
+    "startMs": 1403,
+    "endMs": 1782,
+    "timestampMs": 1592,
+    "confidence": null
+   },
+   {
+    "text": " bien?",
+    "startMs": 1782,
+    "endMs": 2113,
+    "timestampMs": 1948,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Porque",
+    "startMs": 2300,
+    "endMs": 2799,
+    "timestampMs": 2550,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 2799,
+    "endMs": 3048,
+    "timestampMs": 2924,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 3048,
+    "endMs": 3671,
+    "timestampMs": 3360,
+    "confidence": null
+   },
+   {
+    "text": " equivocado",
+    "startMs": 3671,
+    "endMs": 4419,
+    "timestampMs": 4045,
+    "confidence": null
+   },
+   {
+    "text": " o",
+    "startMs": 4419,
+    "endMs": 4606,
+    "timestampMs": 4512,
+    "confidence": null
+   },
+   {
+    "text": " incompleto",
+    "startMs": 4606,
+    "endMs": 5353,
+    "timestampMs": 4980,
+    "confidence": null
+   },
+   {
+    "text": " significa",
+    "startMs": 5353,
+    "endMs": 6039,
+    "timestampMs": 5696,
+    "confidence": null
+   },
+   {
+    "text": " reclamos,",
+    "startMs": 6039,
+    "endMs": 6724,
+    "timestampMs": 6382,
+    "confidence": null
+   },
+   {
+    "text": " devoluciones",
+    "startMs": 6724,
+    "endMs": 7597,
+    "timestampMs": 7160,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 7597,
+    "endMs": 7783,
+    "timestampMs": 7690,
+    "confidence": null
+   },
+   {
+    "text": " fletes",
+    "startMs": 7783,
+    "endMs": 8282,
+    "timestampMs": 8033,
+    "confidence": null
+   },
+   {
+    "text": " repetidos.",
+    "startMs": 8282,
+    "endMs": 9030,
+    "timestampMs": 8656,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Con",
+    "startMs": 9183,
+    "endMs": 9442,
+    "timestampMs": 9312,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 9442,
+    "endMs": 9648,
+    "timestampMs": 9545,
+    "confidence": null
+   },
+   {
+    "text": " aplicación,",
+    "startMs": 9648,
+    "endMs": 10321,
+    "timestampMs": 9984,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 10321,
+    "endMs": 10579,
+    "timestampMs": 10450,
+    "confidence": null
+   },
+   {
+    "text": " faltantes",
+    "startMs": 10579,
+    "endMs": 11148,
+    "timestampMs": 10863,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 11148,
+    "endMs": 11355,
+    "timestampMs": 11251,
+    "confidence": null
+   },
+   {
+    "text": " detectan",
+    "startMs": 11355,
+    "endMs": 11872,
+    "timestampMs": 11613,
+    "confidence": null
+   },
+   {
+    "text": " durante",
+    "startMs": 11872,
+    "endMs": 12337,
+    "timestampMs": 12104,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 12337,
+    "endMs": 12544,
+    "timestampMs": 12440,
+    "confidence": null
+   },
+   {
+    "text": " picking,",
+    "startMs": 12544,
+    "endMs": 13061,
+    "timestampMs": 12802,
+    "confidence": null
+   },
+   {
+    "text": " antes",
+    "startMs": 13061,
+    "endMs": 13423,
+    "timestampMs": 13242,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 13423,
+    "endMs": 13630,
+    "timestampMs": 13526,
+    "confidence": null
+   },
+   {
+    "text": " emitir",
+    "startMs": 13630,
+    "endMs": 14043,
+    "timestampMs": 13837,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 14043,
+    "endMs": 14250,
+    "timestampMs": 14147,
+    "confidence": null
+   },
+   {
+    "text": " guía.",
+    "startMs": 14250,
+    "endMs": 14612,
+    "timestampMs": 14431,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Además,",
+    "startMs": 14757,
+    "endMs": 15292,
+    "timestampMs": 15024,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 15292,
+    "endMs": 15649,
+    "timestampMs": 15470,
+    "confidence": null
+   },
+   {
+    "text": " cantidad",
+    "startMs": 15649,
+    "endMs": 16243,
+    "timestampMs": 15946,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 16243,
+    "endMs": 16481,
+    "timestampMs": 16362,
+    "confidence": null
+   },
+   {
+    "text": " guarda",
+    "startMs": 16481,
+    "endMs": 16957,
+    "timestampMs": 16719,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 16957,
+    "endMs": 17194,
+    "timestampMs": 17075,
+    "confidence": null
+   },
+   {
+    "text": " instante:",
+    "startMs": 17194,
+    "endMs": 17848,
+    "timestampMs": 17521,
+    "confidence": null
+   },
+   {
+    "text": " si",
+    "startMs": 17848,
+    "endMs": 18086,
+    "timestampMs": 17967,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 18086,
+    "endMs": 18324,
+    "timestampMs": 18205,
+    "confidence": null
+   },
+   {
+    "text": " celular",
+    "startMs": 18324,
+    "endMs": 18859,
+    "timestampMs": 18591,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 18859,
+    "endMs": 19097,
+    "timestampMs": 18978,
+    "confidence": null
+   },
+   {
+    "text": " apaga,",
+    "startMs": 19097,
+    "endMs": 19572,
+    "timestampMs": 19335,
+    "confidence": null
+   },
+   {
+    "text": " o",
+    "startMs": 19572,
+    "endMs": 19751,
+    "timestampMs": 19662,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 19751,
+    "endMs": 19989,
+    "timestampMs": 19870,
+    "confidence": null
+   },
+   {
+    "text": " sale",
+    "startMs": 19989,
+    "endMs": 20345,
+    "timestampMs": 20167,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 20345,
+    "endMs": 20583,
+    "timestampMs": 20464,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 20583,
+    "endMs": 20821,
+    "timestampMs": 20702,
+    "confidence": null
+   },
+   {
+    "text": " página,",
+    "startMs": 20821,
+    "endMs": 21356,
+    "timestampMs": 21088,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 21356,
+    "endMs": 21594,
+    "timestampMs": 21475,
+    "confidence": null
+   },
+   {
+    "text": " avance",
+    "startMs": 21594,
+    "endMs": 22069,
+    "timestampMs": 21831,
+    "confidence": null
+   },
+   {
+    "text": " no",
+    "startMs": 22069,
+    "endMs": 22307,
+    "timestampMs": 22188,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 22307,
+    "endMs": 22545,
+    "timestampMs": 22426,
+    "confidence": null
+   },
+   {
+    "text": " pierde.",
+    "startMs": 22545,
+    "endMs": 23080,
+    "timestampMs": 22812,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "roles": {
+  "texto": "Hay cuatro tipos de usuario. El administrador carga los pedidos, asigna, revisa el guiado y concluye. El pickeador, desde su celular, saca los materiales y registra lo que encontró. El verificador vuelve a contar lo pickeado. E inventario revisa los faltantes: si el material existe, cuánto hay, y dónde estaba.",
+  "duracion": 22.071,
+  "captions": [
+   {
+    "text": "Hay",
+    "startMs": 58,
+    "endMs": 312,
+    "timestampMs": 185,
+    "confidence": null
+   },
+   {
+    "text": " cuatro",
+    "startMs": 312,
+    "endMs": 718,
+    "timestampMs": 515,
+    "confidence": null
+   },
+   {
+    "text": " tipos",
+    "startMs": 718,
+    "endMs": 1074,
+    "timestampMs": 896,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 1074,
+    "endMs": 1277,
+    "timestampMs": 1175,
+    "confidence": null
+   },
+   {
+    "text": " usuario.",
+    "startMs": 1277,
+    "endMs": 1785,
+    "timestampMs": 1531,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " El",
+    "startMs": 1982,
+    "endMs": 2255,
+    "timestampMs": 2118,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 2255,
+    "endMs": 3278,
+    "timestampMs": 2766,
+    "confidence": null
+   },
+   {
+    "text": " carga",
+    "startMs": 3278,
+    "endMs": 3756,
+    "timestampMs": 3517,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 3756,
+    "endMs": 4097,
+    "timestampMs": 3926,
+    "confidence": null
+   },
+   {
+    "text": " pedidos,",
+    "startMs": 4097,
+    "endMs": 4779,
+    "timestampMs": 4438,
+    "confidence": null
+   },
+   {
+    "text": " asigna,",
+    "startMs": 4779,
+    "endMs": 5393,
+    "timestampMs": 5086,
+    "confidence": null
+   },
+   {
+    "text": " revisa",
+    "startMs": 5393,
+    "endMs": 5938,
+    "timestampMs": 5666,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 5938,
+    "endMs": 6211,
+    "timestampMs": 6075,
+    "confidence": null
+   },
+   {
+    "text": " guiado",
+    "startMs": 6211,
+    "endMs": 6757,
+    "timestampMs": 6484,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6757,
+    "endMs": 6962,
+    "timestampMs": 6859,
+    "confidence": null
+   },
+   {
+    "text": " concluye.",
+    "startMs": 6962,
+    "endMs": 7712,
+    "timestampMs": 7337,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " El",
+    "startMs": 7858,
+    "endMs": 8090,
+    "timestampMs": 7974,
+    "confidence": null
+   },
+   {
+    "text": " pickeador,",
+    "startMs": 8090,
+    "endMs": 8787,
+    "timestampMs": 8438,
+    "confidence": null
+   },
+   {
+    "text": " desde",
+    "startMs": 8787,
+    "endMs": 9193,
+    "timestampMs": 8990,
+    "confidence": null
+   },
+   {
+    "text": " su",
+    "startMs": 9193,
+    "endMs": 9425,
+    "timestampMs": 9309,
+    "confidence": null
+   },
+   {
+    "text": " celular,",
+    "startMs": 9425,
+    "endMs": 10006,
+    "timestampMs": 9716,
+    "confidence": null
+   },
+   {
+    "text": " saca",
+    "startMs": 10006,
+    "endMs": 10354,
+    "timestampMs": 10180,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 10354,
+    "endMs": 10645,
+    "timestampMs": 10500,
+    "confidence": null
+   },
+   {
+    "text": " materiales",
+    "startMs": 10645,
+    "endMs": 11342,
+    "timestampMs": 10993,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11342,
+    "endMs": 11516,
+    "timestampMs": 11429,
+    "confidence": null
+   },
+   {
+    "text": " registra",
+    "startMs": 11516,
+    "endMs": 12096,
+    "timestampMs": 11806,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 12096,
+    "endMs": 12329,
+    "timestampMs": 12212,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 12329,
+    "endMs": 12619,
+    "timestampMs": 12474,
+    "confidence": null
+   },
+   {
+    "text": " encontró.",
+    "startMs": 12619,
+    "endMs": 13258,
+    "timestampMs": 12938,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " El",
+    "startMs": 13417,
+    "endMs": 13619,
+    "timestampMs": 13518,
+    "confidence": null
+   },
+   {
+    "text": " verificador",
+    "startMs": 13619,
+    "endMs": 14273,
+    "timestampMs": 13946,
+    "confidence": null
+   },
+   {
+    "text": " vuelve",
+    "startMs": 14273,
+    "endMs": 14676,
+    "timestampMs": 14475,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 14676,
+    "endMs": 14827,
+    "timestampMs": 14752,
+    "confidence": null
+   },
+   {
+    "text": " contar",
+    "startMs": 14827,
+    "endMs": 15230,
+    "timestampMs": 15029,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 15230,
+    "endMs": 15432,
+    "timestampMs": 15331,
+    "confidence": null
+   },
+   {
+    "text": " pickeado.",
+    "startMs": 15432,
+    "endMs": 15986,
+    "timestampMs": 15709,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " E",
+    "startMs": 16101,
+    "endMs": 16278,
+    "timestampMs": 16189,
+    "confidence": null
+   },
+   {
+    "text": " inventario",
+    "startMs": 16278,
+    "endMs": 16986,
+    "timestampMs": 16632,
+    "confidence": null
+   },
+   {
+    "text": " revisa",
+    "startMs": 16986,
+    "endMs": 17458,
+    "timestampMs": 17222,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 17458,
+    "endMs": 17753,
+    "timestampMs": 17605,
+    "confidence": null
+   },
+   {
+    "text": " faltantes:",
+    "startMs": 17753,
+    "endMs": 18460,
+    "timestampMs": 18106,
+    "confidence": null
+   },
+   {
+    "text": " si",
+    "startMs": 18460,
+    "endMs": 18696,
+    "timestampMs": 18578,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 18696,
+    "endMs": 18932,
+    "timestampMs": 18814,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 18932,
+    "endMs": 19522,
+    "timestampMs": 19227,
+    "confidence": null
+   },
+   {
+    "text": " existe,",
+    "startMs": 19522,
+    "endMs": 20053,
+    "timestampMs": 19788,
+    "confidence": null
+   },
+   {
+    "text": " cuánto",
+    "startMs": 20053,
+    "endMs": 20525,
+    "timestampMs": 20289,
+    "confidence": null
+   },
+   {
+    "text": " hay,",
+    "startMs": 20525,
+    "endMs": 20879,
+    "timestampMs": 20702,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 20879,
+    "endMs": 21056,
+    "timestampMs": 20968,
+    "confidence": null
+   },
+   {
+    "text": " dónde",
+    "startMs": 21056,
+    "endMs": 21469,
+    "timestampMs": 21263,
+    "confidence": null
+   },
+   {
+    "text": " estaba.",
+    "startMs": 21469,
+    "endMs": 22000,
+    "timestampMs": 21735,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "flujo": {
+  "texto": "El flujo tiene seis pasos: cargar el Excel, asignar, picking, guiado, verificación, y concluir. Lo que falta en el picking pasa a inventario. Ahora veamos todo esto en una simulación, siguiendo un solo pedido para Trujillo.",
+  "duracion": 15.848,
+  "captions": [
+   {
+    "text": "El",
+    "startMs": 78,
+    "endMs": 345,
+    "timestampMs": 212,
+    "confidence": null
+   },
+   {
+    "text": " flujo",
+    "startMs": 345,
+    "endMs": 813,
+    "timestampMs": 579,
+    "confidence": null
+   },
+   {
+    "text": " tiene",
+    "startMs": 813,
+    "endMs": 1280,
+    "timestampMs": 1047,
+    "confidence": null
+   },
+   {
+    "text": " seis",
+    "startMs": 1280,
+    "endMs": 1681,
+    "timestampMs": 1481,
+    "confidence": null
+   },
+   {
+    "text": " pasos:",
+    "startMs": 1681,
+    "endMs": 2216,
+    "timestampMs": 1949,
+    "confidence": null
+   },
+   {
+    "text": " cargar",
+    "startMs": 2216,
+    "endMs": 2750,
+    "timestampMs": 2483,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2750,
+    "endMs": 3017,
+    "timestampMs": 2884,
+    "confidence": null
+   },
+   {
+    "text": " Excel,",
+    "startMs": 3017,
+    "endMs": 3552,
+    "timestampMs": 3285,
+    "confidence": null
+   },
+   {
+    "text": " asignar,",
+    "startMs": 3552,
+    "endMs": 4220,
+    "timestampMs": 3886,
+    "confidence": null
+   },
+   {
+    "text": " picking,",
+    "startMs": 4220,
+    "endMs": 4888,
+    "timestampMs": 4554,
+    "confidence": null
+   },
+   {
+    "text": " guiado,",
+    "startMs": 4888,
+    "endMs": 5489,
+    "timestampMs": 5188,
+    "confidence": null
+   },
+   {
+    "text": " verificación,",
+    "startMs": 5489,
+    "endMs": 6491,
+    "timestampMs": 5990,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6491,
+    "endMs": 6691,
+    "timestampMs": 6591,
+    "confidence": null
+   },
+   {
+    "text": " concluir.",
+    "startMs": 6691,
+    "endMs": 7426,
+    "timestampMs": 7059,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Lo",
+    "startMs": 7565,
+    "endMs": 7792,
+    "timestampMs": 7678,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 7792,
+    "endMs": 8075,
+    "timestampMs": 7933,
+    "confidence": null
+   },
+   {
+    "text": " falta",
+    "startMs": 8075,
+    "endMs": 8471,
+    "timestampMs": 8273,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 8471,
+    "endMs": 8698,
+    "timestampMs": 8585,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 8698,
+    "endMs": 8925,
+    "timestampMs": 8811,
+    "confidence": null
+   },
+   {
+    "text": " picking",
+    "startMs": 8925,
+    "endMs": 9435,
+    "timestampMs": 9180,
+    "confidence": null
+   },
+   {
+    "text": " pasa",
+    "startMs": 9435,
+    "endMs": 9775,
+    "timestampMs": 9605,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 9775,
+    "endMs": 9945,
+    "timestampMs": 9860,
+    "confidence": null
+   },
+   {
+    "text": " inventario.",
+    "startMs": 9945,
+    "endMs": 10681,
+    "timestampMs": 10313,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Ahora",
+    "startMs": 10806,
+    "endMs": 11172,
+    "timestampMs": 10989,
+    "confidence": null
+   },
+   {
+    "text": " veamos",
+    "startMs": 11172,
+    "endMs": 11591,
+    "timestampMs": 11382,
+    "confidence": null
+   },
+   {
+    "text": " todo",
+    "startMs": 11591,
+    "endMs": 11905,
+    "timestampMs": 11748,
+    "confidence": null
+   },
+   {
+    "text": " esto",
+    "startMs": 11905,
+    "endMs": 12219,
+    "timestampMs": 12062,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 12219,
+    "endMs": 12429,
+    "timestampMs": 12324,
+    "confidence": null
+   },
+   {
+    "text": " una",
+    "startMs": 12429,
+    "endMs": 12690,
+    "timestampMs": 12560,
+    "confidence": null
+   },
+   {
+    "text": " simulación,",
+    "startMs": 12690,
+    "endMs": 13371,
+    "timestampMs": 13031,
+    "confidence": null
+   },
+   {
+    "text": " siguiendo",
+    "startMs": 13371,
+    "endMs": 13947,
+    "timestampMs": 13659,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 13947,
+    "endMs": 14156,
+    "timestampMs": 14051,
+    "confidence": null
+   },
+   {
+    "text": " solo",
+    "startMs": 14156,
+    "endMs": 14470,
+    "timestampMs": 14313,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 14470,
+    "endMs": 14889,
+    "timestampMs": 14680,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 14889,
+    "endMs": 15203,
+    "timestampMs": 15046,
+    "confidence": null
+   },
+   {
+    "text": " Trujillo.",
+    "startMs": 15203,
+    "endMs": 15779,
+    "timestampMs": 15491,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_lista": {
+  "texto": "Empezamos con el administrador, en la computadora. Al entrar ve la lista de tareas. La columna fecha de solicitud ordena el trabajo: arriba van las urgentes, y luego, de la más antigua a la más nueva.",
+  "duracion": 13.607,
+  "captions": [
+   {
+    "text": "Empezamos",
+    "startMs": 78,
+    "endMs": 658,
+    "timestampMs": 368,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 658,
+    "endMs": 921,
+    "timestampMs": 789,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 921,
+    "endMs": 1132,
+    "timestampMs": 1026,
+    "confidence": null
+   },
+   {
+    "text": " administrador,",
+    "startMs": 1132,
+    "endMs": 1975,
+    "timestampMs": 1553,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 1975,
+    "endMs": 2185,
+    "timestampMs": 2080,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 2185,
+    "endMs": 2396,
+    "timestampMs": 2291,
+    "confidence": null
+   },
+   {
+    "text": " computadora.",
+    "startMs": 2396,
+    "endMs": 3134,
+    "timestampMs": 2765,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Al",
+    "startMs": 3349,
+    "endMs": 3531,
+    "timestampMs": 3440,
+    "confidence": null
+   },
+   {
+    "text": " entrar",
+    "startMs": 3531,
+    "endMs": 3896,
+    "timestampMs": 3713,
+    "confidence": null
+   },
+   {
+    "text": " ve",
+    "startMs": 3896,
+    "endMs": 4078,
+    "timestampMs": 3987,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 4078,
+    "endMs": 4261,
+    "timestampMs": 4169,
+    "confidence": null
+   },
+   {
+    "text": " lista",
+    "startMs": 4261,
+    "endMs": 4580,
+    "timestampMs": 4420,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 4580,
+    "endMs": 4762,
+    "timestampMs": 4671,
+    "confidence": null
+   },
+   {
+    "text": " tareas.",
+    "startMs": 4762,
+    "endMs": 5173,
+    "timestampMs": 4967,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " La",
+    "startMs": 5347,
+    "endMs": 5580,
+    "timestampMs": 5464,
+    "confidence": null
+   },
+   {
+    "text": " columna",
+    "startMs": 5580,
+    "endMs": 6105,
+    "timestampMs": 5843,
+    "confidence": null
+   },
+   {
+    "text": " fecha",
+    "startMs": 6105,
+    "endMs": 6513,
+    "timestampMs": 6309,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 6513,
+    "endMs": 6746,
+    "timestampMs": 6629,
+    "confidence": null
+   },
+   {
+    "text": " solicitud",
+    "startMs": 6746,
+    "endMs": 7387,
+    "timestampMs": 7066,
+    "confidence": null
+   },
+   {
+    "text": " ordena",
+    "startMs": 7387,
+    "endMs": 7853,
+    "timestampMs": 7620,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 7853,
+    "endMs": 8086,
+    "timestampMs": 7969,
+    "confidence": null
+   },
+   {
+    "text": " trabajo:",
+    "startMs": 8086,
+    "endMs": 8668,
+    "timestampMs": 8377,
+    "confidence": null
+   },
+   {
+    "text": " arriba",
+    "startMs": 8668,
+    "endMs": 9135,
+    "timestampMs": 8901,
+    "confidence": null
+   },
+   {
+    "text": " van",
+    "startMs": 9135,
+    "endMs": 9426,
+    "timestampMs": 9280,
+    "confidence": null
+   },
+   {
+    "text": " las",
+    "startMs": 9426,
+    "endMs": 9717,
+    "timestampMs": 9571,
+    "confidence": null
+   },
+   {
+    "text": " urgentes,",
+    "startMs": 9717,
+    "endMs": 10358,
+    "timestampMs": 10038,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 10358,
+    "endMs": 10533,
+    "timestampMs": 10445,
+    "confidence": null
+   },
+   {
+    "text": " luego,",
+    "startMs": 10533,
+    "endMs": 10999,
+    "timestampMs": 10766,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 10999,
+    "endMs": 11232,
+    "timestampMs": 11115,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 11232,
+    "endMs": 11465,
+    "timestampMs": 11349,
+    "confidence": null
+   },
+   {
+    "text": " más",
+    "startMs": 11465,
+    "endMs": 11756,
+    "timestampMs": 11611,
+    "confidence": null
+   },
+   {
+    "text": " antigua",
+    "startMs": 11756,
+    "endMs": 12281,
+    "timestampMs": 12019,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 12281,
+    "endMs": 12456,
+    "timestampMs": 12368,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 12456,
+    "endMs": 12689,
+    "timestampMs": 12572,
+    "confidence": null
+   },
+   {
+    "text": " más",
+    "startMs": 12689,
+    "endMs": 12980,
+    "timestampMs": 12834,
+    "confidence": null
+   },
+   {
+    "text": " nueva.",
+    "startMs": 12980,
+    "endMs": 13446,
+    "timestampMs": 13213,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_excel": {
+  "texto": "Llegan los pedidos del día. En Cargar Excel, el administrador sube el archivo. Antes de guardar, la aplicación muestra un resumen: cuántas tareas son nuevas, cuáles se actualizan, y cuáles se quitarían. Si todo está bien, confirma la carga, y las tareas aparecen al instante en todos los celulares.",
+  "duracion": 19.888,
+  "captions": [
+   {
+    "text": "Llegan",
+    "startMs": 76,
+    "endMs": 448,
+    "timestampMs": 262,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 448,
+    "endMs": 681,
+    "timestampMs": 565,
+    "confidence": null
+   },
+   {
+    "text": " pedidos",
+    "startMs": 681,
+    "endMs": 1101,
+    "timestampMs": 891,
+    "confidence": null
+   },
+   {
+    "text": " del",
+    "startMs": 1101,
+    "endMs": 1334,
+    "timestampMs": 1217,
+    "confidence": null
+   },
+   {
+    "text": " día.",
+    "startMs": 1334,
+    "endMs": 1613,
+    "timestampMs": 1473,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 1795,
+    "endMs": 2009,
+    "timestampMs": 1902,
+    "confidence": null
+   },
+   {
+    "text": " Cargar",
+    "startMs": 2009,
+    "endMs": 2437,
+    "timestampMs": 2223,
+    "confidence": null
+   },
+   {
+    "text": " Excel,",
+    "startMs": 2437,
+    "endMs": 2865,
+    "timestampMs": 2651,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2865,
+    "endMs": 3079,
+    "timestampMs": 2972,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 3079,
+    "endMs": 3882,
+    "timestampMs": 3480,
+    "confidence": null
+   },
+   {
+    "text": " sube",
+    "startMs": 3882,
+    "endMs": 4203,
+    "timestampMs": 4042,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 4203,
+    "endMs": 4417,
+    "timestampMs": 4310,
+    "confidence": null
+   },
+   {
+    "text": " archivo.",
+    "startMs": 4417,
+    "endMs": 4952,
+    "timestampMs": 4684,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Antes",
+    "startMs": 5162,
+    "endMs": 5547,
+    "timestampMs": 5355,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 5547,
+    "endMs": 5767,
+    "timestampMs": 5657,
+    "confidence": null
+   },
+   {
+    "text": " guardar,",
+    "startMs": 5767,
+    "endMs": 6317,
+    "timestampMs": 6042,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 6317,
+    "endMs": 6537,
+    "timestampMs": 6427,
+    "confidence": null
+   },
+   {
+    "text": " aplicación",
+    "startMs": 6537,
+    "endMs": 7197,
+    "timestampMs": 6867,
+    "confidence": null
+   },
+   {
+    "text": " muestra",
+    "startMs": 7197,
+    "endMs": 7692,
+    "timestampMs": 7444,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 7692,
+    "endMs": 7912,
+    "timestampMs": 7802,
+    "confidence": null
+   },
+   {
+    "text": " resumen:",
+    "startMs": 7912,
+    "endMs": 8462,
+    "timestampMs": 8187,
+    "confidence": null
+   },
+   {
+    "text": " cuántas",
+    "startMs": 8462,
+    "endMs": 8957,
+    "timestampMs": 8709,
+    "confidence": null
+   },
+   {
+    "text": " tareas",
+    "startMs": 8957,
+    "endMs": 9397,
+    "timestampMs": 9177,
+    "confidence": null
+   },
+   {
+    "text": " son",
+    "startMs": 9397,
+    "endMs": 9672,
+    "timestampMs": 9534,
+    "confidence": null
+   },
+   {
+    "text": " nuevas,",
+    "startMs": 9672,
+    "endMs": 10167,
+    "timestampMs": 9919,
+    "confidence": null
+   },
+   {
+    "text": " cuáles",
+    "startMs": 10167,
+    "endMs": 10607,
+    "timestampMs": 10387,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 10607,
+    "endMs": 10827,
+    "timestampMs": 10717,
+    "confidence": null
+   },
+   {
+    "text": " actualizan,",
+    "startMs": 10827,
+    "endMs": 11542,
+    "timestampMs": 11184,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11542,
+    "endMs": 11707,
+    "timestampMs": 11624,
+    "confidence": null
+   },
+   {
+    "text": " cuáles",
+    "startMs": 11707,
+    "endMs": 12147,
+    "timestampMs": 11927,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 12147,
+    "endMs": 12367,
+    "timestampMs": 12257,
+    "confidence": null
+   },
+   {
+    "text": " quitarían.",
+    "startMs": 12367,
+    "endMs": 13026,
+    "timestampMs": 12696,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Si",
+    "startMs": 13195,
+    "endMs": 13427,
+    "timestampMs": 13311,
+    "confidence": null
+   },
+   {
+    "text": " todo",
+    "startMs": 13427,
+    "endMs": 13774,
+    "timestampMs": 13600,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 13774,
+    "endMs": 14122,
+    "timestampMs": 13948,
+    "confidence": null
+   },
+   {
+    "text": " bien,",
+    "startMs": 14122,
+    "endMs": 14527,
+    "timestampMs": 14324,
+    "confidence": null
+   },
+   {
+    "text": " confirma",
+    "startMs": 14527,
+    "endMs": 15106,
+    "timestampMs": 14817,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 15106,
+    "endMs": 15338,
+    "timestampMs": 15222,
+    "confidence": null
+   },
+   {
+    "text": " carga,",
+    "startMs": 15338,
+    "endMs": 15801,
+    "timestampMs": 15569,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 15801,
+    "endMs": 15975,
+    "timestampMs": 15888,
+    "confidence": null
+   },
+   {
+    "text": " las",
+    "startMs": 15975,
+    "endMs": 16264,
+    "timestampMs": 16120,
+    "confidence": null
+   },
+   {
+    "text": " tareas",
+    "startMs": 16264,
+    "endMs": 16728,
+    "timestampMs": 16496,
+    "confidence": null
+   },
+   {
+    "text": " aparecen",
+    "startMs": 16728,
+    "endMs": 17307,
+    "timestampMs": 17017,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 17307,
+    "endMs": 17538,
+    "timestampMs": 17423,
+    "confidence": null
+   },
+   {
+    "text": " instante",
+    "startMs": 17538,
+    "endMs": 18117,
+    "timestampMs": 17828,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 18117,
+    "endMs": 18349,
+    "timestampMs": 18233,
+    "confidence": null
+   },
+   {
+    "text": " todos",
+    "startMs": 18349,
+    "endMs": 18754,
+    "timestampMs": 18552,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 18754,
+    "endMs": 19044,
+    "timestampMs": 18899,
+    "confidence": null
+   },
+   {
+    "text": " celulares.",
+    "startMs": 19044,
+    "endMs": 19739,
+    "timestampMs": 19391,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_urg": {
+  "texto": "Uno de los pedidos nuevos, el de Trujillo, es urgente: el cliente lo necesita hoy. En el tablero, el administrador toca la llama para marcarlo como urgente, y el pedido sube al primer lugar.",
+  "duracion": 13.026,
+  "captions": [
+   {
+    "text": "Uno",
+    "startMs": 90,
+    "endMs": 370,
+    "timestampMs": 230,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 370,
+    "endMs": 595,
+    "timestampMs": 483,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 595,
+    "endMs": 875,
+    "timestampMs": 735,
+    "confidence": null
+   },
+   {
+    "text": " pedidos",
+    "startMs": 875,
+    "endMs": 1380,
+    "timestampMs": 1128,
+    "confidence": null
+   },
+   {
+    "text": " nuevos,",
+    "startMs": 1380,
+    "endMs": 1885,
+    "timestampMs": 1632,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 1885,
+    "endMs": 2109,
+    "timestampMs": 1997,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 2109,
+    "endMs": 2333,
+    "timestampMs": 2221,
+    "confidence": null
+   },
+   {
+    "text": " Trujillo,",
+    "startMs": 2333,
+    "endMs": 2950,
+    "timestampMs": 2642,
+    "confidence": null
+   },
+   {
+    "text": " es",
+    "startMs": 2950,
+    "endMs": 3175,
+    "timestampMs": 3063,
+    "confidence": null
+   },
+   {
+    "text": " urgente:",
+    "startMs": 3175,
+    "endMs": 3736,
+    "timestampMs": 3455,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 3736,
+    "endMs": 3960,
+    "timestampMs": 3848,
+    "confidence": null
+   },
+   {
+    "text": " cliente",
+    "startMs": 3960,
+    "endMs": 4465,
+    "timestampMs": 4212,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 4465,
+    "endMs": 4689,
+    "timestampMs": 4577,
+    "confidence": null
+   },
+   {
+    "text": " necesita",
+    "startMs": 4689,
+    "endMs": 5250,
+    "timestampMs": 4969,
+    "confidence": null
+   },
+   {
+    "text": " hoy.",
+    "startMs": 5250,
+    "endMs": 5586,
+    "timestampMs": 5418,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 5721,
+    "endMs": 5949,
+    "timestampMs": 5835,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 5949,
+    "endMs": 6177,
+    "timestampMs": 6063,
+    "confidence": null
+   },
+   {
+    "text": " tablero,",
+    "startMs": 6177,
+    "endMs": 6746,
+    "timestampMs": 6462,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 6746,
+    "endMs": 6974,
+    "timestampMs": 6860,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 6974,
+    "endMs": 7829,
+    "timestampMs": 7401,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 7829,
+    "endMs": 8170,
+    "timestampMs": 7999,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 8170,
+    "endMs": 8398,
+    "timestampMs": 8284,
+    "confidence": null
+   },
+   {
+    "text": " llama",
+    "startMs": 8398,
+    "endMs": 8797,
+    "timestampMs": 8597,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 8797,
+    "endMs": 9139,
+    "timestampMs": 8968,
+    "confidence": null
+   },
+   {
+    "text": " marcarlo",
+    "startMs": 9139,
+    "endMs": 9708,
+    "timestampMs": 9423,
+    "confidence": null
+   },
+   {
+    "text": " como",
+    "startMs": 9708,
+    "endMs": 10050,
+    "timestampMs": 9879,
+    "confidence": null
+   },
+   {
+    "text": " urgente,",
+    "startMs": 10050,
+    "endMs": 10619,
+    "timestampMs": 10335,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 10619,
+    "endMs": 10790,
+    "timestampMs": 10705,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 10790,
+    "endMs": 11018,
+    "timestampMs": 10904,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 11018,
+    "endMs": 11474,
+    "timestampMs": 11246,
+    "confidence": null
+   },
+   {
+    "text": " sube",
+    "startMs": 11474,
+    "endMs": 11815,
+    "timestampMs": 11645,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 11815,
+    "endMs": 12043,
+    "timestampMs": 11929,
+    "confidence": null
+   },
+   {
+    "text": " primer",
+    "startMs": 12043,
+    "endMs": 12499,
+    "timestampMs": 12271,
+    "confidence": null
+   },
+   {
+    "text": " lugar.",
+    "startMs": 12499,
+    "endMs": 12954,
+    "timestampMs": 12727,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_asig": {
+  "texto": "Ahora lo asigna. Toca Asignar a, y ve a cada pickeador: quién está libre, quién está ocupado, y cuántas tareas tiene en cola. Elige a Juan Pérez.",
+  "duracion": 10.937,
+  "captions": [
+   {
+    "text": "Ahora",
+    "startMs": 64,
+    "endMs": 384,
+    "timestampMs": 224,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 384,
+    "endMs": 567,
+    "timestampMs": 475,
+    "confidence": null
+   },
+   {
+    "text": " asigna.",
+    "startMs": 567,
+    "endMs": 978,
+    "timestampMs": 772,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Toca",
+    "startMs": 1268,
+    "endMs": 1635,
+    "timestampMs": 1452,
+    "confidence": null
+   },
+   {
+    "text": " Asignar",
+    "startMs": 1635,
+    "endMs": 2186,
+    "timestampMs": 1910,
+    "confidence": null
+   },
+   {
+    "text": " a,",
+    "startMs": 2186,
+    "endMs": 2430,
+    "timestampMs": 2308,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 2430,
+    "endMs": 2614,
+    "timestampMs": 2522,
+    "confidence": null
+   },
+   {
+    "text": " ve",
+    "startMs": 2614,
+    "endMs": 2858,
+    "timestampMs": 2736,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 2858,
+    "endMs": 3042,
+    "timestampMs": 2950,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 3042,
+    "endMs": 3408,
+    "timestampMs": 3225,
+    "confidence": null
+   },
+   {
+    "text": " pickeador:",
+    "startMs": 3408,
+    "endMs": 4142,
+    "timestampMs": 3775,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 4142,
+    "endMs": 4570,
+    "timestampMs": 4356,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 4570,
+    "endMs": 4937,
+    "timestampMs": 4753,
+    "confidence": null
+   },
+   {
+    "text": " libre,",
+    "startMs": 4937,
+    "endMs": 5426,
+    "timestampMs": 5181,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 5426,
+    "endMs": 5854,
+    "timestampMs": 5640,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 5854,
+    "endMs": 6221,
+    "timestampMs": 6037,
+    "confidence": null
+   },
+   {
+    "text": " ocupado,",
+    "startMs": 6221,
+    "endMs": 6832,
+    "timestampMs": 6526,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6832,
+    "endMs": 7016,
+    "timestampMs": 6924,
+    "confidence": null
+   },
+   {
+    "text": " cuántas",
+    "startMs": 7016,
+    "endMs": 7566,
+    "timestampMs": 7291,
+    "confidence": null
+   },
+   {
+    "text": " tareas",
+    "startMs": 7566,
+    "endMs": 8055,
+    "timestampMs": 7810,
+    "confidence": null
+   },
+   {
+    "text": " tiene",
+    "startMs": 8055,
+    "endMs": 8483,
+    "timestampMs": 8269,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 8483,
+    "endMs": 8727,
+    "timestampMs": 8605,
+    "confidence": null
+   },
+   {
+    "text": " cola.",
+    "startMs": 8727,
+    "endMs": 9155,
+    "timestampMs": 8941,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Elige",
+    "startMs": 9402,
+    "endMs": 9811,
+    "timestampMs": 9606,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 9811,
+    "endMs": 9986,
+    "timestampMs": 9898,
+    "confidence": null
+   },
+   {
+    "text": " Juan",
+    "startMs": 9986,
+    "endMs": 10336,
+    "timestampMs": 10161,
+    "confidence": null
+   },
+   {
+    "text": " Pérez.",
+    "startMs": 10336,
+    "endMs": 10802,
+    "timestampMs": 10569,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "p_home": {
+  "texto": "Pasamos al celular de Juan, el pickeador. En Mis tareas aparece el pedido, marcado como urgente, con su fecha de solicitud y su marca. Toca Empezar, revisa la lista de materiales, y toca Empezar picking. Desde ese momento, el administrador ve que Juan está trabajando en este pedido.",
+  "duracion": 19.017,
+  "captions": [
+   {
+    "text": "Pasamos",
+    "startMs": 106,
+    "endMs": 587,
+    "timestampMs": 346,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 587,
+    "endMs": 801,
+    "timestampMs": 694,
+    "confidence": null
+   },
+   {
+    "text": " celular",
+    "startMs": 801,
+    "endMs": 1282,
+    "timestampMs": 1041,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 1282,
+    "endMs": 1496,
+    "timestampMs": 1389,
+    "confidence": null
+   },
+   {
+    "text": " Juan,",
+    "startMs": 1496,
+    "endMs": 1870,
+    "timestampMs": 1683,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 1870,
+    "endMs": 2084,
+    "timestampMs": 1977,
+    "confidence": null
+   },
+   {
+    "text": " pickeador.",
+    "startMs": 2084,
+    "endMs": 2726,
+    "timestampMs": 2405,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 2872,
+    "endMs": 3097,
+    "timestampMs": 2984,
+    "confidence": null
+   },
+   {
+    "text": " Mis",
+    "startMs": 3097,
+    "endMs": 3377,
+    "timestampMs": 3237,
+    "confidence": null
+   },
+   {
+    "text": " tareas",
+    "startMs": 3377,
+    "endMs": 3825,
+    "timestampMs": 3601,
+    "confidence": null
+   },
+   {
+    "text": " aparece",
+    "startMs": 3825,
+    "endMs": 4330,
+    "timestampMs": 4077,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 4330,
+    "endMs": 4554,
+    "timestampMs": 4442,
+    "confidence": null
+   },
+   {
+    "text": " pedido,",
+    "startMs": 4554,
+    "endMs": 5058,
+    "timestampMs": 4806,
+    "confidence": null
+   },
+   {
+    "text": " marcado",
+    "startMs": 5058,
+    "endMs": 5563,
+    "timestampMs": 5310,
+    "confidence": null
+   },
+   {
+    "text": " como",
+    "startMs": 5563,
+    "endMs": 5899,
+    "timestampMs": 5731,
+    "confidence": null
+   },
+   {
+    "text": " urgente,",
+    "startMs": 5899,
+    "endMs": 6459,
+    "timestampMs": 6179,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 6459,
+    "endMs": 6740,
+    "timestampMs": 6599,
+    "confidence": null
+   },
+   {
+    "text": " su",
+    "startMs": 6740,
+    "endMs": 6964,
+    "timestampMs": 6852,
+    "confidence": null
+   },
+   {
+    "text": " fecha",
+    "startMs": 6964,
+    "endMs": 7356,
+    "timestampMs": 7160,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 7356,
+    "endMs": 7580,
+    "timestampMs": 7468,
+    "confidence": null
+   },
+   {
+    "text": " solicitud",
+    "startMs": 7580,
+    "endMs": 8197,
+    "timestampMs": 7889,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 8197,
+    "endMs": 8365,
+    "timestampMs": 8281,
+    "confidence": null
+   },
+   {
+    "text": " su",
+    "startMs": 8365,
+    "endMs": 8589,
+    "timestampMs": 8477,
+    "confidence": null
+   },
+   {
+    "text": " marca.",
+    "startMs": 8589,
+    "endMs": 9038,
+    "timestampMs": 8813,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Toca",
+    "startMs": 9256,
+    "endMs": 9600,
+    "timestampMs": 9428,
+    "confidence": null
+   },
+   {
+    "text": " Empezar,",
+    "startMs": 9600,
+    "endMs": 10174,
+    "timestampMs": 9887,
+    "confidence": null
+   },
+   {
+    "text": " revisa",
+    "startMs": 10174,
+    "endMs": 10633,
+    "timestampMs": 10404,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 10633,
+    "endMs": 10863,
+    "timestampMs": 10748,
+    "confidence": null
+   },
+   {
+    "text": " lista",
+    "startMs": 10863,
+    "endMs": 11264,
+    "timestampMs": 11063,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 11264,
+    "endMs": 11494,
+    "timestampMs": 11379,
+    "confidence": null
+   },
+   {
+    "text": " materiales,",
+    "startMs": 11494,
+    "endMs": 12239,
+    "timestampMs": 11867,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 12239,
+    "endMs": 12412,
+    "timestampMs": 12326,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 12412,
+    "endMs": 12756,
+    "timestampMs": 12584,
+    "confidence": null
+   },
+   {
+    "text": " Empezar",
+    "startMs": 12756,
+    "endMs": 13272,
+    "timestampMs": 13014,
+    "confidence": null
+   },
+   {
+    "text": " picking.",
+    "startMs": 13272,
+    "endMs": 13846,
+    "timestampMs": 13559,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Desde",
+    "startMs": 14064,
+    "endMs": 14426,
+    "timestampMs": 14245,
+    "confidence": null
+   },
+   {
+    "text": " ese",
+    "startMs": 14426,
+    "endMs": 14685,
+    "timestampMs": 14555,
+    "confidence": null
+   },
+   {
+    "text": " momento,",
+    "startMs": 14685,
+    "endMs": 15202,
+    "timestampMs": 14943,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 15202,
+    "endMs": 15409,
+    "timestampMs": 15305,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 15409,
+    "endMs": 16185,
+    "timestampMs": 15797,
+    "confidence": null
+   },
+   {
+    "text": " ve",
+    "startMs": 16185,
+    "endMs": 16392,
+    "timestampMs": 16288,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 16392,
+    "endMs": 16650,
+    "timestampMs": 16521,
+    "confidence": null
+   },
+   {
+    "text": " Juan",
+    "startMs": 16650,
+    "endMs": 16961,
+    "timestampMs": 16805,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 16961,
+    "endMs": 17271,
+    "timestampMs": 17116,
+    "confidence": null
+   },
+   {
+    "text": " trabajando",
+    "startMs": 17271,
+    "endMs": 17892,
+    "timestampMs": 17581,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 17892,
+    "endMs": 18099,
+    "timestampMs": 17995,
+    "confidence": null
+   },
+   {
+    "text": " este",
+    "startMs": 18099,
+    "endMs": 18409,
+    "timestampMs": 18254,
+    "confidence": null
+   },
+   {
+    "text": " pedido.",
+    "startMs": 18409,
+    "endMs": 18875,
+    "timestampMs": 18642,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "p_ok": {
+  "texto": "Juan va a la primera ubicación. Encontró todo, así que toca el visto, y la línea queda en verde. Si se equivoca, la toca de nuevo para reabrirla y corregirla.",
+  "duracion": 10.797,
+  "captions": [
+   {
+    "text": "Juan",
+    "startMs": 68,
+    "endMs": 445,
+    "timestampMs": 257,
+    "confidence": null
+   },
+   {
+    "text": " va",
+    "startMs": 445,
+    "endMs": 697,
+    "timestampMs": 571,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 697,
+    "endMs": 885,
+    "timestampMs": 791,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 885,
+    "endMs": 1137,
+    "timestampMs": 1011,
+    "confidence": null
+   },
+   {
+    "text": " primera",
+    "startMs": 1137,
+    "endMs": 1702,
+    "timestampMs": 1419,
+    "confidence": null
+   },
+   {
+    "text": " ubicación.",
+    "startMs": 1702,
+    "endMs": 2456,
+    "timestampMs": 2079,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Encontró",
+    "startMs": 2628,
+    "endMs": 3156,
+    "timestampMs": 2892,
+    "confidence": null
+   },
+   {
+    "text": " todo,",
+    "startMs": 3156,
+    "endMs": 3526,
+    "timestampMs": 3341,
+    "confidence": null
+   },
+   {
+    "text": " así",
+    "startMs": 3526,
+    "endMs": 3790,
+    "timestampMs": 3658,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 3790,
+    "endMs": 4054,
+    "timestampMs": 3922,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 4054,
+    "endMs": 4371,
+    "timestampMs": 4212,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 4371,
+    "endMs": 4582,
+    "timestampMs": 4477,
+    "confidence": null
+   },
+   {
+    "text": " visto,",
+    "startMs": 4582,
+    "endMs": 5005,
+    "timestampMs": 4793,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 5005,
+    "endMs": 5163,
+    "timestampMs": 5084,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 5163,
+    "endMs": 5375,
+    "timestampMs": 5269,
+    "confidence": null
+   },
+   {
+    "text": " línea",
+    "startMs": 5375,
+    "endMs": 5744,
+    "timestampMs": 5559,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 5744,
+    "endMs": 6114,
+    "timestampMs": 5929,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 6114,
+    "endMs": 6325,
+    "timestampMs": 6220,
+    "confidence": null
+   },
+   {
+    "text": " verde.",
+    "startMs": 6325,
+    "endMs": 6748,
+    "timestampMs": 6537,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Si",
+    "startMs": 6882,
+    "endMs": 7091,
+    "timestampMs": 6987,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 7091,
+    "endMs": 7299,
+    "timestampMs": 7195,
+    "confidence": null
+   },
+   {
+    "text": " equivoca,",
+    "startMs": 7299,
+    "endMs": 7873,
+    "timestampMs": 7586,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 7873,
+    "endMs": 8082,
+    "timestampMs": 7977,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 8082,
+    "endMs": 8394,
+    "timestampMs": 8238,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 8394,
+    "endMs": 8603,
+    "timestampMs": 8499,
+    "confidence": null
+   },
+   {
+    "text": " nuevo",
+    "startMs": 8603,
+    "endMs": 8968,
+    "timestampMs": 8785,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 8968,
+    "endMs": 9281,
+    "timestampMs": 9124,
+    "confidence": null
+   },
+   {
+    "text": " reabrirla",
+    "startMs": 9281,
+    "endMs": 9854,
+    "timestampMs": 9568,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 9854,
+    "endMs": 10011,
+    "timestampMs": 9933,
+    "confidence": null
+   },
+   {
+    "text": " corregirla.",
+    "startMs": 10011,
+    "endMs": 10689,
+    "timestampMs": 10350,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "p_ubic": {
+  "texto": "El segundo material lo sacó de dos lugares distintos. Toca la ubicación, y registra cuánto sacó de cada una.",
+  "duracion": 7.43,
+  "captions": [
+   {
+    "text": "El",
+    "startMs": 104,
+    "endMs": 299,
+    "timestampMs": 202,
+    "confidence": null
+   },
+   {
+    "text": " segundo",
+    "startMs": 299,
+    "endMs": 736,
+    "timestampMs": 517,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 736,
+    "endMs": 1221,
+    "timestampMs": 979,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 1221,
+    "endMs": 1416,
+    "timestampMs": 1318,
+    "confidence": null
+   },
+   {
+    "text": " sacó",
+    "startMs": 1416,
+    "endMs": 1707,
+    "timestampMs": 1561,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 1707,
+    "endMs": 1901,
+    "timestampMs": 1804,
+    "confidence": null
+   },
+   {
+    "text": " dos",
+    "startMs": 1901,
+    "endMs": 2144,
+    "timestampMs": 2023,
+    "confidence": null
+   },
+   {
+    "text": " lugares",
+    "startMs": 2144,
+    "endMs": 2581,
+    "timestampMs": 2363,
+    "confidence": null
+   },
+   {
+    "text": " distintos.",
+    "startMs": 2581,
+    "endMs": 3164,
+    "timestampMs": 2872,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Toca",
+    "startMs": 3428,
+    "endMs": 3784,
+    "timestampMs": 3606,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 3784,
+    "endMs": 4021,
+    "timestampMs": 3902,
+    "confidence": null
+   },
+   {
+    "text": " ubicación,",
+    "startMs": 4021,
+    "endMs": 4733,
+    "timestampMs": 4377,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 4733,
+    "endMs": 4911,
+    "timestampMs": 4822,
+    "confidence": null
+   },
+   {
+    "text": " registra",
+    "startMs": 4911,
+    "endMs": 5505,
+    "timestampMs": 5208,
+    "confidence": null
+   },
+   {
+    "text": " cuánto",
+    "startMs": 5505,
+    "endMs": 5979,
+    "timestampMs": 5742,
+    "confidence": null
+   },
+   {
+    "text": " sacó",
+    "startMs": 5979,
+    "endMs": 6335,
+    "timestampMs": 6157,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 6335,
+    "endMs": 6573,
+    "timestampMs": 6454,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 6573,
+    "endMs": 6929,
+    "timestampMs": 6751,
+    "confidence": null
+   },
+   {
+    "text": " una.",
+    "startMs": 6929,
+    "endMs": 7285,
+    "timestampMs": 7107,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "p_falta": {
+  "texto": "Del tercer material solo encontró una parte. Escribe la cantidad que sí tiene en la mano, y la diferencia queda marcada en naranja. Eso es un faltante, y no se esconde: se registra.",
+  "duracion": 12.539,
+  "captions": [
+   {
+    "text": "Del",
+    "startMs": 61,
+    "endMs": 317,
+    "timestampMs": 189,
+    "confidence": null
+   },
+   {
+    "text": " tercer",
+    "startMs": 317,
+    "endMs": 728,
+    "timestampMs": 523,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 728,
+    "endMs": 1241,
+    "timestampMs": 984,
+    "confidence": null
+   },
+   {
+    "text": " solo",
+    "startMs": 1241,
+    "endMs": 1549,
+    "timestampMs": 1395,
+    "confidence": null
+   },
+   {
+    "text": " encontró",
+    "startMs": 1549,
+    "endMs": 2062,
+    "timestampMs": 1805,
+    "confidence": null
+   },
+   {
+    "text": " una",
+    "startMs": 2062,
+    "endMs": 2318,
+    "timestampMs": 2190,
+    "confidence": null
+   },
+   {
+    "text": " parte.",
+    "startMs": 2318,
+    "endMs": 2729,
+    "timestampMs": 2523,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Escribe",
+    "startMs": 2886,
+    "endMs": 3378,
+    "timestampMs": 3132,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 3378,
+    "endMs": 3596,
+    "timestampMs": 3487,
+    "confidence": null
+   },
+   {
+    "text": " cantidad",
+    "startMs": 3596,
+    "endMs": 4143,
+    "timestampMs": 3870,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 4143,
+    "endMs": 4417,
+    "timestampMs": 4280,
+    "confidence": null
+   },
+   {
+    "text": " sí",
+    "startMs": 4417,
+    "endMs": 4635,
+    "timestampMs": 4526,
+    "confidence": null
+   },
+   {
+    "text": " tiene",
+    "startMs": 4635,
+    "endMs": 5018,
+    "timestampMs": 4827,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 5018,
+    "endMs": 5237,
+    "timestampMs": 5127,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 5237,
+    "endMs": 5455,
+    "timestampMs": 5346,
+    "confidence": null
+   },
+   {
+    "text": " mano,",
+    "startMs": 5455,
+    "endMs": 5838,
+    "timestampMs": 5647,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 5838,
+    "endMs": 6002,
+    "timestampMs": 5920,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 6002,
+    "endMs": 6221,
+    "timestampMs": 6112,
+    "confidence": null
+   },
+   {
+    "text": " diferencia",
+    "startMs": 6221,
+    "endMs": 6877,
+    "timestampMs": 6549,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 6877,
+    "endMs": 7260,
+    "timestampMs": 7069,
+    "confidence": null
+   },
+   {
+    "text": " marcada",
+    "startMs": 7260,
+    "endMs": 7752,
+    "timestampMs": 7506,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 7752,
+    "endMs": 7971,
+    "timestampMs": 7861,
+    "confidence": null
+   },
+   {
+    "text": " naranja.",
+    "startMs": 7971,
+    "endMs": 8518,
+    "timestampMs": 8244,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Eso",
+    "startMs": 8705,
+    "endMs": 9019,
+    "timestampMs": 8862,
+    "confidence": null
+   },
+   {
+    "text": " es",
+    "startMs": 9019,
+    "endMs": 9271,
+    "timestampMs": 9145,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 9271,
+    "endMs": 9522,
+    "timestampMs": 9396,
+    "confidence": null
+   },
+   {
+    "text": " faltante,",
+    "startMs": 9522,
+    "endMs": 10213,
+    "timestampMs": 9868,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 10213,
+    "endMs": 10402,
+    "timestampMs": 10308,
+    "confidence": null
+   },
+   {
+    "text": " no",
+    "startMs": 10402,
+    "endMs": 10653,
+    "timestampMs": 10528,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 10653,
+    "endMs": 10905,
+    "timestampMs": 10779,
+    "confidence": null
+   },
+   {
+    "text": " esconde:",
+    "startMs": 10905,
+    "endMs": 11533,
+    "timestampMs": 11219,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 11533,
+    "endMs": 11785,
+    "timestampMs": 11659,
+    "confidence": null
+   },
+   {
+    "text": " registra.",
+    "startMs": 11785,
+    "endMs": 12476,
+    "timestampMs": 12130,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "p_fin": {
+  "texto": "Con todas las líneas registradas, toca Finalizar picking. La aplicación le muestra el resumen de diferencias y de cambios de ubicación, y Juan confirma.",
+  "duracion": 9.369,
+  "captions": [
+   {
+    "text": "Con",
+    "startMs": 92,
+    "endMs": 357,
+    "timestampMs": 225,
+    "confidence": null
+   },
+   {
+    "text": " todas",
+    "startMs": 357,
+    "endMs": 728,
+    "timestampMs": 542,
+    "confidence": null
+   },
+   {
+    "text": " las",
+    "startMs": 728,
+    "endMs": 993,
+    "timestampMs": 860,
+    "confidence": null
+   },
+   {
+    "text": " líneas",
+    "startMs": 993,
+    "endMs": 1417,
+    "timestampMs": 1205,
+    "confidence": null
+   },
+   {
+    "text": " registradas,",
+    "startMs": 1417,
+    "endMs": 2159,
+    "timestampMs": 1788,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 2159,
+    "endMs": 2476,
+    "timestampMs": 2318,
+    "confidence": null
+   },
+   {
+    "text": " Finalizar",
+    "startMs": 2476,
+    "endMs": 3059,
+    "timestampMs": 2768,
+    "confidence": null
+   },
+   {
+    "text": " picking.",
+    "startMs": 3059,
+    "endMs": 3589,
+    "timestampMs": 3324,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " La",
+    "startMs": 3735,
+    "endMs": 3935,
+    "timestampMs": 3835,
+    "confidence": null
+   },
+   {
+    "text": " aplicación",
+    "startMs": 3935,
+    "endMs": 4537,
+    "timestampMs": 4236,
+    "confidence": null
+   },
+   {
+    "text": " le",
+    "startMs": 4537,
+    "endMs": 4737,
+    "timestampMs": 4637,
+    "confidence": null
+   },
+   {
+    "text": " muestra",
+    "startMs": 4737,
+    "endMs": 5188,
+    "timestampMs": 4963,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 5188,
+    "endMs": 5389,
+    "timestampMs": 5289,
+    "confidence": null
+   },
+   {
+    "text": " resumen",
+    "startMs": 5389,
+    "endMs": 5840,
+    "timestampMs": 5615,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 5840,
+    "endMs": 6041,
+    "timestampMs": 5940,
+    "confidence": null
+   },
+   {
+    "text": " diferencias",
+    "startMs": 6041,
+    "endMs": 6692,
+    "timestampMs": 6367,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6692,
+    "endMs": 6843,
+    "timestampMs": 6768,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 6843,
+    "endMs": 7043,
+    "timestampMs": 6943,
+    "confidence": null
+   },
+   {
+    "text": " cambios",
+    "startMs": 7043,
+    "endMs": 7495,
+    "timestampMs": 7269,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 7495,
+    "endMs": 7695,
+    "timestampMs": 7595,
+    "confidence": null
+   },
+   {
+    "text": " ubicación,",
+    "startMs": 7695,
+    "endMs": 8297,
+    "timestampMs": 7996,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 8297,
+    "endMs": 8447,
+    "timestampMs": 8372,
+    "confidence": null
+   },
+   {
+    "text": " Juan",
+    "startMs": 8447,
+    "endMs": 8748,
+    "timestampMs": 8597,
+    "confidence": null
+   },
+   {
+    "text": " confirma.",
+    "startMs": 8748,
+    "endMs": 9299,
+    "timestampMs": 9024,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_guiado": {
+  "texto": "De vuelta con el administrador. En el tablero, el pedido ya está en la columna Guiado, con un triángulo naranja que avisa que tiene faltantes. En la ventana de Guiado se ven la línea con faltante y los cambios de ubicación. Desde aquí se puede exportar a Excel para emitir la guía.",
+  "duracion": 17.612,
+  "captions": [
+   {
+    "text": "De",
+    "startMs": 75,
+    "endMs": 259,
+    "timestampMs": 167,
+    "confidence": null
+   },
+   {
+    "text": " vuelta",
+    "startMs": 259,
+    "endMs": 628,
+    "timestampMs": 443,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 628,
+    "endMs": 858,
+    "timestampMs": 743,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 858,
+    "endMs": 1042,
+    "timestampMs": 950,
+    "confidence": null
+   },
+   {
+    "text": " administrador.",
+    "startMs": 1042,
+    "endMs": 1779,
+    "timestampMs": 1411,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 1958,
+    "endMs": 2182,
+    "timestampMs": 2070,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2182,
+    "endMs": 2406,
+    "timestampMs": 2294,
+    "confidence": null
+   },
+   {
+    "text": " tablero,",
+    "startMs": 2406,
+    "endMs": 2967,
+    "timestampMs": 2687,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2967,
+    "endMs": 3191,
+    "timestampMs": 3079,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 3191,
+    "endMs": 3639,
+    "timestampMs": 3415,
+    "confidence": null
+   },
+   {
+    "text": " ya",
+    "startMs": 3639,
+    "endMs": 3864,
+    "timestampMs": 3751,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 3864,
+    "endMs": 4200,
+    "timestampMs": 4032,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 4200,
+    "endMs": 4424,
+    "timestampMs": 4312,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 4424,
+    "endMs": 4648,
+    "timestampMs": 4536,
+    "confidence": null
+   },
+   {
+    "text": " columna",
+    "startMs": 4648,
+    "endMs": 5153,
+    "timestampMs": 4900,
+    "confidence": null
+   },
+   {
+    "text": " Guiado,",
+    "startMs": 5153,
+    "endMs": 5657,
+    "timestampMs": 5405,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 5657,
+    "endMs": 5937,
+    "timestampMs": 5797,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 5937,
+    "endMs": 6161,
+    "timestampMs": 6049,
+    "confidence": null
+   },
+   {
+    "text": " triángulo",
+    "startMs": 6161,
+    "endMs": 6778,
+    "timestampMs": 6470,
+    "confidence": null
+   },
+   {
+    "text": " naranja",
+    "startMs": 6778,
+    "endMs": 7282,
+    "timestampMs": 7030,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 7282,
+    "endMs": 7563,
+    "timestampMs": 7422,
+    "confidence": null
+   },
+   {
+    "text": " avisa",
+    "startMs": 7563,
+    "endMs": 7955,
+    "timestampMs": 7759,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 7955,
+    "endMs": 8235,
+    "timestampMs": 8095,
+    "confidence": null
+   },
+   {
+    "text": " tiene",
+    "startMs": 8235,
+    "endMs": 8627,
+    "timestampMs": 8431,
+    "confidence": null
+   },
+   {
+    "text": " faltantes.",
+    "startMs": 8627,
+    "endMs": 9300,
+    "timestampMs": 8964,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 9483,
+    "endMs": 9670,
+    "timestampMs": 9577,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 9670,
+    "endMs": 9858,
+    "timestampMs": 9764,
+    "confidence": null
+   },
+   {
+    "text": " ventana",
+    "startMs": 9858,
+    "endMs": 10281,
+    "timestampMs": 10070,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 10281,
+    "endMs": 10469,
+    "timestampMs": 10375,
+    "confidence": null
+   },
+   {
+    "text": " Guiado",
+    "startMs": 10469,
+    "endMs": 10845,
+    "timestampMs": 10657,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 10845,
+    "endMs": 11033,
+    "timestampMs": 10939,
+    "confidence": null
+   },
+   {
+    "text": " ven",
+    "startMs": 11033,
+    "endMs": 11267,
+    "timestampMs": 11150,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 11267,
+    "endMs": 11455,
+    "timestampMs": 11361,
+    "confidence": null
+   },
+   {
+    "text": " línea",
+    "startMs": 11455,
+    "endMs": 11784,
+    "timestampMs": 11620,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 11784,
+    "endMs": 12019,
+    "timestampMs": 11902,
+    "confidence": null
+   },
+   {
+    "text": " faltante",
+    "startMs": 12019,
+    "endMs": 12489,
+    "timestampMs": 12254,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 12489,
+    "endMs": 12630,
+    "timestampMs": 12559,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 12630,
+    "endMs": 12864,
+    "timestampMs": 12747,
+    "confidence": null
+   },
+   {
+    "text": " cambios",
+    "startMs": 12864,
+    "endMs": 13287,
+    "timestampMs": 13076,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 13287,
+    "endMs": 13475,
+    "timestampMs": 13381,
+    "confidence": null
+   },
+   {
+    "text": " ubicación.",
+    "startMs": 13475,
+    "endMs": 14039,
+    "timestampMs": 13757,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Desde",
+    "startMs": 14179,
+    "endMs": 14511,
+    "timestampMs": 14345,
+    "confidence": null
+   },
+   {
+    "text": " aquí",
+    "startMs": 14511,
+    "endMs": 14795,
+    "timestampMs": 14653,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 14795,
+    "endMs": 14985,
+    "timestampMs": 14890,
+    "confidence": null
+   },
+   {
+    "text": " puede",
+    "startMs": 14985,
+    "endMs": 15317,
+    "timestampMs": 15151,
+    "confidence": null
+   },
+   {
+    "text": " exportar",
+    "startMs": 15317,
+    "endMs": 15790,
+    "timestampMs": 15554,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 15790,
+    "endMs": 15933,
+    "timestampMs": 15861,
+    "confidence": null
+   },
+   {
+    "text": " Excel",
+    "startMs": 15933,
+    "endMs": 16264,
+    "timestampMs": 16098,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 16264,
+    "endMs": 16549,
+    "timestampMs": 16406,
+    "confidence": null
+   },
+   {
+    "text": " emitir",
+    "startMs": 16549,
+    "endMs": 16928,
+    "timestampMs": 16738,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 16928,
+    "endMs": 17117,
+    "timestampMs": 17022,
+    "confidence": null
+   },
+   {
+    "text": " guía.",
+    "startMs": 17117,
+    "endMs": 17449,
+    "timestampMs": 17283,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "i_rev": {
+  "texto": "Mientras tanto, inventario revisa los faltantes del picking. Rosa toca Revisar y va a buscar el material. Lo encontró: indica cuántas unidades, dónde estaba, y deja un comentario. Al guardar, lo encontrado se suma al pedido, que queda sin diferencias.",
+  "duracion": 17.624,
+  "captions": [
+   {
+    "text": "Mientras",
+    "startMs": 148,
+    "endMs": 689,
+    "timestampMs": 418,
+    "confidence": null
+   },
+   {
+    "text": " tanto,",
+    "startMs": 689,
+    "endMs": 1121,
+    "timestampMs": 905,
+    "confidence": null
+   },
+   {
+    "text": " inventario",
+    "startMs": 1121,
+    "endMs": 1770,
+    "timestampMs": 1446,
+    "confidence": null
+   },
+   {
+    "text": " revisa",
+    "startMs": 1770,
+    "endMs": 2203,
+    "timestampMs": 1987,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 2203,
+    "endMs": 2473,
+    "timestampMs": 2338,
+    "confidence": null
+   },
+   {
+    "text": " faltantes",
+    "startMs": 2473,
+    "endMs": 3068,
+    "timestampMs": 2771,
+    "confidence": null
+   },
+   {
+    "text": " del",
+    "startMs": 3068,
+    "endMs": 3339,
+    "timestampMs": 3204,
+    "confidence": null
+   },
+   {
+    "text": " picking.",
+    "startMs": 3339,
+    "endMs": 3880,
+    "timestampMs": 3609,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Rosa",
+    "startMs": 4050,
+    "endMs": 4376,
+    "timestampMs": 4213,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 4376,
+    "endMs": 4702,
+    "timestampMs": 4539,
+    "confidence": null
+   },
+   {
+    "text": " Revisar",
+    "startMs": 4702,
+    "endMs": 5190,
+    "timestampMs": 4946,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 5190,
+    "endMs": 5353,
+    "timestampMs": 5272,
+    "confidence": null
+   },
+   {
+    "text": " va",
+    "startMs": 5353,
+    "endMs": 5571,
+    "timestampMs": 5462,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 5571,
+    "endMs": 5734,
+    "timestampMs": 5652,
+    "confidence": null
+   },
+   {
+    "text": " buscar",
+    "startMs": 5734,
+    "endMs": 6168,
+    "timestampMs": 5951,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 6168,
+    "endMs": 6385,
+    "timestampMs": 6277,
+    "confidence": null
+   },
+   {
+    "text": " material.",
+    "startMs": 6385,
+    "endMs": 6983,
+    "timestampMs": 6684,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Lo",
+    "startMs": 7192,
+    "endMs": 7458,
+    "timestampMs": 7325,
+    "confidence": null
+   },
+   {
+    "text": " encontró:",
+    "startMs": 7458,
+    "endMs": 8191,
+    "timestampMs": 7825,
+    "confidence": null
+   },
+   {
+    "text": " indica",
+    "startMs": 8191,
+    "endMs": 8725,
+    "timestampMs": 8458,
+    "confidence": null
+   },
+   {
+    "text": " cuántas",
+    "startMs": 8725,
+    "endMs": 9325,
+    "timestampMs": 9025,
+    "confidence": null
+   },
+   {
+    "text": " unidades,",
+    "startMs": 9325,
+    "endMs": 10058,
+    "timestampMs": 9691,
+    "confidence": null
+   },
+   {
+    "text": " dónde",
+    "startMs": 10058,
+    "endMs": 10524,
+    "timestampMs": 10291,
+    "confidence": null
+   },
+   {
+    "text": " estaba,",
+    "startMs": 10524,
+    "endMs": 11124,
+    "timestampMs": 10824,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11124,
+    "endMs": 11324,
+    "timestampMs": 11224,
+    "confidence": null
+   },
+   {
+    "text": " deja",
+    "startMs": 11324,
+    "endMs": 11724,
+    "timestampMs": 11524,
+    "confidence": null
+   },
+   {
+    "text": " un",
+    "startMs": 11724,
+    "endMs": 11991,
+    "timestampMs": 11857,
+    "confidence": null
+   },
+   {
+    "text": " comentario.",
+    "startMs": 11991,
+    "endMs": 12857,
+    "timestampMs": 12424,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Al",
+    "startMs": 13078,
+    "endMs": 13291,
+    "timestampMs": 13185,
+    "confidence": null
+   },
+   {
+    "text": " guardar,",
+    "startMs": 13291,
+    "endMs": 13825,
+    "timestampMs": 13558,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 13825,
+    "endMs": 14038,
+    "timestampMs": 13931,
+    "confidence": null
+   },
+   {
+    "text": " encontrado",
+    "startMs": 14038,
+    "endMs": 14678,
+    "timestampMs": 14358,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 14678,
+    "endMs": 14891,
+    "timestampMs": 14784,
+    "confidence": null
+   },
+   {
+    "text": " suma",
+    "startMs": 14891,
+    "endMs": 15211,
+    "timestampMs": 15051,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 15211,
+    "endMs": 15424,
+    "timestampMs": 15318,
+    "confidence": null
+   },
+   {
+    "text": " pedido,",
+    "startMs": 15424,
+    "endMs": 15904,
+    "timestampMs": 15664,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 15904,
+    "endMs": 16171,
+    "timestampMs": 16038,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 16171,
+    "endMs": 16544,
+    "timestampMs": 16358,
+    "confidence": null
+   },
+   {
+    "text": " sin",
+    "startMs": 16544,
+    "endMs": 16811,
+    "timestampMs": 16678,
+    "confidence": null
+   },
+   {
+    "text": " diferencias.",
+    "startMs": 16811,
+    "endMs": 17557,
+    "timestampMs": 17184,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_valid": {
+  "texto": "El administrador vuelve al guiado: el pedido ya está completo. Lo pasa a validación, y elige al verificador: Luis Torres.",
+  "duracion": 8.533,
+  "captions": [
+   {
+    "text": "El",
+    "startMs": 136,
+    "endMs": 362,
+    "timestampMs": 249,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 362,
+    "endMs": 1211,
+    "timestampMs": 787,
+    "confidence": null
+   },
+   {
+    "text": " vuelve",
+    "startMs": 1211,
+    "endMs": 1664,
+    "timestampMs": 1438,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 1664,
+    "endMs": 1890,
+    "timestampMs": 1777,
+    "confidence": null
+   },
+   {
+    "text": " guiado:",
+    "startMs": 1890,
+    "endMs": 2400,
+    "timestampMs": 2145,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2400,
+    "endMs": 2626,
+    "timestampMs": 2513,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 2626,
+    "endMs": 3079,
+    "timestampMs": 2852,
+    "confidence": null
+   },
+   {
+    "text": " ya",
+    "startMs": 3079,
+    "endMs": 3305,
+    "timestampMs": 3192,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 3305,
+    "endMs": 3645,
+    "timestampMs": 3475,
+    "confidence": null
+   },
+   {
+    "text": " completo.",
+    "startMs": 3645,
+    "endMs": 4267,
+    "timestampMs": 3956,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Lo",
+    "startMs": 4524,
+    "endMs": 4754,
+    "timestampMs": 4639,
+    "confidence": null
+   },
+   {
+    "text": " pasa",
+    "startMs": 4754,
+    "endMs": 5098,
+    "timestampMs": 4926,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 5098,
+    "endMs": 5270,
+    "timestampMs": 5184,
+    "confidence": null
+   },
+   {
+    "text": " validación,",
+    "startMs": 5270,
+    "endMs": 6016,
+    "timestampMs": 5643,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6016,
+    "endMs": 6188,
+    "timestampMs": 6102,
+    "confidence": null
+   },
+   {
+    "text": " elige",
+    "startMs": 6188,
+    "endMs": 6590,
+    "timestampMs": 6389,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 6590,
+    "endMs": 6819,
+    "timestampMs": 6704,
+    "confidence": null
+   },
+   {
+    "text": " verificador:",
+    "startMs": 6819,
+    "endMs": 7622,
+    "timestampMs": 7221,
+    "confidence": null
+   },
+   {
+    "text": " Luis",
+    "startMs": 7622,
+    "endMs": 7967,
+    "timestampMs": 7795,
+    "confidence": null
+   },
+   {
+    "text": " Torres.",
+    "startMs": 7967,
+    "endMs": 8483,
+    "timestampMs": 8225,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "v_ver": {
+  "texto": "Ahora, el celular de Luis, el verificador. En Mis verificaciones está el pedido. Toca Verificar, y luego, Tomar para verificar. Cuenta cada material otra vez, y si coincide con lo pickeado, toca el visto. Al terminar, finaliza la verificación y confirma. Si hubiera diferencias, podría dejar una observación.",
+  "duracion": 21.78,
+  "captions": [
+   {
+    "text": "Ahora,",
+    "startMs": 66,
+    "endMs": 551,
+    "timestampMs": 309,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 551,
+    "endMs": 794,
+    "timestampMs": 673,
+    "confidence": null
+   },
+   {
+    "text": " celular",
+    "startMs": 794,
+    "endMs": 1340,
+    "timestampMs": 1067,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 1340,
+    "endMs": 1583,
+    "timestampMs": 1462,
+    "confidence": null
+   },
+   {
+    "text": " Luis,",
+    "startMs": 1583,
+    "endMs": 2008,
+    "timestampMs": 1795,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2008,
+    "endMs": 2251,
+    "timestampMs": 2129,
+    "confidence": null
+   },
+   {
+    "text": " verificador.",
+    "startMs": 2251,
+    "endMs": 3100,
+    "timestampMs": 2675,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 3236,
+    "endMs": 3447,
+    "timestampMs": 3342,
+    "confidence": null
+   },
+   {
+    "text": " Mis",
+    "startMs": 3447,
+    "endMs": 3712,
+    "timestampMs": 3580,
+    "confidence": null
+   },
+   {
+    "text": " verificaciones",
+    "startMs": 3712,
+    "endMs": 4558,
+    "timestampMs": 4135,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 4558,
+    "endMs": 4876,
+    "timestampMs": 4717,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 4876,
+    "endMs": 5087,
+    "timestampMs": 4981,
+    "confidence": null
+   },
+   {
+    "text": " pedido.",
+    "startMs": 5087,
+    "endMs": 5563,
+    "timestampMs": 5325,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Toca",
+    "startMs": 5751,
+    "endMs": 6121,
+    "timestampMs": 5936,
+    "confidence": null
+   },
+   {
+    "text": " Verificar,",
+    "startMs": 6121,
+    "endMs": 6860,
+    "timestampMs": 6490,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6860,
+    "endMs": 7045,
+    "timestampMs": 6953,
+    "confidence": null
+   },
+   {
+    "text": " luego,",
+    "startMs": 7045,
+    "endMs": 7538,
+    "timestampMs": 7292,
+    "confidence": null
+   },
+   {
+    "text": " Tomar",
+    "startMs": 7538,
+    "endMs": 7970,
+    "timestampMs": 7754,
+    "confidence": null
+   },
+   {
+    "text": " para",
+    "startMs": 7970,
+    "endMs": 8340,
+    "timestampMs": 8155,
+    "confidence": null
+   },
+   {
+    "text": " verificar.",
+    "startMs": 8340,
+    "endMs": 9079,
+    "timestampMs": 8710,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Cuenta",
+    "startMs": 9252,
+    "endMs": 9705,
+    "timestampMs": 9479,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 9705,
+    "endMs": 10044,
+    "timestampMs": 9875,
+    "confidence": null
+   },
+   {
+    "text": " material",
+    "startMs": 10044,
+    "endMs": 10610,
+    "timestampMs": 10327,
+    "confidence": null
+   },
+   {
+    "text": " otra",
+    "startMs": 10610,
+    "endMs": 10949,
+    "timestampMs": 10779,
+    "confidence": null
+   },
+   {
+    "text": " vez,",
+    "startMs": 10949,
+    "endMs": 11288,
+    "timestampMs": 11119,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11288,
+    "endMs": 11458,
+    "timestampMs": 11373,
+    "confidence": null
+   },
+   {
+    "text": " si",
+    "startMs": 11458,
+    "endMs": 11684,
+    "timestampMs": 11571,
+    "confidence": null
+   },
+   {
+    "text": " coincide",
+    "startMs": 11684,
+    "endMs": 12250,
+    "timestampMs": 11967,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 12250,
+    "endMs": 12532,
+    "timestampMs": 12391,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 12532,
+    "endMs": 12759,
+    "timestampMs": 12645,
+    "confidence": null
+   },
+   {
+    "text": " pickeado,",
+    "startMs": 12759,
+    "endMs": 13381,
+    "timestampMs": 13070,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 13381,
+    "endMs": 13720,
+    "timestampMs": 13550,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 13720,
+    "endMs": 13946,
+    "timestampMs": 13833,
+    "confidence": null
+   },
+   {
+    "text": " visto.",
+    "startMs": 13946,
+    "endMs": 14399,
+    "timestampMs": 14172,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Al",
+    "startMs": 14600,
+    "endMs": 14852,
+    "timestampMs": 14726,
+    "confidence": null
+   },
+   {
+    "text": " terminar,",
+    "startMs": 14852,
+    "endMs": 15545,
+    "timestampMs": 15199,
+    "confidence": null
+   },
+   {
+    "text": " finaliza",
+    "startMs": 15545,
+    "endMs": 16176,
+    "timestampMs": 15860,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 16176,
+    "endMs": 16428,
+    "timestampMs": 16302,
+    "confidence": null
+   },
+   {
+    "text": " verificación",
+    "startMs": 16428,
+    "endMs": 17310,
+    "timestampMs": 16869,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 17310,
+    "endMs": 17499,
+    "timestampMs": 17404,
+    "confidence": null
+   },
+   {
+    "text": " confirma.",
+    "startMs": 17499,
+    "endMs": 18192,
+    "timestampMs": 17845,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Si",
+    "startMs": 18341,
+    "endMs": 18564,
+    "timestampMs": 18453,
+    "confidence": null
+   },
+   {
+    "text": " hubiera",
+    "startMs": 18564,
+    "endMs": 19066,
+    "timestampMs": 18815,
+    "confidence": null
+   },
+   {
+    "text": " diferencias,",
+    "startMs": 19066,
+    "endMs": 19847,
+    "timestampMs": 19456,
+    "confidence": null
+   },
+   {
+    "text": " podría",
+    "startMs": 19847,
+    "endMs": 20293,
+    "timestampMs": 20070,
+    "confidence": null
+   },
+   {
+    "text": " dejar",
+    "startMs": 20293,
+    "endMs": 20683,
+    "timestampMs": 20488,
+    "confidence": null
+   },
+   {
+    "text": " una",
+    "startMs": 20683,
+    "endMs": 20962,
+    "timestampMs": 20823,
+    "confidence": null
+   },
+   {
+    "text": " observación.",
+    "startMs": 20962,
+    "endMs": 21743,
+    "timestampMs": 21353,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_concl": {
+  "texto": "Último paso. En el tablero, el pedido está en Finalizado. El administrador toca Concluir, y el pedido queda cerrado.",
+  "duracion": 7.872,
+  "captions": [
+   {
+    "text": "Último",
+    "startMs": 64,
+    "endMs": 543,
+    "timestampMs": 304,
+    "confidence": null
+   },
+   {
+    "text": " paso.",
+    "startMs": 543,
+    "endMs": 963,
+    "timestampMs": 753,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " En",
+    "startMs": 1073,
+    "endMs": 1294,
+    "timestampMs": 1183,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 1294,
+    "endMs": 1514,
+    "timestampMs": 1404,
+    "confidence": null
+   },
+   {
+    "text": " tablero,",
+    "startMs": 1514,
+    "endMs": 2065,
+    "timestampMs": 1789,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2065,
+    "endMs": 2285,
+    "timestampMs": 2175,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 2285,
+    "endMs": 2726,
+    "timestampMs": 2506,
+    "confidence": null
+   },
+   {
+    "text": " está",
+    "startMs": 2726,
+    "endMs": 3056,
+    "timestampMs": 2891,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 3056,
+    "endMs": 3277,
+    "timestampMs": 3167,
+    "confidence": null
+   },
+   {
+    "text": " Finalizado.",
+    "startMs": 3277,
+    "endMs": 3993,
+    "timestampMs": 3635,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " El",
+    "startMs": 4186,
+    "endMs": 4400,
+    "timestampMs": 4293,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 4400,
+    "endMs": 5201,
+    "timestampMs": 4800,
+    "confidence": null
+   },
+   {
+    "text": " toca",
+    "startMs": 5201,
+    "endMs": 5521,
+    "timestampMs": 5361,
+    "confidence": null
+   },
+   {
+    "text": " Concluir,",
+    "startMs": 5521,
+    "endMs": 6108,
+    "timestampMs": 5814,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 6108,
+    "endMs": 6268,
+    "timestampMs": 6188,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 6268,
+    "endMs": 6482,
+    "timestampMs": 6375,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 6482,
+    "endMs": 6909,
+    "timestampMs": 6695,
+    "confidence": null
+   },
+   {
+    "text": " queda",
+    "startMs": 6909,
+    "endMs": 7282,
+    "timestampMs": 7095,
+    "confidence": null
+   },
+   {
+    "text": " cerrado.",
+    "startMs": 7282,
+    "endMs": 7816,
+    "timestampMs": 7549,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_linea": {
+  "texto": "Con clic derecho sobre cualquier tarea, se abre su línea de tiempo: quién la cargó, quién la pickeó, cuánto demoró cada etapa, y todo lo que pasó. Nada se pierde.",
+  "duracion": 11.622,
+  "captions": [
+   {
+    "text": "Con",
+    "startMs": 92,
+    "endMs": 385,
+    "timestampMs": 239,
+    "confidence": null
+   },
+   {
+    "text": " clic",
+    "startMs": 385,
+    "endMs": 737,
+    "timestampMs": 561,
+    "confidence": null
+   },
+   {
+    "text": " derecho",
+    "startMs": 737,
+    "endMs": 1264,
+    "timestampMs": 1000,
+    "confidence": null
+   },
+   {
+    "text": " sobre",
+    "startMs": 1264,
+    "endMs": 1674,
+    "timestampMs": 1469,
+    "confidence": null
+   },
+   {
+    "text": " cualquier",
+    "startMs": 1674,
+    "endMs": 2318,
+    "timestampMs": 1996,
+    "confidence": null
+   },
+   {
+    "text": " tarea,",
+    "startMs": 2318,
+    "endMs": 2787,
+    "timestampMs": 2553,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 2787,
+    "endMs": 3021,
+    "timestampMs": 2904,
+    "confidence": null
+   },
+   {
+    "text": " abre",
+    "startMs": 3021,
+    "endMs": 3373,
+    "timestampMs": 3197,
+    "confidence": null
+   },
+   {
+    "text": " su",
+    "startMs": 3373,
+    "endMs": 3607,
+    "timestampMs": 3490,
+    "confidence": null
+   },
+   {
+    "text": " línea",
+    "startMs": 3607,
+    "endMs": 4017,
+    "timestampMs": 3812,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 4017,
+    "endMs": 4251,
+    "timestampMs": 4134,
+    "confidence": null
+   },
+   {
+    "text": " tiempo:",
+    "startMs": 4251,
+    "endMs": 4778,
+    "timestampMs": 4515,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 4778,
+    "endMs": 5189,
+    "timestampMs": 4983,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 5189,
+    "endMs": 5423,
+    "timestampMs": 5306,
+    "confidence": null
+   },
+   {
+    "text": " cargó,",
+    "startMs": 5423,
+    "endMs": 5891,
+    "timestampMs": 5657,
+    "confidence": null
+   },
+   {
+    "text": " quién",
+    "startMs": 5891,
+    "endMs": 6301,
+    "timestampMs": 6096,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 6301,
+    "endMs": 6536,
+    "timestampMs": 6419,
+    "confidence": null
+   },
+   {
+    "text": " pickeó,",
+    "startMs": 6536,
+    "endMs": 7063,
+    "timestampMs": 6799,
+    "confidence": null
+   },
+   {
+    "text": " cuánto",
+    "startMs": 7063,
+    "endMs": 7532,
+    "timestampMs": 7297,
+    "confidence": null
+   },
+   {
+    "text": " demoró",
+    "startMs": 7532,
+    "endMs": 8000,
+    "timestampMs": 7766,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 8000,
+    "endMs": 8352,
+    "timestampMs": 8176,
+    "confidence": null
+   },
+   {
+    "text": " etapa,",
+    "startMs": 8352,
+    "endMs": 8820,
+    "timestampMs": 8586,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 8820,
+    "endMs": 8996,
+    "timestampMs": 8908,
+    "confidence": null
+   },
+   {
+    "text": " todo",
+    "startMs": 8996,
+    "endMs": 9347,
+    "timestampMs": 9172,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 9347,
+    "endMs": 9582,
+    "timestampMs": 9465,
+    "confidence": null
+   },
+   {
+    "text": " que",
+    "startMs": 9582,
+    "endMs": 9875,
+    "timestampMs": 9728,
+    "confidence": null
+   },
+   {
+    "text": " pasó.",
+    "startMs": 9875,
+    "endMs": 10285,
+    "timestampMs": 10080,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Nada",
+    "startMs": 10456,
+    "endMs": 10801,
+    "timestampMs": 10628,
+    "confidence": null
+   },
+   {
+    "text": " se",
+    "startMs": 10801,
+    "endMs": 11031,
+    "timestampMs": 10916,
+    "confidence": null
+   },
+   {
+    "text": " pierde.",
+    "startMs": 11031,
+    "endMs": 11548,
+    "timestampMs": 11289,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "a_dash": {
+  "texto": "Y en el Dashboard, el administrador ve el resumen del día: pendientes, en proceso, pickeadas, verificadas, el porcentaje con diferencias, los tiempos promedio, y el rendimiento de cada persona.",
+  "duracion": 13.665,
+  "captions": [
+   {
+    "text": "Y",
+    "startMs": 69,
+    "endMs": 251,
+    "timestampMs": 160,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 251,
+    "endMs": 493,
+    "timestampMs": 372,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 493,
+    "endMs": 736,
+    "timestampMs": 615,
+    "confidence": null
+   },
+   {
+    "text": " Dashboard,",
+    "startMs": 736,
+    "endMs": 1464,
+    "timestampMs": 1100,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 1464,
+    "endMs": 1707,
+    "timestampMs": 1586,
+    "confidence": null
+   },
+   {
+    "text": " administrador",
+    "startMs": 1707,
+    "endMs": 2617,
+    "timestampMs": 2162,
+    "confidence": null
+   },
+   {
+    "text": " ve",
+    "startMs": 2617,
+    "endMs": 2860,
+    "timestampMs": 2739,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 2860,
+    "endMs": 3103,
+    "timestampMs": 2981,
+    "confidence": null
+   },
+   {
+    "text": " resumen",
+    "startMs": 3103,
+    "endMs": 3649,
+    "timestampMs": 3376,
+    "confidence": null
+   },
+   {
+    "text": " del",
+    "startMs": 3649,
+    "endMs": 3952,
+    "timestampMs": 3801,
+    "confidence": null
+   },
+   {
+    "text": " día:",
+    "startMs": 3952,
+    "endMs": 4316,
+    "timestampMs": 4134,
+    "confidence": null
+   },
+   {
+    "text": " pendientes,",
+    "startMs": 4316,
+    "endMs": 5105,
+    "timestampMs": 4711,
+    "confidence": null
+   },
+   {
+    "text": " en",
+    "startMs": 5105,
+    "endMs": 5348,
+    "timestampMs": 5227,
+    "confidence": null
+   },
+   {
+    "text": " proceso,",
+    "startMs": 5348,
+    "endMs": 5955,
+    "timestampMs": 5651,
+    "confidence": null
+   },
+   {
+    "text": " pickeadas,",
+    "startMs": 5955,
+    "endMs": 6683,
+    "timestampMs": 6319,
+    "confidence": null
+   },
+   {
+    "text": " verificadas,",
+    "startMs": 6683,
+    "endMs": 7533,
+    "timestampMs": 7108,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 7533,
+    "endMs": 7775,
+    "timestampMs": 7654,
+    "confidence": null
+   },
+   {
+    "text": " porcentaje",
+    "startMs": 7775,
+    "endMs": 8504,
+    "timestampMs": 8140,
+    "confidence": null
+   },
+   {
+    "text": " con",
+    "startMs": 8504,
+    "endMs": 8807,
+    "timestampMs": 8655,
+    "confidence": null
+   },
+   {
+    "text": " diferencias,",
+    "startMs": 8807,
+    "endMs": 9657,
+    "timestampMs": 9232,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 9657,
+    "endMs": 9960,
+    "timestampMs": 9808,
+    "confidence": null
+   },
+   {
+    "text": " tiempos",
+    "startMs": 9960,
+    "endMs": 10506,
+    "timestampMs": 10233,
+    "confidence": null
+   },
+   {
+    "text": " promedio,",
+    "startMs": 10506,
+    "endMs": 11174,
+    "timestampMs": 10840,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 11174,
+    "endMs": 11356,
+    "timestampMs": 11265,
+    "confidence": null
+   },
+   {
+    "text": " el",
+    "startMs": 11356,
+    "endMs": 11599,
+    "timestampMs": 11477,
+    "confidence": null
+   },
+   {
+    "text": " rendimiento",
+    "startMs": 11599,
+    "endMs": 12387,
+    "timestampMs": 11993,
+    "confidence": null
+   },
+   {
+    "text": " de",
+    "startMs": 12387,
+    "endMs": 12630,
+    "timestampMs": 12509,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 12630,
+    "endMs": 12994,
+    "timestampMs": 12812,
+    "confidence": null
+   },
+   {
+    "text": " persona.",
+    "startMs": 12994,
+    "endMs": 13601,
+    "timestampMs": 13298,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ },
+ "cierre": {
+  "texto": "Para terminar, recuerda: atiende primero lo urgente y lo más antiguo; registra la ubicación real; no escondas los faltantes; y finaliza cada tarea al terminar. Así, cada pedido sale completo y a tiempo. Gracias.",
+  "duracion": 15.766,
+  "captions": [
+   {
+    "text": "Para",
+    "startMs": 82,
+    "endMs": 446,
+    "timestampMs": 264,
+    "confidence": null
+   },
+   {
+    "text": " terminar,",
+    "startMs": 446,
+    "endMs": 1114,
+    "timestampMs": 780,
+    "confidence": null
+   },
+   {
+    "text": " recuerda:",
+    "startMs": 1114,
+    "endMs": 1781,
+    "timestampMs": 1448,
+    "confidence": null
+   },
+   {
+    "text": " atiende",
+    "startMs": 1781,
+    "endMs": 2327,
+    "timestampMs": 2054,
+    "confidence": null
+   },
+   {
+    "text": " primero",
+    "startMs": 2327,
+    "endMs": 2874,
+    "timestampMs": 2600,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 2874,
+    "endMs": 3116,
+    "timestampMs": 2995,
+    "confidence": null
+   },
+   {
+    "text": " urgente",
+    "startMs": 3116,
+    "endMs": 3662,
+    "timestampMs": 3389,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 3662,
+    "endMs": 3844,
+    "timestampMs": 3753,
+    "confidence": null
+   },
+   {
+    "text": " lo",
+    "startMs": 3844,
+    "endMs": 4087,
+    "timestampMs": 3966,
+    "confidence": null
+   },
+   {
+    "text": " más",
+    "startMs": 4087,
+    "endMs": 4391,
+    "timestampMs": 4239,
+    "confidence": null
+   },
+   {
+    "text": " antiguo;",
+    "startMs": 4391,
+    "endMs": 4997,
+    "timestampMs": 4694,
+    "confidence": null
+   },
+   {
+    "text": " registra",
+    "startMs": 4997,
+    "endMs": 5604,
+    "timestampMs": 5301,
+    "confidence": null
+   },
+   {
+    "text": " la",
+    "startMs": 5604,
+    "endMs": 5847,
+    "timestampMs": 5726,
+    "confidence": null
+   },
+   {
+    "text": " ubicación",
+    "startMs": 5847,
+    "endMs": 6515,
+    "timestampMs": 6181,
+    "confidence": null
+   },
+   {
+    "text": " real;",
+    "startMs": 6515,
+    "endMs": 6939,
+    "timestampMs": 6727,
+    "confidence": null
+   },
+   {
+    "text": " no",
+    "startMs": 6939,
+    "endMs": 7182,
+    "timestampMs": 7061,
+    "confidence": null
+   },
+   {
+    "text": " escondas",
+    "startMs": 7182,
+    "endMs": 7789,
+    "timestampMs": 7485,
+    "confidence": null
+   },
+   {
+    "text": " los",
+    "startMs": 7789,
+    "endMs": 8092,
+    "timestampMs": 7941,
+    "confidence": null
+   },
+   {
+    "text": " faltantes;",
+    "startMs": 8092,
+    "endMs": 8820,
+    "timestampMs": 8456,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 8820,
+    "endMs": 9003,
+    "timestampMs": 8911,
+    "confidence": null
+   },
+   {
+    "text": " finaliza",
+    "startMs": 9003,
+    "endMs": 9609,
+    "timestampMs": 9306,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 9609,
+    "endMs": 9973,
+    "timestampMs": 9791,
+    "confidence": null
+   },
+   {
+    "text": " tarea",
+    "startMs": 9973,
+    "endMs": 10398,
+    "timestampMs": 10186,
+    "confidence": null
+   },
+   {
+    "text": " al",
+    "startMs": 10398,
+    "endMs": 10641,
+    "timestampMs": 10520,
+    "confidence": null
+   },
+   {
+    "text": " terminar.",
+    "startMs": 10641,
+    "endMs": 11308,
+    "timestampMs": 10975,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Así,",
+    "startMs": 11477,
+    "endMs": 11875,
+    "timestampMs": 11676,
+    "confidence": null
+   },
+   {
+    "text": " cada",
+    "startMs": 11875,
+    "endMs": 12272,
+    "timestampMs": 12073,
+    "confidence": null
+   },
+   {
+    "text": " pedido",
+    "startMs": 12272,
+    "endMs": 12803,
+    "timestampMs": 12537,
+    "confidence": null
+   },
+   {
+    "text": " sale",
+    "startMs": 12803,
+    "endMs": 13200,
+    "timestampMs": 13002,
+    "confidence": null
+   },
+   {
+    "text": " completo",
+    "startMs": 13200,
+    "endMs": 13863,
+    "timestampMs": 13532,
+    "confidence": null
+   },
+   {
+    "text": " y",
+    "startMs": 13863,
+    "endMs": 14062,
+    "timestampMs": 13963,
+    "confidence": null
+   },
+   {
+    "text": " a",
+    "startMs": 14062,
+    "endMs": 14261,
+    "timestampMs": 14162,
+    "confidence": null
+   },
+   {
+    "text": " tiempo.",
+    "startMs": 14261,
+    "endMs": 14858,
+    "timestampMs": 14560,
+    "confidence": null,
+    "pageBreakAfter": true
+   },
+   {
+    "text": " Gracias.",
+    "startMs": 15096,
+    "endMs": 15700,
+    "timestampMs": 15398,
+    "confidence": null,
+    "pageBreakAfter": true
+   }
+  ]
+ }
+}
