@@ -151,7 +151,7 @@ async function leerGuiaConIA(imagenBase64, mediaType) {
     origen: datos.origen || null,
     numero_pedido: datos.numero_pedido || null,
     numero_entrega: datos.numero_entrega || null,
-    ...comprobanteDeLaIA(datos),
+    ...(await confirmarComprobante(imagenBase64, mediaType, comprobanteDeLaIA(datos))),
   };
 }
 
@@ -236,6 +236,72 @@ function comprobanteDe(datos) {
   };
 }
 
+const PROMPT_VERIFICAR_COMPROBANTE = `Revisa esta foto con mucha atención. \
+¿Hay un comprobante de una AGENCIA de transporte o encomiendas (ticket, \
+boleta, factura, vale de encomienda) como un PAPEL APARTE, pegado o al lado \
+de la guía de remisión de IPESA?
+
+NO cuentan: la guía de IPESA misma (sus recuadros, la empresa de transporte \
+que figura dentro de la guía, sus RUC), los sellos de recibido o entregado, \
+las firmas ni las anotaciones a mano.
+
+Si ese papel aparte está en la foto, copia EXACTAMENTE lo que está impreso \
+en él: el RUC de la agencia que lo emite (11 dígitos), su número de \
+comprobante (serie y número) y su razón social. Si no ves ese papel con \
+claridad, responde hay_comprobante_agencia: false y todo null. No completes \
+ni supongas ningún dato.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, con \
+esta forma: {"hay_comprobante_agencia": boolean, "agencia_ruc": \
+string|null, "agencia_comprobante": string|null, "agencia_razon_social": \
+string|null}.`;
+
+/** El número de comprobante para comparar: sin espacios, guiones ni ceros a la izquierda. */
+function claveComprobante(numero) {
+  return String(numero ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .split('-')
+    .map((parte) => parte.replace(/^0+(?=\d)/, ''))
+    .join('');
+}
+
+/**
+ * Segunda lectura, solo cuando la primera vio un comprobante de agencia: la
+ * IA lo vuelve a buscar con un pedido aparte y con calma (sin el modo
+ * rápido). Solo se acepta si las dos lecturas dan el mismo RUC o el mismo
+ * número de comprobante; si no, o si la segunda falla, no hay comprobante
+ * (la IA a veces "inventaba" uno, con una agencia real de otras guías).
+ */
+async function confirmarComprobante(imagenBase64, mediaType, primera) {
+  if (!hayComprobante(primera)) return primera;
+  let segunda;
+  try {
+    const respuesta = await getClient().models.generateContent({
+      model: MODELO,
+      contents: [
+        { inlineData: { mimeType: mediaType, data: imagenBase64 } },
+        { text: PROMPT_VERIFICAR_COMPROBANTE },
+      ],
+      config: { responseMimeType: 'application/json' },
+    });
+    segunda = comprobanteDeLaIA(jsonDeLaIA(respuesta));
+  } catch (err) {
+    console.error('No se pudo confirmar el comprobante de agencia:', err);
+    return { ...SIN_COMPROBANTE };
+  }
+  const mismoRuc = Boolean(primera.agencia_ruc) && primera.agencia_ruc === segunda.agencia_ruc;
+  const mismoNumero = Boolean(primera.agencia_comprobante)
+    && claveComprobante(primera.agencia_comprobante) === claveComprobante(segunda.agencia_comprobante);
+  if (!mismoRuc && !mismoNumero) return { ...SIN_COMPROBANTE };
+  return {
+    agencia_razon_social: primera.agencia_razon_social ?? segunda.agencia_razon_social,
+    agencia_ruc: primera.agencia_ruc ?? segunda.agencia_ruc,
+    agencia_monto: primera.agencia_monto,
+    agencia_comprobante: primera.agencia_comprobante ?? segunda.agencia_comprobante,
+  };
+}
+
 /** true si se leyó algo del comprobante. */
 function hayComprobante(c) {
   return Boolean(
@@ -291,7 +357,7 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, con \
 esta forma: {${CAMPOS_COMPROBANTE}}. No inventes valores.`,
     },
   ]);
-  return comprobanteDeLaIA(jsonDeLaIA(respuesta));
+  return confirmarComprobante(imagenBase64, mediaType, comprobanteDeLaIA(jsonDeLaIA(respuesta)));
 }
 
 const PROMPT_NUMERO = `Esta es una foto tomada al entregar una guía de \
@@ -344,7 +410,7 @@ ve el número de guía con confianza, usa null en vez de inventarlo.`,
   ]);
 
   const datos = jsonDeLaIA(respuesta);
-  const comprobante = comprobanteDeLaIA(datos);
+  const comprobante = await confirmarComprobante(imagenBase64, mediaType, comprobanteDeLaIA(datos));
   const leido = typeof datos.numero_guia === 'string' ? datos.numero_guia.trim() : '';
   if (!leido) return { numero_guia: null, ...comprobante };
   const clave = claveGuia(leido);

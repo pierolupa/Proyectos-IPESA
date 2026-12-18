@@ -139,6 +139,7 @@ describe('comprobante de agencia', () => {
     responde({ ...shalom, hay_comprobante_agencia: false });
     expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
     responde({ ...shalom, hay_comprobante_agencia: true });
+    responde({ ...shalom, hay_comprobante_agencia: true }); // la segunda lectura
     expect((await leerComprobante('ZmFrZQ==', 'image/jpeg')).agencia_ruc).toBe('20512528458');
     // El RUC del destinatario (impreso en la guía) no es una agencia.
     expect(comprobanteDe({ ...shalom, rucs_de_la_guia: ['20101639275', '20512528458'] })).toEqual(nada);
@@ -155,6 +156,8 @@ describe('comprobante de agencia', () => {
       agencia_comprobante: 'G003-0072373',
       hay_comprobante_agencia: true,
     });
+    // La segunda lectura lo confirma (mismo número, con otros ceros).
+    responde({ agencia_comprobante: 'G003 - 72373', hay_comprobante_agencia: true });
     expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual({
       agencia_razon_social: 'SEÑOR DE LUREN EXPRESS E.I.R.L.',
       agencia_ruc: '20601857457',
@@ -165,6 +168,7 @@ describe('comprobante de agencia', () => {
 
   it('el número de guía también trae el comprobante si lo hay', async () => {
     responde({ numero_guia: 'T028-132601', agencia_razon_social: 'ITTSA', agencia_ruc: '20132272418', agencia_monto: 24, hay_comprobante_agencia: true });
+    responde({ agencia_ruc: '20132272418', hay_comprobante_agencia: true });
     const r = await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', ['T028-132601']);
     expect(r).toEqual({
       numero_guia: 'T028-132601',
@@ -173,6 +177,51 @@ describe('comprobante de agencia', () => {
       agencia_monto: 24,
       agencia_comprobante: null,
     });
+  });
+});
+
+describe('segunda lectura del comprobante de agencia', () => {
+  beforeEach(() => mockGenerateContent.mockReset());
+  const nada = {
+    agencia_razon_social: null, agencia_ruc: null, agencia_monto: null, agencia_comprobante: null,
+  };
+  const tarapoto = {
+    numero_guia: 'T030-6229',
+    agencia_razon_social: 'TARAPOTO COURIER S.A.C.',
+    agencia_ruc: '20572139060',
+    agencia_monto: 33,
+    agencia_comprobante: 'FF21-00001193',
+    hay_comprobante_agencia: true,
+  };
+
+  it('si la segunda no ve el comprobante, no hay agencia (era inventado)', async () => {
+    responde(tarapoto);
+    responde({ hay_comprobante_agencia: false });
+    expect(await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', [])).toEqual({ numero_guia: 'T030-6229', ...nada });
+    // La segunda va con calma (sin el modo rápido) y con su propio pedido.
+    const segunda = mockGenerateContent.mock.calls[1][0];
+    expect(segunda.config.thinkingConfig).toBeUndefined();
+    expect(segunda.contents[1].text).toContain('PAPEL APARTE');
+  });
+
+  it('si la segunda lee otro RUC y otro número, tampoco', async () => {
+    responde(tarapoto);
+    responde({ hay_comprobante_agencia: true, agencia_ruc: '20512528458', agencia_comprobante: '98678356' });
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
+  });
+
+  it('si la segunda falla, no hay agencia', async () => {
+    responde(tarapoto);
+    mockGenerateContent.mockRejectedValueOnce(new Error('503'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
+    console.error.mockRestore();
+  });
+
+  it('sin comprobante no hace la segunda lectura', async () => {
+    responde({ numero_guia: 'T001-1', hay_comprobante_agencia: false });
+    await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', []);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
   });
 });
 

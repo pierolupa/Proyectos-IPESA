@@ -1091,7 +1091,7 @@ function columnasComprobante(comprobante) {
 
 // Lo que se espera a la IA por el comprobante al entregar: si tarda más,
 // la entrega se guarda igual, sin esos datos.
-const ESPERA_COMPROBANTE_MS = 6000;
+const ESPERA_COMPROBANTE_MS = 15000;
 
 /**
  * El comprobante de agencia de la foto de entrega: el que ya leyó la app
