@@ -51,7 +51,7 @@ class ImagenComunicado extends StatelessWidget {
           gaplessPlayback: true,
           semanticLabel: 'Comunicado',
           errorBuilder: (_, _, _) => const ColoredBox(
-            color: Ipesa.menta,
+            color: Ipesa.verdeClaro,
             child: Center(
               child: Icon(Icons.broken_image_outlined, color: Ipesa.textoSuave),
             ),
@@ -59,7 +59,7 @@ class ImagenComunicado extends StatelessWidget {
         );
       }
       return ColoredBox(
-        color: Ipesa.menta,
+        color: Ipesa.verdeClaro,
         child: Center(
           child: snap.hasError
               ? const Icon(Icons.broken_image_outlined, color: Ipesa.textoSuave)
@@ -150,31 +150,22 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
     );
   }
 
-  Widget _encabezado({double tamano = 15, bool conNuevo = true}) => Row(
-    children: [
-      Container(
-        padding: EdgeInsets.all(tamano * .36),
-        decoration: const BoxDecoration(
-          color: rojoComunicado,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.campaign_rounded,
-          color: Colors.white,
-          size: tamano + 1,
-        ),
-      ),
-      SizedBox(width: tamano * .5),
-      Flexible(
-        child: Text(
-          _lista.length > 1
-              ? 'Comunicados importantes'
-              : 'Comunicado importante',
-          style: Ipesa.titulo(tamano, color: rojoComunicado),
-        ),
-      ),
-      if (_hayNuevo && conNuevo) ...[const SizedBox(width: 8), const _Nuevo()],
-    ],
+  /// El megáfono sobre amarillo, para que se note entre lo negro y blanco.
+  static Widget _megafono(double lado) => Container(
+    width: lado,
+    height: lado,
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFC83D),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+    ),
+    child: Icon(Icons.campaign_outlined, color: Ipesa.negro, size: lado * .62),
+  );
+
+  Widget get _titulo => Text(
+    _lista.length > 1 ? 'Comunicados importantes' : 'Comunicado importante',
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
   );
 
   Widget _tarjeta() {
@@ -183,30 +174,28 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: rojoComunicado.withValues(alpha: .35)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A0F4C5C),
-            blurRadius: 24,
-            offset: Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _encabezado(tamano: 12, conNuevo: false),
-          const SizedBox(height: 6),
+          Row(
+            children: [
+              _megafono(26),
+              const SizedBox(width: 8),
+              Flexible(child: _titulo),
+            ],
+          ),
+          const SizedBox(height: 8),
           Semantics(
             button: true,
             label: 'Ver el comunicado en grande',
             child: InkWell(
               onTap: _abrir,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(Ipesa.radio),
                 child: AspectRatio(
                   aspectRatio: 4 / 4.4,
                   child: Stack(
@@ -263,50 +252,59 @@ class _TarjetaComunicadosState extends State<TarjetaComunicados> {
 
   Widget _franja() {
     final c = _lista[_actual];
+    final varios = _lista.length > 1;
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       clipBehavior: Clip.antiAlias,
-      elevation: 0,
       child: InkWell(
         onTap: _abrir,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: rojoComunicado.withValues(alpha: .35)),
-          ),
-          padding: const EdgeInsets.all(6),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: ImagenComunicado(key: ValueKey(c.id), id: c.id),
-                ),
-              ),
+              _megafono(38),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _encabezado(tamano: 12),
+                    _titulo,
                     const SizedBox(height: 2),
-                    Text(
-                      _lista.length > 1
-                          ? 'Toca para ver los ${_lista.length}'
-                          : 'Toca para verlo en grande',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Ipesa.textoSuave,
-                      ),
+                    Row(
+                      children: [
+                        if (_hayNuevo) ...[
+                          const _Nuevo(),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            varios
+                                ? 'Toca para ver los ${_lista.length}'
+                                : 'Toca para verlo en grande',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Ipesa.textoSuave,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: Ipesa.textoSuave),
+              const SizedBox(width: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Ipesa.radio),
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: ImagenComunicado(key: ValueKey(c.id), id: c.id),
+                ),
+              ),
             ],
           ),
         ),
@@ -323,7 +321,7 @@ class _Nuevo extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
     decoration: BoxDecoration(
       color: rojoComunicado,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
     ),
     child: const Text(
       'Nuevo',
@@ -344,7 +342,7 @@ class _PastillaVer extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
       color: Colors.black.withValues(alpha: .66),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
     ),
     child: const Row(
       mainAxisSize: MainAxisSize.min,
@@ -463,7 +461,7 @@ class _VisorComunicadosState extends State<_VisorComunicados> {
                         tooltip: 'Cerrar',
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: Ipesa.petroleo,
+                          foregroundColor: Ipesa.negro,
                         ),
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(Icons.close),
@@ -527,7 +525,7 @@ class _Flecha extends StatelessWidget {
       iconSize: 30,
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: .9),
-        foregroundColor: Ipesa.petroleo,
+        foregroundColor: Ipesa.negro,
       ),
       onPressed: onPressed,
       icon: Icon(icono),

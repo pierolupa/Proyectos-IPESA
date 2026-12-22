@@ -11,6 +11,7 @@ import '../../models/tipo_entrega.dart';
 import '../../services/guias_api.dart';
 import '../../services/ubicacion.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
 import '../../widgets/gps_transportista.dart';
@@ -610,7 +611,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
         gpsActivo && !_abriendoFotos && _borradores.length < maxGuiasPorCarga;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BarraIpesa(
         title: Text(
           widget.despachoCorte
               ? 'Despacho Corte${_codigoCorte == null ? '' : ' · $_codigoCorte'}'
@@ -619,123 +620,130 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       ),
       bottomNavigationBar: _borradores.isEmpty
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (leyendo > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          leyendo == 1
-                              ? 'La IA está leyendo 1 foto…'
-                              : 'La IA está leyendo $leyendo fotos…',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Ipesa.textoSuave),
+          : AnchoComodo(
+              abajo: true,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (leyendo > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            leyendo == 1
+                                ? 'La IA está leyendo 1 foto…'
+                                : 'La IA está leyendo $leyendo fotos…',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Ipesa.textoSuave),
+                          ),
+                        ),
+                      FilledButton.icon(
+                        onPressed: listas > 0 && gpsActivo && !_registrando
+                            ? _registrarListas
+                            : null,
+                        icon: _registrando
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Ipesa.negro,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle),
+                        label: Text(
+                          _registrando
+                              ? 'Registrando…'
+                              : listas <= 1
+                              ? (widget.despachoCorte
+                                    ? 'Despachar guía'
+                                    : 'Registrar guía')
+                              : (widget.despachoCorte
+                                    ? 'Despachar $listas guías'
+                                    : 'Registrar $listas guías'),
                         ),
                       ),
-                    FilledButton.icon(
-                      onPressed: listas > 0 && gpsActivo && !_registrando
-                          ? _registrarListas
-                          : null,
-                      icon: _registrando
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.check_circle),
-                      label: Text(
-                        _registrando
-                            ? 'Registrando…'
-                            : listas <= 1
-                            ? (widget.despachoCorte
-                                  ? 'Despachar guía'
-                                  : 'Registrar guía')
-                            : (widget.despachoCorte
-                                  ? 'Despachar $listas guías'
-                                  : 'Registrar $listas guías'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          tarjetaGps(
-            textoActivo: 'Ubicación disponible: se adjuntará a cada guía.',
-            textoApagado: 'Obligatorio: sin GPS no se puede subir ningún registro fotográfico.',
-          ),
-          if (_sucursalAqui(appState) case final aqui?) ...[
-            const SizedBox(height: 10),
-            AvisoSucursal(
-              nombre: aqui.nombre,
-              detalle: 'Será el punto de partida de las guías que registres.',
-            ),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeFotografiar
-                      ? () => _agregarFotos(CaptureFlowScreen.tomarFoto)
-                      : null,
-                  icon: const Icon(Icons.camera_alt),
-                  label: Text(_borradores.isEmpty ? 'Tomar foto' : 'Otra foto'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeFotografiar
-                      ? () => _agregarFotos(CaptureFlowScreen.elegirFotos)
-                      : null,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(
-                    _borradores.isEmpty
-                        ? 'Galería'
-                        : 'Galería · ${_borradores.length}/$maxGuiasPorCarga',
+                    ],
                   ),
                 ),
               ),
+            ),
+      body: AnchoComodo(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            tarjetaGps(
+              textoActivo: 'Ubicación disponible: se adjuntará a cada guía.',
+              textoApagado: 'Obligatorio: sin GPS no se puede subir ningún registro fotográfico.',
+            ),
+            if (_sucursalAqui(appState) case final aqui?) ...[
+              const SizedBox(height: 10),
+              AvisoSucursal(
+                nombre: aqui.nombre,
+                detalle: 'Será el punto de partida de las guías que registres.',
+              ),
             ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              gpsActivo
-                  ? 'Puedes tomar varias fotos seguidas o elegir hasta '
-                        '$maxGuiasPorCarga de la galería: la IA las lee '
-                        'mientras sigues.'
-                  : 'Activa el GPS para habilitar la cámara.',
-              style: TextStyle(
-                color: gpsActivo ? Ipesa.textoSuave : Colors.red,
-                fontSize: 13,
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeFotografiar
+                        ? () => _agregarFotos(CaptureFlowScreen.tomarFoto)
+                        : null,
+                    icon: const Icon(Icons.camera_alt),
+                    label: Text(
+                      _borradores.isEmpty ? 'Tomar foto' : 'Otra foto',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeFotografiar
+                        ? () => _agregarFotos(CaptureFlowScreen.elegirFotos)
+                        : null,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(
+                      _borradores.isEmpty
+                          ? 'Galería'
+                          : 'Galería · ${_borradores.length}/$maxGuiasPorCarga',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                gpsActivo
+                    ? 'Puedes tomar varias fotos seguidas o elegir hasta '
+                          '$maxGuiasPorCarga de la galería: la IA las lee '
+                          'mientras sigues.'
+                    : 'Activa el GPS para habilitar la cámara.',
+                style: TextStyle(
+                  color: gpsActivo ? Ipesa.textoSuave : Colors.red,
+                  fontSize: 13,
+                ),
               ),
             ),
-          ),
-          for (final b in _borradores) ...[
-            const SizedBox(height: 14),
-            _TarjetaBorrador(
-              key: ValueKey(b.id),
-              borrador: b,
-              falta: _falta(b, appState),
-              sucursalAqui: _sucursalAqui(appState)?.nombre,
-              onCambio: () => setState(() {}),
-              onQuitar: b.enviando || b.registrada != null
-                  ? null
-                  : () => _quitar(b),
-            ),
+            for (final b in _borradores) ...[
+              const SizedBox(height: 14),
+              _TarjetaBorrador(
+                key: ValueKey(b.id),
+                borrador: b,
+                falta: _falta(b, appState),
+                sucursalAqui: _sucursalAqui(appState)?.nombre,
+                onCambio: () => setState(() {}),
+                onQuitar: b.enviando || b.registrada != null
+                    ? null
+                    : () => _quitar(b),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -844,13 +852,13 @@ class _TarjetaBorrador extends StatelessWidget {
       colorEstado = const Color(0xFF1D6B41);
     } else if (b.enviando) {
       estado = 'Registrando…';
-      colorEstado = Ipesa.petroleo;
+      colorEstado = Ipesa.negro;
     } else if (b.enCola) {
       estado = 'En espera para leer…';
       colorEstado = Ipesa.textoSuave;
     } else if (b.leyendo) {
       estado = b.avisoLectura ?? 'Leyendo con IA…';
-      colorEstado = Ipesa.petroleo;
+      colorEstado = Ipesa.negro;
     } else if (b.error != null) {
       estado = b.error!;
       colorEstado = rojo;
@@ -875,7 +883,7 @@ class _TarjetaBorrador extends StatelessWidget {
                 GestureDetector(
                   onTap: () => _verFoto(context),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(Ipesa.radio),
                     child: Image.memory(
                       b.foto,
                       width: 72,
@@ -943,7 +951,7 @@ class _TarjetaBorrador extends StatelessWidget {
                           const Icon(
                             Icons.storefront_outlined,
                             size: 18,
-                            color: Ipesa.turquesa,
+                            color: Ipesa.verdeTexto,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -951,7 +959,7 @@ class _TarjetaBorrador extends StatelessWidget {
                               'Punto de partida: $sucursalAqui',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: Ipesa.petroleo,
+                                color: Ipesa.negro,
                               ),
                             ),
                           ),
@@ -976,7 +984,7 @@ class _TarjetaBorrador extends StatelessWidget {
                           const Icon(
                             Icons.receipt_long_outlined,
                             size: 18,
-                            color: Ipesa.petroleo,
+                            color: Ipesa.negro,
                           ),
                           const SizedBox(width: 6),
                           Expanded(

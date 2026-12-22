@@ -159,9 +159,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Recogida en'), findsOneWidget);
-    expect(find.text('Entregada en'), findsOneWidget);
-    expect(find.text('Almacen Ate'), findsNWidgets(2));
+    expect(find.text('Recorrido'), findsOneWidget);
+    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
+    expect(find.text('Entregada en Almacen Ate'), findsOneWidget);
   });
 
   testWidgets(
@@ -192,19 +192,16 @@ void main() {
       }
 
       await detalle('T028-2');
-      expect(find.text('Recogida en'), findsNothing);
-      expect(find.text('Entregada en'), findsOneWidget);
-      // La etiqueta «Cliente» del destinatario y el lugar de entrega.
-      expect(find.text('Cliente'), findsNWidgets(2));
+      expect(find.text('Entregada al cliente'), findsOneWidget);
 
       await detalle('T028-5');
       // El nombre va una vez, en el recuadro del comprobante.
       expect(find.text('SHALOM EMPRESARIAL S.A.C.'), findsOneWidget);
-      expect(find.text('Agencia'), findsOneWidget);
+      expect(find.text('Entregada en agencia'), findsOneWidget);
     },
   );
 
-  testWidgets('En la PC solo la guía de agencia se abre a lo ancho', (
+  testWidgets('En la PC la guía se abre a lo ancho, con el sello al costado', (
     tester,
   ) async {
     final appState = await _estado();
@@ -222,12 +219,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Al costado, «Ver foto» queda más arriba que el transportista.
-      return tester.getTopLeft(find.text('Ver foto')).dy <
-          tester.getTopLeft(find.text('Transportista')).dy;
+      // «Ver foto» queda a la derecha del recorrido, no debajo.
+      return tester.getTopLeft(find.text('Ver foto')).dx >
+          tester.getTopRight(find.text('Recorrido')).dx + 200;
     }
 
     expect(await talonAlCostado('T028-5'), isTrue);
-    expect(await talonAlCostado('T028-2'), isFalse);
+    expect(await talonAlCostado('T028-2'), isTrue);
   });
 }

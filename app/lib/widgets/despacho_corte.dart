@@ -155,19 +155,19 @@ class _TarjetaDespachoCorteState extends State<TarjetaDespachoCorte> {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Ipesa.mentaBorde, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Ipesa.verdeBorde, width: 1.5),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: Ipesa.menta,
+            color: Ipesa.verdeClaro,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(
               children: [
-                const Icon(Icons.inventory_2_rounded, color: Ipesa.petroleo),
+                const Icon(Icons.inventory_2_rounded, color: Ipesa.negro),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -175,7 +175,7 @@ class _TarjetaDespachoCorteState extends State<TarjetaDespachoCorte> {
                     children: [
                       Text(
                         'Despacho Corte',
-                        style: Ipesa.titulo(16, color: Ipesa.petroleo),
+                        style: Ipesa.titulo(16, color: Ipesa.negro),
                       ),
                       Text(
                         '${widget.codigo} · ${n == 1 ? '1 guía' : '$n guías'}'
@@ -269,7 +269,7 @@ class _TarjetaDespachoCorteState extends State<TarjetaDespachoCorte> {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
-                backgroundColor: const Color(0xFF1D6B41),
+                backgroundColor: Ipesa.verde,
               ),
               onPressed: _llegando ? null : _llegada,
               icon: _llegando
@@ -277,7 +277,7 @@ class _TarjetaDespachoCorteState extends State<TarjetaDespachoCorte> {
                       dimension: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Ipesa.negro,
                       ),
                     )
                   : const Icon(Icons.flag_rounded),

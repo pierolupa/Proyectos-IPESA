@@ -700,7 +700,7 @@ class _FiltrosTransporte extends StatelessWidget {
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
             ),
           ),
           onPressed: onExportar,
@@ -760,12 +760,12 @@ class _PorDiaSemana extends StatelessWidget {
                             height: 10,
                             child: Stack(
                               children: [
-                                Container(color: Ipesa.menta),
+                                Container(color: Ipesa.verdeClaro),
                                 FractionallySizedBox(
                                   widthFactor: maximo == 0
                                       ? 0
                                       : promedio / maximo,
-                                  child: Container(color: Ipesa.turquesa),
+                                  child: Container(color: Ipesa.verdeTexto),
                                 ),
                               ],
                             ),
@@ -780,7 +780,6 @@ class _PorDiaSemana extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
-                            fontFeatures: [FontFeature.tabularFigures()],
                             color: Ipesa.texto,
                           ),
                         ),
@@ -916,7 +915,7 @@ class _TablaTransporte extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: Ipesa.petroleo,
+                      color: Ipesa.negro,
                     ),
                   ),
                   const Icon(
@@ -984,7 +983,7 @@ class _TablaTransporte extends StatelessWidget {
                       height: 6,
                       child: Stack(
                         children: [
-                          Container(color: Ipesa.menta),
+                          Container(color: Ipesa.verdeClaro),
                           FractionallySizedBox(
                             widthFactor: maximo == 0
                                 ? 0
@@ -1036,7 +1035,7 @@ class _TablaTransporte extends StatelessWidget {
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: activo ? Ipesa.petroleo : Ipesa.textoSuave,
+          color: activo ? Ipesa.negro : Ipesa.textoSuave,
         ),
       );
       final contenido = Padding(
@@ -1080,7 +1079,6 @@ class _TablaTransporte extends StatelessWidget {
           textAlign: TextAlign.end,
           style: TextStyle(
             fontSize: 14,
-            fontFeatures: const [FontFeature.tabularFigures()],
             fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
             color: color ?? suave,
           ),
@@ -1121,7 +1119,7 @@ class _TablaTransporte extends StatelessWidget {
                         height: 6,
                         child: Stack(
                           children: [
-                            Container(color: Ipesa.menta),
+                            Container(color: Ipesa.verdeClaro),
                             FractionallySizedBox(
                               widthFactor: maximo == 0
                                   ? 0

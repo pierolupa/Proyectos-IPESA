@@ -191,14 +191,17 @@ class _HojaRechazoState extends State<HojaRechazo> {
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _enviando ? null : _confirmar,
-              style: FilledButton.styleFrom(backgroundColor: rojo),
+              style: FilledButton.styleFrom(
+                backgroundColor: rojo,
+                foregroundColor: Colors.white,
+              ),
               icon: _enviando
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Ipesa.negro,
                       ),
                     )
                   : const Icon(Icons.block),

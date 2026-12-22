@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/estado_guia.dart';
 import '../../models/guia.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/estado_badge.dart';
 import 'admin_dashboard_screen.dart';
@@ -183,7 +184,7 @@ class SelectorPeriodo extends StatelessWidget {
       button: true,
       selected: activo,
       child: Material(
-        color: activo ? Ipesa.petroleo : Colors.transparent,
+        color: activo ? Ipesa.negro : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -219,7 +220,7 @@ class SelectorPeriodo extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: Ipesa.borde),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -405,7 +406,7 @@ class _TarjetaTransportista extends StatelessWidget {
 
     final cabecera = InkWell(
       onTap: onAbrir,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
@@ -464,9 +465,9 @@ class _TarjetaTransportista extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 border: Border.all(color: Ipesa.borde),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Ipesa.radio),
               ),
-              child: const Icon(Icons.chevron_right, color: Ipesa.petroleo),
+              child: const Icon(Icons.chevron_right, color: Ipesa.negro),
             ),
           ],
         ),
@@ -489,7 +490,7 @@ class _TarjetaTransportista extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: _bordeTarjeta),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       padding: EdgeInsets.fromLTRB(ancha ? 24 : 16, 16, ancha ? 24 : 16, 20),
       child: Column(
@@ -551,7 +552,7 @@ class _Avatar extends StatelessWidget {
     }
     return CircleAvatar(
       radius: 22,
-      backgroundColor: Ipesa.petroleo,
+      backgroundColor: Ipesa.negro,
       child: Text(
         _iniciales(nombre),
         style: Ipesa.titulo(15, color: Colors.white),
@@ -633,9 +634,9 @@ class _PanelFinalizadas extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F7F5),
+        color: Ipesa.fondo,
         border: Border.all(color: _bordeTarjeta),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: _Seccion(
         titulo: 'Finalizadas',
@@ -645,7 +646,7 @@ class _PanelFinalizadas extends StatelessWidget {
         onVerMas: onVerMas,
         cabecera: Row(
           children: [
-            const Icon(Icons.task_alt, size: 18, color: Ipesa.petroleo),
+            const Icon(Icons.task_alt, size: 18, color: Ipesa.negro),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -655,7 +656,7 @@ class _PanelFinalizadas extends StatelessWidget {
             ),
             Text(
               '${guias.length}',
-              style: Ipesa.titulo(15, color: Ipesa.petroleo),
+              style: Ipesa.titulo(15, color: Ipesa.negro),
             ),
           ],
         ),
@@ -687,7 +688,7 @@ class _Casilla extends StatelessWidget {
         color: Colors.white,
         shape: RoundedRectangleBorder(
           side: const BorderSide(color: _bordeTarjeta),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -709,7 +710,6 @@ class _Casilla extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: Ipesa.texto,
-                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                     if (g.destinatario.trim().isNotEmpty) ...[
@@ -741,7 +741,7 @@ class _Casilla extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: g.eliminacionPendiente
                             ? EstadoGuia.rechazado.color
-                            : g.estado.color,
+                            : Ipesa.texto,
                       ),
                     ),
                   ],
@@ -799,7 +799,7 @@ class _TransportistaDetalleScreenState
     final ancho = MediaQuery.sizeOf(context).width;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.nombre)),
+      appBar: BarraIpesa(title: Text(widget.nombre)),
       body: ancho >= 1000
           ? _vistaAncha(resumen)
           : _vistaAngosta(resumen, ancho >= 700),
@@ -832,7 +832,7 @@ class _TransportistaDetalleScreenState
       _Indicador(
         valor: pct(cerradas),
         etiqueta: 'Cierre',
-        color: Ipesa.petroleo,
+        color: Ipesa.negro,
         detalle: 'Eficiencia ${pct(entregadas)}',
       ),
     ];
@@ -1017,7 +1017,7 @@ class _TransportistaDetalleScreenState
                                           ? EstadoGuia.rechazado.color
                                           : g.resumenTransbordo.isNotEmpty
                                           ? EstadoGuia.enRuta.color
-                                          : Ipesa.petroleo,
+                                          : Ipesa.negro,
                                     ),
                                   ),
                               ],
@@ -1140,13 +1140,13 @@ class _BotonPestana extends StatelessWidget {
       selected: activa,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: activa ? Ipesa.petroleo : Colors.transparent,
+                color: activa ? Ipesa.negro : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -1158,15 +1158,15 @@ class _BotonPestana extends StatelessWidget {
                 titulo,
                 style: Ipesa.titulo(
                   14.5,
-                  color: activa ? Ipesa.petroleo : Ipesa.textoSuave,
+                  color: activa ? Ipesa.negro : Ipesa.textoSuave,
                 ),
               ),
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                 decoration: BoxDecoration(
-                  color: activa ? Ipesa.petroleo : Ipesa.segmento,
-                  borderRadius: BorderRadius.circular(99),
+                  color: activa ? Ipesa.negro : Ipesa.segmento,
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
                 ),
                 child: Text(
                   '$cantidad',
@@ -1207,7 +1207,7 @@ class _FilaTabla extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
         color: encabezado ? const Color(0xFFFAFBFB) : null,
-        border: const Border(top: BorderSide(color: Color(0xFFEDF1F0))),
+        border: const Border(top: BorderSide(color: Ipesa.fondo)),
       ),
       child: DefaultTextStyle.merge(
         style: estilo,
@@ -1278,7 +1278,7 @@ class _LineaDelDia extends StatelessWidget {
             : lista.length == 1
             ? 'Registró ${lista.first.numeroGuia} · ${lista.first.destinatario}'
             : 'Registró ${lista.length} guías',
-        corte.isNotEmpty ? Ipesa.petroleo : EstadoGuia.enRuta.color,
+        corte.isNotEmpty ? Ipesa.negro : EstadoGuia.enRuta.color,
       ));
     }
     for (final MapEntry(key: (minuto, corte), value: n) in llegadas.entries) {
@@ -1311,7 +1311,7 @@ class _LineaDelDia extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(titulo, style: Ipesa.titulo(16, color: Ipesa.petroleo)),
+          Text(titulo, style: Ipesa.titulo(16, color: Ipesa.negro)),
           const SizedBox(height: 8),
           Expanded(
             child: ListView.builder(
@@ -1412,7 +1412,7 @@ class _Indicador extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: _bordeTarjeta),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

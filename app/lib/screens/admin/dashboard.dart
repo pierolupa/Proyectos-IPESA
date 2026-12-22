@@ -783,7 +783,7 @@ class _Tarjeta extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: Ipesa.borde),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         boxShadow: Ipesa.sombraSuave,
       ),
       child: Column(
@@ -904,7 +904,7 @@ class _Cumplimiento extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Ipesa.suaveSobrePetroleo,
+              color: Ipesa.suaveSobreNegro,
             ),
           ),
           const SizedBox(height: 2),
@@ -943,12 +943,8 @@ class _Cumplimiento extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF14606F), Ipesa.petroleo],
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: Ipesa.negro,
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -960,7 +956,7 @@ class _Cumplimiento extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.4,
-              color: Ipesa.suaveSobrePetroleo,
+              color: Ipesa.suaveSobreNegro,
             ),
           ),
           const SizedBox(height: 12),
@@ -1557,13 +1553,13 @@ class _FilaTransportista extends StatelessWidget {
             radius: 17,
             backgroundColor: puesto == 1
                 ? const Color(0xFFFDE7CF)
-                : Ipesa.menta,
+                : Ipesa.verdeClaro,
             child: Text(
               iniciales,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: puesto == 1 ? const Color(0xFF9A4A0B) : Ipesa.petroleo,
+                color: puesto == 1 ? const Color(0xFF9A4A0B) : Ipesa.negro,
               ),
             ),
           ),
@@ -1605,10 +1601,10 @@ class _FilaTransportista extends StatelessWidget {
                           height: 6,
                           child: Stack(
                             children: [
-                              Container(color: Ipesa.menta),
+                              Container(color: Ipesa.verdeClaro),
                               FractionallySizedBox(
                                 widthFactor: fila.cumplimiento,
-                                child: Container(color: Ipesa.turquesa),
+                                child: Container(color: Ipesa.verdeTexto),
                               ),
                             ],
                           ),
@@ -1765,7 +1761,7 @@ void mostrarGuiasDelDashboard(
     backgroundColor: Ipesa.fondo,
     constraints: const BoxConstraints(maxWidth: 760),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(Ipesa.radio)),
     ),
     builder: (context) => DraggableScrollableSheet(
       expand: false,
@@ -1801,7 +1797,7 @@ void mostrarGuiasDelDashboard(
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: Ipesa.petroleo,
+                              color: Ipesa.negro,
                             ),
                           ),
                         ),

@@ -299,7 +299,7 @@ const _secciones = [
 /// Menú lateral del administrador en computadora (se abre con ☰ en la
 /// cabecera y se esconde al elegir una opción).
 class _MenuAdmin extends StatelessWidget {
-  static const _fondoActivo = Color(0xFFEDF4F2);
+  static const _fondoActivo = Ipesa.verdeClaro;
   static const _iconoGris = Color(0xFF5B6B70);
 
   const _MenuAdmin({
@@ -336,24 +336,24 @@ class _MenuAdmin extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
         color: activo ? _fondoActivo : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         child: ListTile(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Ipesa.radio),
           ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
           minLeadingWidth: 22,
           leading: Icon(
             icono,
             size: 22,
-            color: activo ? Ipesa.petroleo : _iconoGris,
+            color: activo ? Ipesa.negro : _iconoGris,
           ),
           title: Text(
             etiqueta,
             style: TextStyle(
               fontSize: 15.5,
               fontWeight: activo ? FontWeight.w700 : FontWeight.w600,
-              color: activo ? Ipesa.petroleo : Ipesa.texto,
+              color: activo ? Ipesa.negro : Ipesa.texto,
             ),
           ),
           onTap: cerrarY(onTap),
@@ -368,7 +368,7 @@ class _MenuAdmin extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: Ipesa.petroleo,
+            color: Ipesa.negro,
             padding: const EdgeInsets.fromLTRB(24, 28, 20, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -388,7 +388,7 @@ class _MenuAdmin extends StatelessWidget {
                       : 'Administrador',
                   style: const TextStyle(
                     fontSize: 13,
-                    color: Ipesa.suaveSobrePetroleo,
+                    color: Ipesa.suaveSobreNegro,
                   ),
                 ),
               ],
@@ -437,6 +437,11 @@ class _MenuAdmin extends StatelessWidget {
   }
 }
 
+/// Los botones de la portada negra.
+final _cuadrado = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(Ipesa.radio),
+);
+
 class _Cabecera extends StatelessWidget {
   const _Cabecera({
     required this.titulo,
@@ -467,14 +472,16 @@ class _Cabecera extends StatelessWidget {
             style: IconButton.styleFrom(
               fixedSize: Size.square(angosta ? 40 : 44),
               backgroundColor: Colors.white,
-              side: const BorderSide(color: Ipesa.borde),
+              shape: _cuadrado,
             ),
-            icon: Icon(icono, color: Ipesa.petroleo, size: 20),
+            icon: Icon(icono, color: Ipesa.negro, size: 20),
           ),
         );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 20, 8),
+    return Container(
+      color: Ipesa.negro,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
       child: Row(
         children: [
           // En celular: el logo de RPA y el título a la izquierda. En
@@ -483,7 +490,7 @@ class _Cabecera extends StatelessWidget {
           if (angosta)
             const Padding(
               padding: EdgeInsets.only(right: 12),
-              child: MarcaRpa(tamano: 38, conNombre: false),
+              child: MarcaRpa(tamano: 38, conNombre: false, claro: true),
             ),
           if (onMenu != null)
             Padding(
@@ -491,10 +498,7 @@ class _Cabecera extends StatelessWidget {
               child: IconButton(
                 tooltip: 'Menú',
                 onPressed: onMenu,
-                style: IconButton.styleFrom(
-                  fixedSize: const Size.square(44),
-                  backgroundColor: Ipesa.petroleo,
-                ),
+                style: IconButton.styleFrom(fixedSize: const Size.square(44)),
                 icon: const Icon(Icons.menu_rounded, color: Colors.white),
               ),
             ),
@@ -506,6 +510,7 @@ class _Cabecera extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: MarcaRpa(
                   tamano: 44,
+                  claro: true,
                   conEslogan: MediaQuery.sizeOf(context).width >= 1100,
                 ),
               ),
@@ -530,14 +535,17 @@ class _Cabecera extends StatelessWidget {
                   child: Text(
                     titulo,
                     maxLines: 1,
-                    style: Ipesa.titulo(angosta ? 22 : 26),
+                    style: Ipesa.titulo(angosta ? 22 : 26, color: Colors.white),
                   ),
                 ),
                 Text(
                   angosta ? 'Cada 15 s' : 'Se actualiza solo cada 15 s',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: Ipesa.textoSuave),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Ipesa.suaveSobreNegro,
+                  ),
                 ),
               ],
             ),
@@ -565,38 +573,14 @@ class _Cabecera extends StatelessWidget {
           else
             Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: FilledButton(
+              child: FilledButton.icon(
                 onPressed: onRastrear,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.fromLTRB(6, 0, 18, 0),
-                  backgroundColor: Ipesa.petroleo,
-                  foregroundColor: Colors.white,
-                  textStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.manage_search,
-                        size: 18,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text('Rastrear guía'),
-                  ],
-                ),
+                icon: const Icon(Icons.manage_search, size: 20),
+                label: const Text('Rastrear guía'),
               ),
             ),
           if (onCerrarSesion != null)
@@ -721,7 +705,7 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
       VoidCallback onTap, {
       IconData? icono,
     }) => Material(
-      color: activo ? Ipesa.petroleo : Colors.transparent,
+      color: activo ? Ipesa.negro : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -756,7 +740,7 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: Ipesa.borde),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -782,7 +766,7 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
     // Estado: lista desplegable con cuántas hay de cada uno. El trasbordo
     // no se filtra aparte (sus guías siguen en "Todas").
     final opcionesEstado = <(String, String, Color)>[
-      ('todas', 'Todas · ${todas.length}', Ipesa.petroleo),
+      ('todas', 'Todas · ${todas.length}', Ipesa.negro),
       for (final grupo in GrupoEstado.values)
         if (grupo != GrupoEstado.trasbordo)
           (
@@ -798,13 +782,13 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: Ipesa.borde),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           key: const ValueKey('filtro_estado'),
           value: _filtro?.name ?? 'todas',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
           icon: const Icon(Icons.expand_more_rounded, color: Ipesa.etiqueta),
           items: [
             for (final (valor, texto, color) in opcionesEstado)
@@ -963,9 +947,9 @@ class TarjetaGuiaAdmin extends StatelessWidget {
         : haceCuanto(guia.fechaActualizacion);
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         onTap: () => abrirGuiaAdmin(context, guia),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1003,7 +987,7 @@ class TarjetaGuiaAdmin extends StatelessWidget {
                       const Icon(
                         Icons.inventory_2_outlined,
                         size: 15,
-                        color: Ipesa.petroleo,
+                        color: Ipesa.negro,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1011,7 +995,7 @@ class TarjetaGuiaAdmin extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: Ipesa.petroleo,
+                          color: Ipesa.negro,
                         ),
                       ),
                     ],
@@ -1048,7 +1032,7 @@ class TarjetaGuiaAdmin extends StatelessWidget {
                       const Icon(
                         Icons.receipt_long_outlined,
                         size: 15,
-                        color: Ipesa.petroleo,
+                        color: Ipesa.negro,
                       ),
                       const SizedBox(width: 4),
                       Expanded(child: _LineasComprobante(guia: guia)),
@@ -1295,7 +1279,7 @@ class MapaGuias extends StatelessWidget {
                         message: 'Última ubicación conocida',
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Ipesa.petroleo,
+                            color: Ipesa.negro,
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2.5),
                           ),
@@ -1319,7 +1303,7 @@ class MapaGuias extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+                borderRadius: BorderRadius.circular(Ipesa.radio),
               ),
               child: Wrap(
                 spacing: 16,
@@ -1337,11 +1321,11 @@ class MapaGuias extends StatelessWidget {
                     const _Leyenda(color: _colorRecorrido, texto: 'Recorrido')
                   else ...[
                     const _Leyenda(
-                      color: Ipesa.petroleo,
+                      color: Ipesa.negro,
                       texto: 'Unidad (última posición)',
                     ),
                     const _Leyenda(
-                      color: Ipesa.turquesa,
+                      color: Ipesa.verdeTexto,
                       texto: 'Perímetro de sucursal',
                       anillo: true,
                     ),
@@ -1464,7 +1448,7 @@ Marker _marcadorLugar(
                 margin: const EdgeInsets.only(bottom: 2),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
                   boxShadow: const [
                     BoxShadow(color: Colors.black26, blurRadius: 3),
                   ],
@@ -1479,7 +1463,7 @@ Marker _marcadorLugar(
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: Ipesa.petroleo,
+                          color: Ipesa.negro,
                           height: 1.3,
                         ),
                       ),
@@ -1504,8 +1488,8 @@ Marker _marcadorLugar(
                         height: 18,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Ipesa.petroleo,
-                          borderRadius: BorderRadius.circular(9),
+                          color: Ipesa.negro,
+                          borderRadius: BorderRadius.circular(Ipesa.radio),
                           border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         child: Text(
@@ -1622,7 +1606,7 @@ class _Unidad extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(Ipesa.radio),
             boxShadow: const [
               BoxShadow(color: Color(0x40000000), blurRadius: 6),
             ],
@@ -1637,7 +1621,7 @@ class _Unidad extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Ipesa.petroleo,
+                  color: Ipesa.negro,
                 ),
               ),
               Text(
@@ -1657,7 +1641,7 @@ class _Unidad extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: Ipesa.petroleo,
+            color: Ipesa.negro,
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 2.5),
             boxShadow: const [
@@ -1755,16 +1739,16 @@ class _PestanaSucursales extends StatelessWidget {
         final s = sucursales[i];
         return Material(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
           child: ListTile(
             leading: Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Ipesa.menta,
-                borderRadius: BorderRadius.circular(12),
+                color: Ipesa.verdeClaro,
+                borderRadius: BorderRadius.circular(Ipesa.radio),
               ),
-              child: const Icon(Icons.storefront, color: Ipesa.petroleo),
+              child: const Icon(Icons.storefront, color: Ipesa.negro),
             ),
             title: Text(s.nombre, style: Ipesa.titulo(16)),
             subtitle: Text('Perímetro de ${s.radioM.round()} m'),

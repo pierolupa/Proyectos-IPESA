@@ -153,8 +153,8 @@ class _AvisoCorreo extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Ipesa.mentaBorde),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        border: Border.all(color: Ipesa.verdeBorde),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -163,13 +163,13 @@ class _AvisoCorreo extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: const BoxDecoration(
-              color: Ipesa.menta,
+              color: Ipesa.verdeClaro,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.mark_email_read_outlined,
               size: 32,
-              color: Ipesa.turquesa,
+              color: Ipesa.verdeTexto,
             ),
           ),
           const SizedBox(height: 16),
@@ -211,7 +211,7 @@ class _Aviso extends StatelessWidget {
         border: Border.all(
           color: alerta ? const Color(0xFFE9C98F) : Ipesa.borde,
         ),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Row(
         children: [
@@ -327,7 +327,7 @@ class _MiniaturaState extends State<_Miniatura> {
         color: Colors.white,
         shape: RoundedRectangleBorder(
           side: const BorderSide(color: Ipesa.borde),
-          borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
         ),
         clipBehavior: Clip.antiAlias,
         child: FutureBuilder<Uint8List>(
@@ -377,7 +377,7 @@ class _MiniaturaState extends State<_Miniatura> {
                             Icon(
                               Icons.zoom_in,
                               size: 20,
-                              color: Ipesa.turquesa,
+                              color: Ipesa.verdeTexto,
                             ),
                           ],
                         ),
@@ -461,7 +461,7 @@ class _MiniaturaState extends State<_Miniatura> {
                 child: Center(
                   child: Material(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(Ipesa.radio),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Column(
@@ -508,7 +508,7 @@ class _Mensaje extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Ipesa.turquesa,
+                  color: Ipesa.verdeTexto,
                 ),
               ),
             ),
@@ -535,7 +535,7 @@ class _Acciones extends StatelessWidget {
         TextButton.icon(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            foregroundColor: Ipesa.petroleo,
+            foregroundColor: Ipesa.negro,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             minimumSize: const Size(0, 44),
           ),

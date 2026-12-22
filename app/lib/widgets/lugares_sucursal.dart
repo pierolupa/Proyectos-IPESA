@@ -69,7 +69,7 @@ class LugaresSucursal extends StatelessWidget {
         _Fila(
           icono: Icons.warehouse_outlined,
           texto: 'Recogida en $recojo',
-          color: Ipesa.petroleo,
+          color: Ipesa.negro,
         ),
       if (entrega != null)
         _Fila(

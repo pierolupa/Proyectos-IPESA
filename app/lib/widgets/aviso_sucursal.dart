@@ -22,12 +22,12 @@ class AvisoSucursal extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Ipesa.mentaBorde),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        border: Border.all(color: Ipesa.verdeBorde),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Row(
         children: [
-          const Icon(Icons.storefront_outlined, color: Ipesa.turquesa),
+          const Icon(Icons.storefront_outlined, color: Ipesa.verdeTexto),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -37,7 +37,7 @@ class AvisoSucursal extends StatelessWidget {
                   titulo ?? 'Estás en $nombre',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: Ipesa.petroleo,
+                    color: Ipesa.negro,
                   ),
                 ),
                 Text(

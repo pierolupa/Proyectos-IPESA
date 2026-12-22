@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 
 /// Regularización: sube una entrega que un transportista de la lista no
@@ -186,7 +187,7 @@ class _RegularizacionScreenState extends State<RegularizacionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Ipesa.fondo,
-      appBar: AppBar(title: const Text('Regularización')),
+      appBar: BarraIpesa(title: const Text('Regularización')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -220,7 +221,7 @@ class _RegularizacionScreenState extends State<RegularizacionScreen> {
                           dimension: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Ipesa.negro,
                           ),
                         )
                       : const Icon(Icons.check),
@@ -351,7 +352,7 @@ class _RegularizacionScreenState extends State<RegularizacionScreen> {
 
   Widget _miniatura(Uint8List bytes) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       child: Image.memory(bytes, height: 160, fit: BoxFit.cover),
     );
   }

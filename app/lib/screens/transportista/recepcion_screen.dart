@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../models/guia.dart';
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
 import 'capture_flow_screen.dart'
@@ -381,94 +382,99 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
         !_abriendoFotos && _porConfirmar < maxGuiasPorCarga;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Recepcionar guías')),
+      appBar: BarraIpesa(title: const Text('Recepcionar guías')),
       bottomNavigationBar: _porConfirmar == 0
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton.icon(
-                  onPressed: listas > 0 && !_confirmando ? _confirmar : null,
-                  icon: _confirmando
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.check_circle),
-                  label: Text(
-                    _confirmando
-                        ? 'Confirmando…'
-                        : listas == 0
-                        ? 'Confirmar recepción'
-                        : 'Confirmar recepción ($listas)',
+          : AnchoComodo(
+              abajo: true,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: FilledButton.icon(
+                    onPressed: listas > 0 && !_confirmando ? _confirmar : null,
+                    icon: _confirmando
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Ipesa.negro,
+                            ),
+                          )
+                        : const Icon(Icons.check_circle),
+                    label: Text(
+                      _confirmando
+                          ? 'Confirmando…'
+                          : listas == 0
+                          ? 'Confirmar recepción'
+                          : 'Confirmar recepción ($listas)',
+                    ),
                   ),
                 ),
               ),
             ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          AvisoSucursal(
-            titulo: 'Recepcionas como ${appState.transportistaActual}',
-            detalle: 'Las guías quedan recepcionadas en este almacén.',
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeFotografiar
-                      ? () => _agregarFotos(RecepcionScreen.tomarFoto)
-                      : null,
-                  icon: const Icon(Icons.camera_alt),
-                  label: Text(_llegadas.isEmpty ? 'Tomar foto' : 'Otra foto'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeFotografiar
-                      ? () => _agregarFotos(RecepcionScreen.elegirFotos)
-                      : null,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Galería'),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              recibidas > 0
-                  ? recibidas == 1
-                        ? '1 guía recepcionada ahora.'
-                        : '$recibidas guías recepcionadas ahora.'
-                  : 'Una foto por guía, no por bulto. Solo se usa para leer '
-                        'el número: no se guarda.',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: recibidas > 0 ? FontWeight.w700 : null,
-                color: recibidas > 0 ? _verde : Ipesa.textoSuave,
-              ),
+      body: AnchoComodo(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            AvisoSucursal(
+              titulo: 'Recepcionas como ${appState.transportistaActual}',
+              detalle: 'Las guías quedan recepcionadas en este almacén.',
             ),
-          ),
-          for (final l in _llegadas)
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeFotografiar
+                        ? () => _agregarFotos(RecepcionScreen.tomarFoto)
+                        : null,
+                    icon: const Icon(Icons.camera_alt),
+                    label: Text(_llegadas.isEmpty ? 'Tomar foto' : 'Otra foto'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeFotografiar
+                        ? () => _agregarFotos(RecepcionScreen.elegirFotos)
+                        : null,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Galería'),
+                  ),
+                ),
+              ],
+            ),
             Padding(
-              key: ValueKey(l.id),
-              padding: const EdgeInsets.only(top: 12),
-              child: _TarjetaLlegada(
-                llegada: l,
-                repetida: l.numero.text.trim().isNotEmpty && _repetida(l),
-                yo: appState.transportistaActual,
-                onEscribir: () => _alEscribir(l),
-                onRegularizar: () => setState(() => l.regularizacion = true),
-                onQuitar: l.enviando || l.recibida ? null : () => _quitar(l),
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                recibidas > 0
+                    ? recibidas == 1
+                          ? '1 guía recepcionada ahora.'
+                          : '$recibidas guías recepcionadas ahora.'
+                    : 'Una foto por guía, no por bulto. Solo se usa para leer '
+                          'el número: no se guarda.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: recibidas > 0 ? FontWeight.w700 : null,
+                  color: recibidas > 0 ? _verde : Ipesa.textoSuave,
+                ),
               ),
             ),
-        ],
+            for (final l in _llegadas)
+              Padding(
+                key: ValueKey(l.id),
+                padding: const EdgeInsets.only(top: 12),
+                child: _TarjetaLlegada(
+                  llegada: l,
+                  repetida: l.numero.text.trim().isNotEmpty && _repetida(l),
+                  yo: appState.transportistaActual,
+                  onEscribir: () => _alEscribir(l),
+                  onRegularizar: () => setState(() => l.regularizacion = true),
+                  onQuitar: l.enviando || l.recibida ? null : () => _quitar(l),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -517,16 +523,16 @@ class _TarjetaLlegada extends StatelessWidget {
     final cliente = guia?.destinatario ?? l.datos?.destinatario ?? '';
     if (l.enCola) return ('En espera…', Ipesa.textoSuave, '');
     if (l.leyendo) {
-      return (l.aviso ?? 'Leyendo con IA…', Ipesa.petroleo, '');
+      return (l.aviso ?? 'Leyendo con IA…', Ipesa.negro, '');
     }
-    if (l.enviando) return ('Recepcionando…', Ipesa.petroleo, cliente);
+    if (l.enviando) return ('Recepcionando…', Ipesa.negro, cliente);
     if (l.recibida) return ('Recepcionada', _verde, cliente);
     if (l.error != null) return (l.error!, _rojo, cliente);
     if (l.numero.text.trim().isEmpty) {
       return (l.aviso ?? 'Escribe el número de guía.', _ambar, '');
     }
     if (repetida) return ('Está en otra foto de esta lista', _ambar, cliente);
-    if (l.revisando) return ('Buscando la guía…', Ipesa.petroleo, cliente);
+    if (l.revisando) return ('Buscando la guía…', Ipesa.negro, cliente);
     if (l.regularizacion) {
       return ('Lista: regularización', _verde, cliente);
     }
@@ -574,7 +580,7 @@ class _TarjetaLlegada extends StatelessWidget {
             GestureDetector(
               onTap: () => _verFoto(context),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Ipesa.radio),
                 child: Image.memory(
                   l.foto,
                   width: 66,

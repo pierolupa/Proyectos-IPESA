@@ -20,9 +20,9 @@ class InvitacionRecordatorio extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
       decoration: BoxDecoration(
-        color: Ipesa.menta,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Ipesa.mentaBorde),
+        color: Ipesa.verdeClaro,
+        borderRadius: BorderRadius.circular(Ipesa.radio),
+        border: Border.all(color: Ipesa.verdeBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,7 +30,7 @@ class InvitacionRecordatorio extends StatelessWidget {
           const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.notifications_active_outlined, color: Ipesa.petroleo),
+              Icon(Icons.notifications_active_outlined, color: Ipesa.negro),
               SizedBox(width: 10),
               Expanded(
                 child: Text(

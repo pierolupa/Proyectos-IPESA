@@ -19,7 +19,7 @@ class AvisoRechazo extends StatelessWidget {
       decoration: BoxDecoration(
         color: EstadoGuia.rechazado.colorFondo,
         border: Border.all(color: const Color(0xFFF3B8B2)),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

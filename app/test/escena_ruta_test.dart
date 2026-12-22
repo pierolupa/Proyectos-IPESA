@@ -15,34 +15,21 @@ void main() {
     expect(a(23, 0), MomentoDia.noche);
   });
 
-  test('Sobre el cielo oscuro, el texto va claro', () {
-    expect(PaletaEscena.de(MomentoDia.dia).oscuro, isFalse);
-    expect(PaletaEscena.de(MomentoDia.tarde).texto, Colors.white);
-    expect(PaletaEscena.de(MomentoDia.noche).texto, Colors.white);
-  });
-
-  testWidgets('De noche el paisaje toma la paleta de noche', (tester) async {
+  testWidgets('El paisaje se pinta de día, al atardecer y de noche', (
+    tester,
+  ) async {
     final antes = PaletaEscena.reloj;
-    PaletaEscena.reloj = () => DateTime(2026, 11, 13, 21);
     addTearDown(() => PaletaEscena.reloj = antes);
-    late PaletaEscena vista;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FondoCielo(
-          child: Builder(
-            builder: (context) {
-              vista = FondoCielo.paletaDe(context);
-              return const Align(
-                alignment: Alignment.bottomCenter,
-                child: EscenaRuta(),
-              );
-            },
-          ),
+    for (final hora in const [12, 18, 21]) {
+      PaletaEscena.reloj = () => DateTime(2026, 11, 13, hora);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: EscenaRuta(key: ValueKey(hora))),
         ),
-      ),
-    );
-    expect(vista.momento, MomentoDia.noche);
-    expect(tester.takeException(), isNull);
+      );
+      expect(find.byType(EscenaRuta), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   test(

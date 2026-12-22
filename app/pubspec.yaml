@@ -68,23 +68,24 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Tipografías del diseño (licencia OFL, ver assets/fonts/OFL-*.txt).
+  # Tipografías del diseño: Mona Sans (licencia OFL, ver
+  # assets/fonts/OFL-MonaSans.txt), ancha para los títulos y normal para el
+  # texto. Van con otro nombre porque la licencia lo pide en las versiones
+  # recortadas.
   fonts:
-    - family: Manrope
+    - family: IpesaTitulos
       fonts:
-        - asset: assets/fonts/Manrope_600SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Manrope_700Bold.ttf
+        - asset: assets/fonts/IpesaTitulos_700.ttf
           weight: 700
-        - asset: assets/fonts/Manrope_800ExtraBold.ttf
+        - asset: assets/fonts/IpesaTitulos_800.ttf
           weight: 800
-    - family: SourceSans3
+    - family: IpesaTexto
       fonts:
-        - asset: assets/fonts/SourceSans3_400Regular.ttf
+        - asset: assets/fonts/IpesaTexto_400.ttf
           weight: 400
-        - asset: assets/fonts/SourceSans3_600SemiBold.ttf
+        - asset: assets/fonts/IpesaTexto_600.ttf
           weight: 600
-        - asset: assets/fonts/SourceSans3_700Bold.ttf
+        - asset: assets/fonts/IpesaTexto_700.ttf
           weight: 700
 
   # Logo IPESA (pantalla de inicio) y logos de las marcas que representa

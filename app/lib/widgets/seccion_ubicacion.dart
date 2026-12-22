@@ -57,7 +57,7 @@ class SeccionUbicacion extends StatelessWidget {
           )
         : Text(
             'Perímetro de ${perimetro!.nombre}: ${perimetro!.radioM.round()} m '
-            '(círculo turquesa).',
+            '(círculo verde).',
             style: gris,
           );
 

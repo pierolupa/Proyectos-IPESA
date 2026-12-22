@@ -375,7 +375,7 @@ class _EscenaTrofeo extends CustomPainter {
         const Rect.fromLTWH(154, 278, 82, 20),
         const Radius.circular(4),
       ),
-      Paint()..color = Ipesa.turquesa,
+      Paint()..color = Ipesa.verdeTexto,
     );
     final placa = TextPainter(
       text: const TextSpan(

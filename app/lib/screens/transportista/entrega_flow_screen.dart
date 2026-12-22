@@ -13,6 +13,7 @@ import '../../models/tipo_entrega.dart';
 import '../../services/guias_api.dart';
 import '../../services/ubicacion.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
 import '../../widgets/celebracion_jornada.dart';
@@ -429,7 +430,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
           if (_docBytes != null) ...[
             const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 320),
                 child: Image.memory(
@@ -603,7 +604,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         border: Border.all(color: color.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -642,7 +643,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     );
     return switch (_verificacion) {
       _Verificacion.leyendo => tarjeta(
-        color: Ipesa.petroleo,
+        color: Ipesa.negro,
         icono: Icons.manage_search_rounded,
         titulo: 'Verificando el número de guía de la foto…',
       ),
@@ -701,139 +702,141 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     final puedeFoto = gpsActivo && _requiereFoto && !_tomandoFoto;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_tituloAccion)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          tarjetaGps(
-            textoActivo: 'Ubicación disponible.',
-            textoApagado:
-                'Obligatorio para registrar cualquier evento de esta guía.',
-            // Se registra aunque la ubicación sea aproximada: sin aviso que
-            // frene al transportista.
-            avisoAproximada: false,
-          ),
-          // Entrega final dentro de una sucursal: queda entregada ahí.
-          if (gpsActivo &&
-              lat != null &&
-              lng != null &&
-              g.tipoEntrega != TipoEntrega.entreSucursales)
-            if (context.read<AppState>().sucursalEnPunto(lat!, lng!)
-                case final aqui?) ...[
-              const SizedBox(height: 10),
-              AvisoSucursal(
-                nombre: aqui.nombre,
-                detalle:
-                    'Si entregas aquí, quedará entregada en ${aqui.nombre}.',
-              ),
-            ],
-          const SizedBox(height: 16),
-          if (esPasoGeocerca) ...[
-            _TarjetaPerimetro(
-              sucursal: sucursal,
-              destino: g.destino,
-              gpsActivo: gpsActivo,
-              verificando: _verificandoPerimetro,
-              dentro: _dentroDeGeocerca,
-              resultado: _resultadoPerimetro,
-              onVerificar: sucursal == null
-                  ? null
-                  : () => _verificarPerimetro(sucursal),
+      appBar: BarraIpesa(title: Text(_tituloAccion)),
+      body: AnchoComodo(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            tarjetaGps(
+              textoActivo: 'Ubicación disponible.',
+              textoApagado:
+                  'Obligatorio para registrar cualquier evento de esta guía.',
+              // Se registra aunque la ubicación sea aproximada: sin aviso que
+              // frene al transportista.
+              avisoAproximada: false,
             ),
-          ] else ...[
-            Text(
-              _fotoSimulada
-                  ? 'Foto de la guía firmada lista'
-                  : 'Foto de la guía firmada',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: puedeFoto
-                        ? () => _ponerFoto(EntregaFlowScreen.tomarFoto)
-                        : null,
-                    icon: _tomandoFoto
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.camera_alt),
-                    label: Text(_fotoSimulada ? 'Otra foto' : 'Tomar foto'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: puedeFoto
-                        ? () => _ponerFoto(EntregaFlowScreen.elegirFoto)
-                        : null,
-                    icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('Galería'),
-                  ),
+            // Entrega final dentro de una sucursal: queda entregada ahí.
+            if (gpsActivo &&
+                lat != null &&
+                lng != null &&
+                g.tipoEntrega != TipoEntrega.entreSucursales)
+              if (context.read<AppState>().sucursalEnPunto(lat!, lng!)
+                  case final aqui?) ...[
+                const SizedBox(height: 10),
+                AvisoSucursal(
+                  nombre: aqui.nombre,
+                  detalle:
+                      'Si entregas aquí, quedará entregada en ${aqui.nombre}.',
                 ),
               ],
-            ),
-            if (!gpsActivo)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Activa el GPS para habilitar la cámara y la galería.',
-                  style: TextStyle(color: Colors.red, fontSize: 13),
-                ),
+            const SizedBox(height: 16),
+            if (esPasoGeocerca) ...[
+              _TarjetaPerimetro(
+                sucursal: sucursal,
+                destino: g.destino,
+                gpsActivo: gpsActivo,
+                verificando: _verificandoPerimetro,
+                dentro: _dentroDeGeocerca,
+                resultado: _resultadoPerimetro,
+                onVerificar: sucursal == null
+                    ? null
+                    : () => _verificarPerimetro(sucursal),
               ),
-            if (_fotoSimulada) ...[
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 420),
-                  child: Image.memory(
-                    _fotoBytes!,
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                  ),
-                ),
+            ] else ...[
+              Text(
+                _fotoSimulada
+                    ? 'Foto de la guía firmada lista'
+                    : 'Foto de la guía firmada',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 12),
-              _avisoVerificacion(),
-              const SizedBox(height: 4),
-              if (g.tipoEntrega != TipoEntrega.entreSucursales)
-                CheckboxListTile(
-                  value: _fotoConfirmada,
-                  onChanged: (v) =>
-                      setState(() => _fotoConfirmada = v ?? false),
-                  title: const Text(
-                    'La foto muestra la guía firmada o el comprobante de la '
-                    'agencia',
-                  ),
-                ),
-            ],
-            if (_pideDocumento) _seccionDocumento(_documento!, puedeFoto),
-            if (_fotoSimulada && g.tipoEntrega != TipoEntrega.entreSucursales)
-              _seccionObservacion(),
-          ],
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _puedeConfirmar && !_enviando
-                ? () => _confirmar(context)
-                : null,
-            icon: _enviando
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: puedeFoto
+                          ? () => _ponerFoto(EntregaFlowScreen.tomarFoto)
+                          : null,
+                      icon: _tomandoFoto
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.camera_alt),
+                      label: Text(_fotoSimulada ? 'Otra foto' : 'Tomar foto'),
                     ),
-                  )
-                : const Icon(Icons.check_circle),
-            label: Text(_enviando ? 'Enviando...' : 'Confirmar'),
-          ),
-        ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: puedeFoto
+                          ? () => _ponerFoto(EntregaFlowScreen.elegirFoto)
+                          : null,
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('Galería'),
+                    ),
+                  ),
+                ],
+              ),
+              if (!gpsActivo)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Activa el GPS para habilitar la cámara y la galería.',
+                    style: TextStyle(color: Colors.red, fontSize: 13),
+                  ),
+                ),
+              if (_fotoSimulada) ...[
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 420),
+                    child: Image.memory(
+                      _fotoBytes!,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _avisoVerificacion(),
+                const SizedBox(height: 4),
+                if (g.tipoEntrega != TipoEntrega.entreSucursales)
+                  CheckboxListTile(
+                    value: _fotoConfirmada,
+                    onChanged: (v) =>
+                        setState(() => _fotoConfirmada = v ?? false),
+                    title: const Text(
+                      'La foto muestra la guía firmada o el comprobante de la '
+                      'agencia',
+                    ),
+                  ),
+              ],
+              if (_pideDocumento) _seccionDocumento(_documento!, puedeFoto),
+              if (_fotoSimulada && g.tipoEntrega != TipoEntrega.entreSucursales)
+                _seccionObservacion(),
+            ],
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _puedeConfirmar && !_enviando
+                  ? () => _confirmar(context)
+                  : null,
+              icon: _enviando
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Ipesa.negro,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle),
+              label: Text(_enviando ? 'Enviando...' : 'Confirmar'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -874,7 +877,7 @@ class _TarjetaPerimetro extends StatelessWidget {
       );
     }
     return Card(
-      color: dentro ? Ipesa.menta : null,
+      color: dentro ? Ipesa.verdeClaro : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -882,7 +885,7 @@ class _TarjetaPerimetro extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.location_on, color: Ipesa.petroleo),
+                const Icon(Icons.location_on, color: Ipesa.negro),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

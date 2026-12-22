@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 /// La observación que dejó el transportista al entregar.
 class AvisoObservacion extends StatelessWidget {
   const AvisoObservacion({super.key, required this.texto});
@@ -12,7 +14,7 @@ class AvisoObservacion extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: const Color(0xFFFDF3E1),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: const Color(0xFFEDCB8F)),
       ),
       child: Row(

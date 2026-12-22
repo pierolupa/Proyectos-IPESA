@@ -288,11 +288,11 @@ void main() {
     expect(find.text('Recepcionada'), findsOneWidget);
     expect(find.text('No se escaneó al salir'), findsOneWidget);
 
-    await tester.tap(find.text('Sin recepcionar · 1'));
+    await tester.tap(find.text('Sin recepcionar 1'));
     await tester.pumpAndSettle();
     expect(find.text('T-3'), findsOneWidget);
     expect(find.text('T-1'), findsNothing);
-    await tester.tap(find.text('Recepcionadas · 2'));
+    await tester.tap(find.text('Recepcionadas 2'));
     await tester.pumpAndSettle();
     expect(find.text('T-3'), findsNothing);
     expect(find.text('T-1'), findsOneWidget);
@@ -355,10 +355,10 @@ void main() {
         filtros: FiltrosRastreo(cliente: 'Cliente', desde: ayer, hasta: hoy),
       ),
     );
-    expect(find.text('2 guías encontradas'), findsOneWidget);
+    expect(find.text('2 guías'), findsOneWidget);
     expect(find.text('T-1'), findsOneWidget);
     expect(find.textContaining('Entregada a Natale'), findsNWidgets(2));
-    expect(find.text('Sin recepcionar · 1'), findsOneWidget);
+    expect(find.text('Sin recepcionar 1'), findsOneWidget);
 
     await mostrar(
       tester,

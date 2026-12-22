@@ -68,18 +68,20 @@ class MarcaRpa extends StatelessWidget {
                       fontSize: (tamano * .18).clamp(9.5, 11.5),
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
-                      color: claro
-                          ? Ipesa.suaveSobrePetroleo
-                          : Ipesa.textoSuave,
+                      color: claro ? Ipesa.suaveSobreNegro : Ipesa.textoSuave,
                     ),
                   ),
                 ),
               if (conEslogan)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: EsloganRpa(
-                    tamano: (tamano * .3).clamp(12.0, 15.0),
-                    claro: claro,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: EsloganRpa(
+                      tamano: (tamano * .3).clamp(12.0, 15.0),
+                      claro: claro,
+                    ),
                   ),
                 ),
             ],
@@ -112,13 +114,11 @@ class EsloganRpa extends StatelessWidget {
         children: [
           TextSpan(
             text: 'La IA lo vio, ',
-            style: TextStyle(color: claro ? Colors.white : Ipesa.petroleo),
+            style: TextStyle(color: claro ? Colors.white : Ipesa.negro),
           ),
           TextSpan(
             text: 'el cliente lo firmó.',
-            style: TextStyle(
-              color: claro ? const Color(0xFF7FD3C4) : Ipesa.turquesa,
-            ),
+            style: TextStyle(color: claro ? Ipesa.verde : Ipesa.verdeTexto),
           ),
         ],
       ),

@@ -41,8 +41,8 @@ CircleLayer capaPerimetro(Sucursal sucursal) => CircleLayer(
       point: LatLng(sucursal.lat, sucursal.lng),
       radius: sucursal.radioM,
       useRadiusInMeter: true,
-      color: Ipesa.turquesa.withValues(alpha: 0.15),
-      borderColor: Ipesa.turquesa,
+      color: Ipesa.verdeTexto.withValues(alpha: 0.15),
+      borderColor: Ipesa.verdeTexto,
       borderStrokeWidth: 2,
     ),
   ],
@@ -107,7 +107,7 @@ class MapaUbicacion extends StatelessWidget {
     final punto = LatLng(lat, lng);
     final origen = carga;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       child: SizedBox(
         height: altura,
         child: FlutterMap(

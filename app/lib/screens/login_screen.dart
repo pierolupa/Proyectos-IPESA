@@ -369,10 +369,11 @@ class _LoginScreenState extends State<LoginScreen> {
               child: FilledButton(
                 onPressed: accion,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
+                  backgroundColor: Ipesa.negro,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size(0, 56),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Ipesa.radio),
                   ),
                 ),
                 child: _enviando
@@ -381,7 +382,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Ipesa.negro,
                         ),
                       )
                     : const Text('Ingresar'),
@@ -398,10 +399,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   backgroundColor: _verdeIpesa,
                   disabledBackgroundColor: _verdeIpesa.withValues(alpha: .5),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Ipesa.radio),
                   ),
                 ),
-                icon: const Icon(Icons.arrow_forward, color: Colors.white),
+                icon: const Icon(Icons.arrow_forward, color: Ipesa.negro),
               ),
             ),
           ],
@@ -434,9 +435,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Verde de IPESA (el del botón "Cotiza" de ipesa.com.pe, oscurecido para
-/// que el texto blanco encima se lea bien).
-const _verdeIpesa = Color(0xFF0E7A3A);
+/// El verde de los botones y la cinta.
+const _verdeIpesa = Ipesa.verde;
 
 class _EtiquetaLinea extends StatelessWidget {
   const _EtiquetaLinea(this.texto);

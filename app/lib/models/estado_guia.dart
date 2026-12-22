@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 const colorCustodia = Color(0xFF6B4FA0);
 
 /// Un almacén recibió la guía (ver Guia.recepcionada).
-const colorRecepcion = Color(0xFF1B7F79);
+const colorRecepcion = Color(0xFF0B7A37);
 
 /// Estados del ciclo de vida de una guía, según ARCHITECTURE.md.
 enum EstadoGuia {

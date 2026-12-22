@@ -15,6 +15,7 @@ import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/carrusel_marcas.dart';
 import '../../widgets/custodia.dart';
 import '../../widgets/despacho_corte.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../widgets/estado_badge.dart';
 import '../../widgets/transbordo.dart';
 import 'capture_flow_screen.dart';
@@ -67,13 +68,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final f = fecha.toLocal();
     final hoy = DateTime.now();
     return f.year == hoy.year && f.month == hoy.month && f.day == hoy.day;
-  }
-
-  static String _saludo() {
-    final hora = DateTime.now().hour;
-    if (hora < 12) return 'Buenos días,';
-    if (hora < 19) return 'Buenas tardes,';
-    return 'Buenas noches,';
   }
 
   /// Número de guía, cliente, destino, pedido o entrega.
@@ -144,10 +138,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final entregadasHoy = todas
         .where((g) => g.estado.esFinal && _esHoy(g.fechaActualizacion))
         .toList();
-    final total = pendientes.length + entregadasHoy.length;
-    final avance = total == 0
-        ? 0
-        : (entregadasHoy.length * 100 / total).round();
     final q = _busqueda.text.trim().toLowerCase();
     final guias = (_verEntregadas ? entregadasHoy : pendientes)
         .where((g) => _coincide(g, q))
@@ -177,8 +167,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
         floatingActionButton: !_verEntregadas && pendientes.isEmpty
             ? null
             : FloatingActionButton.extended(
-                backgroundColor: Ipesa.turquesa,
-                foregroundColor: Colors.white,
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: const Text('Nueva guía'),
                 onPressed: _nuevaGuia,
@@ -189,11 +177,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Cabecera(
-                saludo: _saludo(),
                 nombre: nombre,
                 pendientes: pendientes.length,
-                entregadas: entregadasHoy.length,
-                avance: avance,
                 onMenu: () => _scaffold.currentState?.openDrawer(),
                 onRastrear: _rastrear,
               ),
@@ -439,10 +424,10 @@ class _MenuTransportista extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: Ipesa.menta,
-                borderRadius: BorderRadius.circular(12),
+                color: Ipesa.verdeClaro,
+                borderRadius: BorderRadius.circular(Ipesa.radio),
               ),
-              child: Icon(icono, color: Ipesa.petroleo),
+              child: Icon(icono, color: Ipesa.negro),
             ),
             // La chispa marca la opción "inteligente".
             if (chispa)
@@ -452,7 +437,7 @@ class _MenuTransportista extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: const BoxDecoration(
-                    color: Ipesa.turquesa,
+                    color: Ipesa.verdeTexto,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -479,7 +464,7 @@ class _MenuTransportista extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: Ipesa.petroleo,
+            color: Ipesa.negro,
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -507,7 +492,7 @@ class _MenuTransportista extends StatelessWidget {
                                 : 'Almacenero',
                             style: const TextStyle(
                               fontSize: 13,
-                              color: Ipesa.suaveSobrePetroleo,
+                              color: Ipesa.suaveSobreNegro,
                             ),
                           ),
                         ],
@@ -560,191 +545,89 @@ class _MenuTransportista extends StatelessWidget {
   }
 }
 
-/// Cabecera petróleo: saludo, cerrar sesión y el resumen del día.
+/// La portada negra: el menú, la marca y cuántas guías faltan.
 class _Cabecera extends StatelessWidget {
   const _Cabecera({
-    required this.saludo,
     required this.nombre,
     required this.pendientes,
-    required this.entregadas,
-    required this.avance,
     required this.onMenu,
     required this.onRastrear,
   });
 
   final VoidCallback onMenu;
   final VoidCallback onRastrear;
-  final String saludo;
   final String nombre;
   final int pendientes;
-  final int entregadas;
-  final int avance;
 
   @override
-  Widget build(BuildContext context) {
-    final ancho = MediaQuery.sizeOf(context).width;
-    final iniciales = nombre
-        .split(' ')
-        .where((p) => p.isNotEmpty)
-        .take(2)
-        .map((p) => p[0].toUpperCase())
-        .join();
-    Widget cifra(String valor, String etiqueta, {bool linea = true}) =>
-        Expanded(
-          child: Container(
-            padding: EdgeInsets.only(left: linea ? 14 : 0),
-            decoration: linea
-                ? const BoxDecoration(
-                    border: Border(left: BorderSide(color: Color(0x33FFFFFF))),
-                  )
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(valor, style: Ipesa.titulo(26, color: Colors.white)),
-                Text(
-                  etiqueta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Ipesa.suaveSobrePetroleo,
-                  ),
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      BarraMarca(
+        inicio: [
+          BotonBarra(
+            ayuda: 'Menú',
+            icono: Icons.menu_rounded,
+            onPressed: onMenu,
           ),
-        );
-
-    return Container(
-      color: Ipesa.petroleo,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        ],
+      ),
+      Container(
+        color: Ipesa.negro,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    tooltip: 'Menú',
-                    onPressed: onMenu,
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(44, 44),
-                      backgroundColor: const Color(0x1FFFFFFF),
-                    ),
-                    icon: const Icon(
-                      Icons.menu_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(switch (pendientes) {
+                      0 => 'Estás al día',
+                      1 => 'Te queda 1 guía',
+                      _ => 'Te quedan $pendientes guías',
+                    }, style: Ipesa.titulo(26, color: Colors.white)),
                   ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(iniciales, style: Ipesa.titulo(15)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          saludo,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Ipesa.suaveSobrePetroleo,
-                          ),
-                        ),
-                        Text(
-                          nombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Ipesa.titulo(19, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Rastrear guía (como el comercial): ahí también ve los
-                  // comunicados.
-                  Tooltip(
-                    message: 'Rastrear guía',
-                    child: Material(
-                      color: const Color(0x1FFFFFFF),
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: onRastrear,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: ancho >= 420 ? 14 : 10,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.manage_search_rounded,
-                                color: Colors.white,
-                                size: 22,
-                              ),
-                              if (ancho >= 420) ...[
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'Rastrear',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // El logo de RPA; con espacio, también el nombre y el
-                  // eslogan.
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: MarcaRpa(
-                      tamano: 38,
-                      claro: true,
-                      conNombre: ancho >= 700,
-                      conEslogan: ancho >= 900,
+                  const SizedBox(height: 2),
+                  Text(
+                    nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Ipesa.suaveSobreNegro,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              // En pantallas anchas las cifras no se estiran de lado a lado.
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Row(
-                    children: [
-                      cifra('$pendientes', 'pendientes', linea: false),
-                      cifra('$entregadas', 'entregadas hoy'),
-                      cifra('$avance%', 'del día'),
-                    ],
+            ),
+            const SizedBox(width: 12),
+            // Rastrear guía (como el comercial): ahí también ve los
+            // comunicados.
+            Tooltip(
+              message: 'Rastrear guía',
+              child: OutlinedButton(
+                onPressed: onRastrear,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0x66FFFFFF), width: 1.5),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: const TextStyle(
+                    fontFamily: Ipesa.fuenteTexto,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                child: const Text('Rastrear'),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// Pestañas subrayadas: Pendientes / Entregadas hoy.
@@ -773,7 +656,7 @@ class _Pestanas extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: activa ? Ipesa.petroleo : Colors.transparent,
+                color: activa ? Ipesa.verde : Colors.transparent,
                 width: 3,
               ),
             ),
@@ -785,7 +668,7 @@ class _Pestanas extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: activa ? FontWeight.w700 : FontWeight.w600,
-              color: activa ? Ipesa.petroleo : Ipesa.textoSuave,
+              color: activa ? Ipesa.negro : Ipesa.textoSuave,
             ),
           ),
         ),
@@ -796,7 +679,7 @@ class _Pestanas extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFDEE5E3))),
+        border: Border(bottom: BorderSide(color: Ipesa.borde)),
       ),
       child: Row(
         children: [
@@ -827,7 +710,7 @@ class _TodoEntregado extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: const Color(0xFFEBDCC8)),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -872,7 +755,7 @@ class _TodoEntregado extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(Ipesa.radio),
                     ),
                   ),
                   onPressed: onNuevaGuia,
@@ -958,7 +841,7 @@ class _Atardecer extends CustomPainter {
       const Offset(212, 196),
       const Offset(212, 152),
       Paint()
-        ..color = Ipesa.petroleo
+        ..color = Ipesa.negro
         ..strokeWidth = 3,
     );
     canvas.drawPath(
@@ -1083,8 +966,8 @@ class _TarjetaTarea extends StatelessWidget {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Color(0xFFDEE5E3)),
-        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Ipesa.borde),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1094,11 +977,18 @@ class _TarjetaTarea extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(g.numeroGuia, style: Ipesa.titulo(16))),
-                  EstadoBadge(estado: g.estado, custodia: g.enCustodia),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(g.numeroGuia, style: Ipesa.titulo(18)),
+                    EstadoBadge(estado: g.estado, custodia: g.enCustodia),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1118,7 +1008,7 @@ class _TarjetaTarea extends StatelessWidget {
                     child: Icon(
                       Icons.location_on_outlined,
                       size: 17,
-                      color: Ipesa.turquesa,
+                      color: Ipesa.verdeTexto,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -1151,7 +1041,7 @@ class _TarjetaTarea extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: entregada ? FontWeight.w700 : FontWeight.w400,
-                  color: entregada ? g.estado.color : Ipesa.textoSuave,
+                  color: entregada ? Ipesa.verdeTexto : Ipesa.textoSuave,
                 ),
               ),
               if (g.estado == EstadoGuia.enProcesoTrasbordo)
@@ -1162,7 +1052,7 @@ class _TarjetaTarea extends StatelessWidget {
                       const Icon(
                         Icons.my_location,
                         size: 16,
-                        color: Ipesa.petroleo,
+                        color: Ipesa.negro,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -1173,7 +1063,7 @@ class _TarjetaTarea extends StatelessWidget {
                                     '${sucursal.radioM.round()} m de la sucursal',
                           style: const TextStyle(
                             fontSize: 13,
-                            color: Ipesa.petroleo,
+                            color: Ipesa.negro,
                           ),
                         ),
                       ),
@@ -1227,7 +1117,7 @@ class _TarjetaTarea extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(Ipesa.radio),
                           ),
                         ),
                         icon: const Icon(Icons.check_rounded, size: 20),
@@ -1315,12 +1205,9 @@ class _TarjetaTarea extends StatelessWidget {
                         height: 46,
                         decoration: BoxDecoration(
                           border: Border.all(color: Ipesa.borde),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(Ipesa.radio),
                         ),
-                        child: const Icon(
-                          Icons.more_horiz,
-                          color: Ipesa.petroleo,
-                        ),
+                        child: const Icon(Icons.more_horiz, color: Ipesa.negro),
                       ),
                     ),
                   ],
@@ -1366,7 +1253,7 @@ class _EntregasPorEnviar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF4E0),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: const Color(0xFFF2C46D)),
       ),
       child: Row(

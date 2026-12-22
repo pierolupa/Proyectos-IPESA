@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -11,18 +9,18 @@ import '../../models/guia.dart';
 import '../../models/linea_tiempo.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
-import '../../widgets/escena_ruta.dart';
+import '../../widgets/barra_ipesa.dart';
+import '../../widgets/estado_badge.dart';
 import '../../widgets/lugares_sucursal.dart';
 import '../../widgets/volver_con_esc.dart';
 import 'abrir_guia.dart';
-import 'rastreo_detalle_screen.dart' show colorDespachado;
 
 final _fecha = DateFormat('dd/MM/yyyy');
 
 /// Resultados de una búsqueda del comercial cuando coincide más de una
-/// guía: tarjetas flotantes sobre el mismo paisaje del buscador (con el
-/// camión abajo); el estado va como texto de color, sin fondo. Tocar una
-/// abre la guía. Se actualiza con la pantalla de búsqueda de abajo.
+/// guía: cuántas son y qué se buscó en la portada negra, y las tarjetas por
+/// día, cada una con su estado. Tocar una abre la guía. Se actualiza con la
+/// pantalla de búsqueda de abajo.
 class RastreoResultadosScreen extends StatefulWidget {
   const RastreoResultadosScreen({super.key, required this.filtros});
 
@@ -88,169 +86,96 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
     }
     final ver = recibidas.isEmpty ? _Recepcion.todas : _ver;
     final ancho = MediaQuery.sizeOf(context).width;
-    final altoEscena = ancho < 600 ? 170.0 : 220.0;
     final n = guias.length + despachos.length;
+    final maximo = BoxConstraints(maxWidth: ancho >= 1000 ? 1200 : 560);
 
     return VolverConEsc(
-      child: FondoCielo(
-        child: Builder(
-          builder: (context) {
-            final cielo = FondoCielo.paletaDe(context);
-            return Scaffold(
-              backgroundColor: Colors.transparent,
-              body: Stack(
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: EscenaRuta(alto: altoEscena),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    // La lista termina sobre el suelo: el camión queda a la vista.
-                    bottom: math.max(altoEscena - 56, 112),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: ancho >= 1000 ? 1200 : 560,
+      child: Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BarraMarca(
+              inicio: [
+                BotonBarra(
+                  ayuda: 'Nueva búsqueda',
+                  icono: Icons.arrow_back,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ],
+            ),
+            ColoredBox(
+              color: Ipesa.negro,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: maximo,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          n == 1 ? '1 guía' : '$n guías',
+                          style: Ipesa.titulo(28, color: Colors.white),
+                        ),
+                        if (_resumen.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _resumen,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Ipesa.suaveSobreNegro,
+                            ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        ],
+                        if (recibidas.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  10,
-                                  16,
-                                  6,
+                              for (final (opcion, texto) in const [
+                                (_Recepcion.todas, 'Todas'),
+                                (_Recepcion.recepcionadas, 'Recepcionadas'),
+                                (_Recepcion.sinRecepcionar, 'Sin recepcionar'),
+                              ])
+                                _Opcion(
+                                  texto: '$texto ${cuentas[opcion]}',
+                                  elegida: ver == opcion,
+                                  onTap: () => setState(() => _ver = opcion),
                                 ),
-                                child: Row(
-                                  children: [
-                                    IconButton.filled(
-                                      tooltip: 'Nueva búsqueda',
-                                      onPressed: () =>
-                                          Navigator.of(context).maybePop(),
-                                      style: IconButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: Ipesa.petroleo,
-                                        fixedSize: const Size(44, 44),
-                                        elevation: 2,
-                                        shadowColor: const Color(0x330F4C5C),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.chevron_left,
-                                        size: 26,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        'Resultados',
-                                        textAlign: TextAlign.center,
-                                        style: Ipesa.titulo(
-                                          17,
-                                          color: cielo.texto,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 44),
-                                  ],
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  22,
-                                  4,
-                                  22,
-                                  12,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      n == 1
-                                          ? '1 guía encontrada'
-                                          : '$n guías encontradas',
-                                      style: Ipesa.titulo(
-                                        24,
-                                        color: cielo.texto,
-                                      ),
-                                    ),
-                                    if (_resumen.isNotEmpty)
-                                      Text(
-                                        _resumen,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          color: cielo.textoSuave,
-                                        ),
-                                      ),
-                                    if (recibidas.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Wrap(
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          children: [
-                                            for (final (opcion, texto)
-                                                in const [
-                                                  (_Recepcion.todas, 'Todas'),
-                                                  (
-                                                    _Recepcion.recepcionadas,
-                                                    'Recepcionadas',
-                                                  ),
-                                                  (
-                                                    _Recepcion.sinRecepcionar,
-                                                    'Sin recepcionar',
-                                                  ),
-                                                ])
-                                              _Opcion(
-                                                texto:
-                                                    '$texto · '
-                                                    '${cuentas[opcion]}',
-                                                elegida: ver == opcion,
-                                                onTap: () => setState(
-                                                  () => _ver = opcion,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: _Resultados(
-                                  guias: guias,
-                                  despachos: despachos,
-                                  total: n,
-                                  cargando:
-                                      appState.cargando &&
-                                      appState.todasLasGuias.isEmpty,
-                                  error: appState.error,
-                                  ancha: ancho >= 700,
-                                ),
-                              ),
                             ],
                           ),
-                        ),
-                      ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            );
-          },
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: maximo,
+                  child: _Resultados(
+                    guias: guias,
+                    despachos: despachos,
+                    total: n,
+                    cargando:
+                        appState.cargando && appState.todasLasGuias.isEmpty,
+                    error: appState.error,
+                    ancha: ancho >= 700,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Un filtro de la lista, sobre el paisaje.
+/// Un filtro de la lista, sobre la portada negra.
 class _Opcion extends StatelessWidget {
   const _Opcion({
     required this.texto,
@@ -267,19 +192,19 @@ class _Opcion extends StatelessWidget {
     button: true,
     selected: elegida,
     child: Material(
-      color: elegida ? Ipesa.petroleo : Colors.white,
-      borderRadius: BorderRadius.circular(999),
+      color: elegida ? Ipesa.verde : Colors.white,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           child: Text(
             texto,
-            style: TextStyle(
-              fontSize: 13.5,
+            style: const TextStyle(
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: elegida ? Colors.white : Ipesa.petroleo,
+              color: Ipesa.negro,
             ),
           ),
         ),
@@ -287,10 +212,6 @@ class _Opcion extends StatelessWidget {
     ),
   );
 }
-
-/// Las guías de las hojas de despachos: "Despachado" (Ate) o "Despacho
-/// Santa Clara", sin seguimiento.
-const _colorDespacho = colorDespachado;
 
 void _abrirDespacho(BuildContext context, Despacho d) =>
     abrirDespachoRastreo(context, d);
@@ -315,21 +236,15 @@ class _Evento {
           : g.enCustodia
           ? 'En custodia'
           : g.estado.etiqueta,
-      color = g.soloRecepcion
-          ? colorRecepcion
-          : g.enCustodia
-          ? colorCustodia
-          : g.estado.color,
       pasos = [
         // Si nadie la escaneó en la app, el despacho ya es el detalle.
         for (final d in g.soloRecepcion ? salidas.skip(1) : salidas)
-          (Icons.local_shipping_outlined, _despacho(d), _colorDespacho),
+          (Icons.local_shipping_outlined, _despacho(d)),
         if (g.recepcionFecha case final f?)
           (
             Icons.move_to_inbox_outlined,
             'Recepcionada en ${g.recepcionPor} · '
                 '${_diaHora.format(f.toLocal())}',
-            colorRecepcion,
           ),
       ],
       detalle = g.soloRecepcion && salidas.isNotEmpty
@@ -343,7 +258,6 @@ class _Evento {
       numero = d.numeroGuia,
       cliente = d.cliente,
       estado = d.esSantaClara ? d.hoja : 'Despachado',
-      color = _colorDespacho,
       pasos = const [],
       detalle = _salida(d),
       numeros = _numeros(d.numeroPedido, d.numeroEntrega),
@@ -353,12 +267,11 @@ class _Evento {
   final String numero;
   final String cliente;
   final String estado;
-  final Color color;
   final String detalle;
 
   /// Lo que siguió, en orden: otros despachos y "Recepcionada en … · 22/12
   /// 10:05" (vacío si no la recibió un almacén).
-  final List<(IconData, String, Color)> pasos;
+  final List<(IconData, String)> pasos;
 
   /// "Pedido … · Entrega …" (lo que se tenga).
   final String numeros;
@@ -395,7 +308,7 @@ class _Evento {
       fin = [
         'Entregada',
         if (cuando != null) _hora.format(cuando),
-        if (lugar != null) 'en $lugar',
+        if (lugar != null) lugar == 'Cliente' ? 'al cliente' : 'en $lugar',
       ].join(' ');
     } else if (g.estado == EstadoGuia.rechazado) {
       fin = g.motivoRechazo.isEmpty
@@ -439,26 +352,18 @@ class _Resultados extends StatelessWidget {
           child: Text(
             'No se pudieron cargar las guías: $error',
             textAlign: TextAlign.center,
-            style: TextStyle(color: FondoCielo.paletaDe(context).texto),
+            style: const TextStyle(color: Ipesa.texto),
           ),
         ),
       );
     }
-    final cielo = FondoCielo.paletaDe(context);
     if (guias.isEmpty && despachos.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.search_off, size: 40, color: cielo.textoSuave),
-              const SizedBox(height: 8),
-              Text(
-                'Ninguna guía coincide con los filtros.',
-                style: TextStyle(color: cielo.textoSuave),
-              ),
-            ],
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Ninguna guía coincide con los filtros.',
+            style: TextStyle(color: Ipesa.textoSuave),
           ),
         ),
       );
@@ -479,12 +384,18 @@ class _Resultados extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         for (final MapEntry(key: dia, value: lista) in dias.entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: _Dia(dia: dia, eventos: lista, ancha: ancha),
+            child: _Dia(
+              dia: dia,
+              eventos: lista,
+              ancha: ancha,
+              // Con un solo día, el total ya está en la portada.
+              conTotal: dias.length > 1,
+            ),
           ),
       ],
     );
@@ -493,11 +404,17 @@ class _Resultados extends StatelessWidget {
 
 /// Un día de la línea de tiempo: la fecha con su total y sus guías.
 class _Dia extends StatelessWidget {
-  const _Dia({required this.dia, required this.eventos, required this.ancha});
+  const _Dia({
+    required this.dia,
+    required this.eventos,
+    required this.ancha,
+    required this.conTotal,
+  });
 
   final DateTime dia;
   final List<_Evento> eventos;
   final bool ancha;
+  final bool conTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -506,34 +423,41 @@ class _Dia extends StatelessWidget {
         ? 'Hoy ${DateFormat('dd/MM').format(dia)}'
         : '${_dias[dia.weekday - 1]} ${DateFormat('dd/MM').format(dia)}'
               '${dia.year != hoy.year ? '/${dia.year}' : ''}';
-    final cielo = FondoCielo.paletaDe(context);
     final cabecera = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(titulo, style: Ipesa.titulo(16, color: cielo.texto)),
-        Text(
-          eventos.length == 1 ? '1 guía' : '${eventos.length} guías',
-          style: TextStyle(fontSize: 13, color: cielo.textoSuave),
-        ),
+        Text(titulo, style: Ipesa.titulo(16)),
+        if (conTotal)
+          Text(
+            eventos.length == 1 ? '1 guía' : '${eventos.length} guías',
+            style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
+          ),
       ],
     );
-    final lista = DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: cielo.linea, width: 2)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, e) in eventos.indexed)
-              Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-                child: _FilaEvento(evento: e),
-              ),
-          ],
-        ),
-      ),
+    // En la PC, de dos en dos: así entran el doble en la pantalla.
+    final porFila = MediaQuery.sizeOf(context).width >= 1000 ? 2 : 1;
+    final lista = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: porFila == 1 ? 8 : 12,
+      children: [
+        for (var i = 0; i < eventos.length; i += porFila)
+          porFila == 1
+              ? _FilaEvento(evento: eventos[i])
+              : IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Expanded(child: _FilaEvento(evento: eventos[i])),
+                      Expanded(
+                        child: i + 1 < eventos.length
+                            ? _FilaEvento(evento: eventos[i + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+      ],
     );
     if (ancha) {
       return Row(
@@ -553,18 +477,15 @@ class _Dia extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: cabecera,
-        ),
+        Padding(padding: const EdgeInsets.only(bottom: 8), child: cabecera),
         lista,
       ],
     );
   }
 }
 
-/// Una guía en la línea de tiempo: número, cliente, el detalle de salida y
-/// entrega, y el estado como texto de color (sin fondo ni ícono).
+/// Una guía de la lista: número y estado, cliente, y el detalle de salida,
+/// recepción y entrega.
 class _FilaEvento extends StatelessWidget {
   const _FilaEvento({required this.evento});
 
@@ -573,124 +494,82 @@ class _FilaEvento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = evento;
-    // Uno largo ("Despacho Santa Clara") baja a dos líneas sin empujar.
-    final estado = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 116),
-      child: Text(
-        e.estado,
-        textAlign: TextAlign.end,
-        style: TextStyle(
-          fontFamily: Ipesa.fuenteTitulos,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          color: e.color,
-        ),
-      ),
-    );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // El punto sobre la línea del día, del color del estado.
-        Positioned(
-          left: -21,
-          top: 17,
-          child: Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: e.color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: FondoCielo.paletaDe(context).medio,
-                width: 2,
-              ),
-            ),
-          ),
-        ),
-        Material(
-          color: Colors.white,
-          elevation: 1.5,
-          shadowColor: const Color(0x330F4C5C),
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => e.abrir(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              child: Row(
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Ipesa.radio),
+        onTap: () => e.abrir(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Un estado largo ("En proceso de trasbordo") baja a la línea
+              // siguiente en vez de apretar el número.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(e.numero, style: Ipesa.titulo(15)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                e.cliente,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Ipesa.texto,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          e.detalle,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Ipesa.textoSuave,
-                          ),
-                        ),
-                        for (final (icono, texto, color) in e.pasos)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(
-                              children: [
-                                Icon(icono, size: 15, color: color),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    texto,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: color,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (e.numeros.isNotEmpty)
-                          Text(
-                            e.numeros,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Ipesa.etiqueta,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  estado,
+                  Text(e.numero, style: Ipesa.titulo(18)),
+                  EtiquetaEstado(e.estado),
                 ],
               ),
-            ),
+              if (e.cliente.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  e.cliente,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: Ipesa.texto,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 3),
+              Text(
+                e.detalle,
+                style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
+              ),
+              for (final (icono, texto) in e.pasos)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Row(
+                    children: [
+                      Icon(icono, size: 15, color: Ipesa.negro),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          texto,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Ipesa.texto,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (e.numeros.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    e.numeros,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Ipesa.etiqueta,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../models/guia.dart';
 import '../../models/tipo_entrega.dart';
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/gps_transportista.dart';
 import 'entrega_flow_screen.dart';
@@ -391,129 +392,134 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
     final n = encontradas.where((f) => _documento(f) == null).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Entrega inteligente')),
+      appBar: BarraIpesa(title: const Text('Entrega inteligente')),
       bottomNavigationBar: _fotos.isEmpty
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (leyendo > 0 || otras.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          [
-                            if (leyendo > 0)
-                              leyendo == 1
-                                  ? 'La IA está leyendo 1 foto…'
-                                  : 'La IA está leyendo $leyendo fotos…',
-                            if (otras.isNotEmpty)
-                              otras.length == 1
-                                  ? '1 foto no se entregará'
-                                  : '${otras.length} fotos no se entregarán',
-                          ].join(' · '),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Ipesa.textoSuave),
+          : AnchoComodo(
+              abajo: true,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (leyendo > 0 || otras.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            [
+                              if (leyendo > 0)
+                                leyendo == 1
+                                    ? 'La IA está leyendo 1 foto…'
+                                    : 'La IA está leyendo $leyendo fotos…',
+                              if (otras.isNotEmpty)
+                                otras.length == 1
+                                    ? '1 foto no se entregará'
+                                    : '${otras.length} fotos no se entregarán',
+                            ].join(' · '),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Ipesa.textoSuave),
+                          ),
+                        ),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                          backgroundColor: Ipesa.verde,
+                        ),
+                        onPressed: n > 0 && gpsActivo && !_entregando
+                            ? _entregar
+                            : null,
+                        icon: _entregando
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Ipesa.negro,
+                                ),
+                              )
+                            : const Icon(Icons.task_alt_rounded),
+                        label: Text(
+                          _entregando
+                              ? 'Entregando…'
+                              : n == 1
+                              ? 'Entregar 1 guía'
+                              : 'Entregar $n guías',
                         ),
                       ),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(50),
-                        backgroundColor: const Color(0xFF1D6B41),
-                      ),
-                      onPressed: n > 0 && gpsActivo && !_entregando
-                          ? _entregar
-                          : null,
-                      icon: _entregando
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.task_alt_rounded),
-                      label: Text(
-                        _entregando
-                            ? 'Entregando…'
-                            : n == 1
-                            ? 'Entregar 1 guía'
-                            : 'Entregar $n guías',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          tarjetaGps(
-            textoActivo: 'Ubicación disponible: se guardará en cada entrega.',
-            textoApagado:
-                'Obligatorio: sin GPS no se puede registrar ninguna entrega.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Sube las fotos de las guías entregadas (firmadas o selladas). '
-            'La IA lee el número de cada una y la busca en tus tareas en '
-            'ruta. Revisa la lista y confirma: solo se entregan las que '
-            'encontró.',
-            style: TextStyle(color: Ipesa.textoSuave, fontSize: 14),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeAgregar
-                      ? () => _agregar(EntregaIAScreen.tomarFoto)
-                      : null,
-                  icon: const Icon(Icons.camera_alt),
-                  label: Text(_fotos.isEmpty ? 'Tomar foto' : 'Otra foto'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: puedeAgregar
-                      ? () => _agregar(EntregaIAScreen.elegirFotos)
-                      : null,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(
-                    _fotos.isEmpty
-                        ? 'Galería'
-                        : 'Galería · ${_fotos.length}/$maxGuiasPorCarga',
+                    ],
                   ),
                 ),
               ),
+            ),
+      body: AnchoComodo(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            tarjetaGps(
+              textoActivo: 'Ubicación disponible: se guardará en cada entrega.',
+              textoApagado:
+                  'Obligatorio: sin GPS no se puede registrar ninguna entrega.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Sube las fotos de las guías entregadas (firmadas o selladas). '
+              'La IA lee el número de cada una y la busca en tus tareas en '
+              'ruta. Revisa la lista y confirma: solo se entregan las que '
+              'encontró.',
+              style: TextStyle(color: Ipesa.textoSuave, fontSize: 14),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeAgregar
+                        ? () => _agregar(EntregaIAScreen.tomarFoto)
+                        : null,
+                    icon: const Icon(Icons.camera_alt),
+                    label: Text(_fotos.isEmpty ? 'Tomar foto' : 'Otra foto'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: puedeAgregar
+                        ? () => _agregar(EntregaIAScreen.elegirFotos)
+                        : null,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(
+                      _fotos.isEmpty
+                          ? 'Galería'
+                          : 'Galería · ${_fotos.length}/$maxGuiasPorCarga',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (encontradas.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                n == 1 ? 'Para entregar · 1' : 'Para entregar · $n',
+                style: Ipesa.titulo(16, color: const Color(0xFF1D6B41)),
+              ),
+              for (final f in encontradas) _fila(f),
             ],
-          ),
-          if (encontradas.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text(
-              n == 1 ? 'Para entregar · 1' : 'Para entregar · $n',
-              style: Ipesa.titulo(16, color: const Color(0xFF1D6B41)),
-            ),
-            for (final f in encontradas) _fila(f),
+            if (enCurso.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text('Leyendo', style: Ipesa.titulo(16)),
+              for (final f in enCurso) _fila(f),
+            ],
+            if (otras.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                'No se entregarán · ${otras.length}',
+                style: Ipesa.titulo(16, color: EstadoGuia.rechazado.color),
+              ),
+              for (final f in otras) _fila(f),
+            ],
           ],
-          if (enCurso.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text('Leyendo', style: Ipesa.titulo(16)),
-            for (final f in enCurso) _fila(f),
-          ],
-          if (otras.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text(
-              'No se entregarán · ${otras.length}',
-              style: Ipesa.titulo(16, color: EstadoGuia.rechazado.color),
-            ),
-            for (final f in otras) _fila(f),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -523,7 +529,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
       _Estado.leyendo => (
         'Leyendo con IA…',
         f.aviso ?? 'Buscando el número de guía',
-        Ipesa.petroleo,
+        Ipesa.negro,
       ),
       _Estado.encontrada => (
         f.guia!.numeroGuia,
@@ -562,8 +568,8 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
       child: Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: Color(0xFFDEE5E3)),
-          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Ipesa.borde),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
         ),
         clipBehavior: Clip.antiAlias,
         child: Row(

@@ -13,7 +13,7 @@ import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/escena_ruta.dart';
-import '../../widgets/temporada.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../widgets/aviso_observacion.dart';
 import '../../widgets/foto_entrega.dart';
 import '../../widgets/lugares_sucursal.dart';
@@ -23,9 +23,9 @@ import '../../widgets/seccion_ubicacion.dart';
 final _fechaHora = DateFormat('dd/MM/yyyy HH:mm');
 final _fechaSello = DateFormat('dd/MM/yyyy · HH:mm');
 
-/// La guía que buscó el comercial, "de frente": una guía de remisión IPESA
-/// que se imprime sobre el paisaje (con el camión abajo) y un sello con el
-/// estado. Solo lectura; se actualiza sola.
+/// La guía que buscó el comercial, "de frente": el número en la portada
+/// negra, una hoja con sus datos que se imprime, el sello con el estado y el
+/// paisaje con el camión abajo. Solo lectura; se actualiza sola.
 class RastreoDetalleScreen extends StatelessWidget {
   const RastreoDetalleScreen({
     super.key,
@@ -58,115 +58,102 @@ class RastreoDetalleScreen extends StatelessWidget {
     final ancho = MediaQuery.sizeOf(context).width;
     final altoEscena = ancho < 600 ? 170.0 : 220.0;
 
+    // En la PC la guía se abre a lo ancho (datos y recorrido a la izquierda,
+    // sello y botones a la derecha) para que todo entre en una sola vista.
+    final maximo = BoxConstraints(maxWidth: ancho >= 900 ? 920 : 480);
+
     return VolverConEsc(
-      child: FondoCielo(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: EscenaRuta(alto: altoEscena),
-                    ),
-                    Padding(
-                      // Solo se reserva el suelo del paisaje: el camión
-                      // queda siempre a la vista, debajo de la guía.
-                      padding: EdgeInsets.only(
-                        bottom: math.max(altoEscena - 56, 112),
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: EscenaRuta(alto: altoEscena),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      BarraMarca(
+                        inicio: [
+                          BotonBarra(
+                            ayuda: 'Nueva búsqueda',
+                            icono: Icons.arrow_back,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ],
                       ),
-                      child: SafeArea(
-                        bottom: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _BarraSuperior(),
-                            Center(
-                              child: ConstrainedBox(
-                                // Con comprobante de agencia (más datos), en la
-                                // PC la guía se abre a lo ancho (datos a la
-                                // izquierda, sello a la derecha) para que todo
-                                // entre en una sola vista; si no, como siempre.
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      ancho >= 900 &&
-                                          (guia?.tieneComprobanteAgencia ??
-                                              false)
-                                      ? 880
-                                      : 440,
+                      Stack(
+                        children: [
+                          // La portada llega hasta un poco debajo del borde
+                          // de la hoja.
+                          const Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            height: 126,
+                            child: ColoredBox(color: Ipesa.negro),
+                          ),
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: maximo,
+                              child: Padding(
+                                // Solo se reserva el suelo del paisaje: el
+                                // camión queda siempre a la vista.
+                                padding: EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  altoEscena - 10,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    4,
-                                    20,
-                                    16,
-                                  ),
-                                  child: despacho != null
-                                      ? _Boleto.despacho(despacho)
-                                      : guia == null
-                                      ? const _NoEncontrada()
-                                      : _Boleto(guia: guia),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        numeroGuia,
+                                        style: Ipesa.titulo(
+                                          28,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Guía de remisión',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Ipesa.suaveSobreNegro,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    if (despacho != null)
+                                      _Boleto.despacho(despacho)
+                                    else if (guia == null)
+                                      const _NoEncontrada()
+                                    else
+                                      _Boleto(guia: guia),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ),
-                    // En Navidad, al abrir la guía cae un poco de nieve y
-                    // confeti.
-                    if (Temporada.navidad)
-                      const Positioned.fill(child: LluviaNavidad()),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BarraSuperior extends StatelessWidget {
-  const _BarraSuperior();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: Row(
-        children: [
-          IconButton.filled(
-            tooltip: 'Nueva búsqueda',
-            onPressed: () => Navigator.of(context).maybePop(),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Ipesa.petroleo,
-              fixedSize: const Size(44, 44),
-              elevation: 2,
-              shadowColor: const Color(0x330F4C5C),
-            ),
-            icon: const Icon(Icons.chevron_left, size: 26),
-          ),
-          Expanded(
-            child: Text(
-              'Tu guía',
-              textAlign: TextAlign.center,
-              style: Ipesa.titulo(
-                17,
-                color: FondoCielo.paletaDe(context).texto,
-              ),
-            ),
-          ),
-          const SizedBox(width: 44),
-        ],
       ),
     );
   }
@@ -181,7 +168,7 @@ class _NoEncontrada extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: const Text(
         'Guía no encontrada.',
@@ -191,10 +178,6 @@ class _NoEncontrada extends StatelessWidget {
     );
   }
 }
-
-/// El color del sello DESPACHADO (guías de Despachos Ate): el verde de
-/// las entregadas.
-const colorDespachado = Color(0xFF1D6B41);
 
 /// Fecha del despacho, con la hora si la hoja la tiene.
 String _salida(Despacho d) =>
@@ -225,9 +208,8 @@ String _salida(Despacho d) =>
   }
 }
 
-/// La guía de remisión: cabecera negra IPESA, los datos, un corte de
-/// boleto y el sello del estado. Entra "imprimiéndose" y luego cae el
-/// sello.
+/// La hoja de la guía: los datos y el sello del estado. Entra
+/// "imprimiéndose" y luego cae el sello.
 class _Boleto extends StatefulWidget {
   const _Boleto({required Guia this.guia}) : despacho = null;
   const _Boleto.despacho(Despacho this.despacho) : guia = null;
@@ -310,12 +292,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   }
 
   /// El sello que cae sobre el talón, con su animación.
-  Widget _selloAnimado(
-    String texto,
-    String fecha,
-    Color color, {
-    String? detalle,
-  }) => Center(
+  Widget _selloAnimado(String texto, String fecha, {String? detalle}) => Center(
     child: FadeTransition(
       opacity: _opacidadSello,
       child: ScaleTransition(
@@ -329,12 +306,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             fit: BoxFit.scaleDown,
             child: Transform.rotate(
               angle: -9 * math.pi / 180,
-              child: _Sello(
-                texto: texto,
-                fecha: fecha,
-                color: color,
-                detalle: detalle,
-              ),
+              child: _Sello(texto: texto, fecha: fecha, detalle: detalle),
             ),
           ),
         ),
@@ -351,9 +323,6 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Etiqueta('N° de guía'),
-          Text(d.numeroGuia, style: Ipesa.titulo(30, color: Ipesa.texto)),
-          const SizedBox(height: 10),
           const _Etiqueta('Cliente'),
           Text(
             d.cliente.isEmpty ? '—' : d.cliente,
@@ -374,17 +343,14 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           ),
           const SizedBox(height: 10),
           _Dato('Sucursal IPESA', d.sucursal),
+          const SizedBox(height: 18),
+          Text('Recorrido', style: Ipesa.titulo(18)),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _Dato('Recogida en', d.almacen)),
-              const SizedBox(width: 16),
-              Expanded(child: _Dato('Entregada a', d.transporte)),
-            ],
+          _Paso(
+            titulo: 'Salió de ${d.almacen}',
+            detalle: _detalleSalida(d),
+            ultimo: true,
           ),
-          const SizedBox(height: 10),
-          _Dato('Salió', _salida(d)),
         ],
       ),
     );
@@ -393,7 +359,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _selloAnimado('DESPACHADO', _salida(d), colorDespachado),
+          _selloAnimado('DESPACHADO', _salida(d)),
           const SizedBox(height: 10),
           Text(
             'Registrada en ${d.hoja}. Sin seguimiento de la entrega en '
@@ -412,20 +378,6 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     if (widget.despacho case final d?) return _boletoDespacho(d);
     final guia = widget.guia!;
     final (sello, fechaSello) = _textoSello(guia);
-    final recojo = sucursalDeRecojo(context, guia);
-    // Con el comprobante a la vista, el nombre de la agencia no se repite.
-    final entrega =
-        guia.tieneComprobanteAgencia &&
-            sucursalDeEntrega(context, guia) == null &&
-            guia.tipoEntrega == TipoEntrega.agencia &&
-            guia.estado.esFinal
-        ? 'Agencia'
-        : lugarDeEntrega(context, guia);
-    final color = guia.soloRecepcion
-        ? colorRecepcion
-        : guia.enCustodia
-        ? colorCustodia
-        : guia.estado.color;
     // Lo que anotó el transportista al entregar: "Entregado con observación".
     final conObservacion = guia.estado.esFinal && guia.tieneObservacionEntrega;
 
@@ -434,9 +386,6 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _Etiqueta('N° de guía'),
-          Text(guia.numeroGuia, style: Ipesa.titulo(30, color: Ipesa.texto)),
-          const SizedBox(height: 10),
           const _Etiqueta('Cliente'),
           Text(
             guia.destinatario.isEmpty ? '—' : guia.destinatario,
@@ -459,55 +408,8 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             const SizedBox(height: 12),
             _BloqueAgencia(guia: guia),
           ],
-          if (guia.recepcionada) ...[
-            const SizedBox(height: 12),
-            _LineaTiempo(guia: guia),
-          ] else ...[
-            if (recojo != null || entrega != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // El recojo solo cuando fue en una de las nuestras.
-                  if (recojo != null) ...[
-                    Expanded(child: _Dato('Recogida en', recojo)),
-                    const SizedBox(width: 16),
-                  ],
-                  Expanded(
-                    child: _Dato(
-                      'Entregada en',
-                      entrega ??
-                          (guia.estado == EstadoGuia.rechazado
-                              ? 'No se entregó'
-                              : 'Aún en ruta'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _Dato(
-                    'Salió',
-                    _fechaHora.format(guia.fechaCreacion.toLocal()),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _Dato(
-                    'Transportista',
-                    guia.transbordoAceptado && guia.transbordoDe.isNotEmpty
-                        ? '${guia.transportista} (transbordo de '
-                              '${guia.transbordoDe})'
-                        : guia.transportista,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          const SizedBox(height: 18),
+          _LineaTiempo(guia: guia),
         ],
       ),
     );
@@ -520,7 +422,6 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           _selloAnimado(
             sello,
             fechaSello,
-            color,
             detalle: conObservacion ? 'CON OBSERVACIÓN' : null,
           ),
           if (conObservacion) ...[
@@ -541,7 +442,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             Text(
               'Motivo: ${guia.motivoRechazo}',
               textAlign: TextAlign.center,
-              style: TextStyle(color: color),
+              style: TextStyle(color: guia.estado.color),
             ),
           ],
           const SizedBox(height: 14),
@@ -584,57 +485,36 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     return _armar(datos, talon);
   }
 
-  /// El boleto: cabecera, datos, corte y talón; entra "imprimiéndose".
+  /// La hoja: datos y sello; entra "imprimiéndose".
   Widget _armar(Widget datos, Widget talon) {
-    final boleto = DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x2E0F4C5C),
-            blurRadius: 48,
-            offset: Offset(0, 22),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Encabezado(),
-            Container(height: 4, color: const Color(0xFF0E7A3A)),
-            // En Navidad, de la franja cuelga una guirnalda.
-            if (Temporada.navidad) const GuirnaldaNavidad(alto: 20),
-            LayoutBuilder(
-              builder: (context, c) => c.maxWidth >= 700
-                  // Ancho: el talón con el sello va al costado, como el de
-                  // un boleto, y la guía entra en una sola vista.
-                  ? IntrinsicHeight(
-                      child: Row(
+    final boleto = Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+      child: LayoutBuilder(
+        builder: (context, c) => c.maxWidth >= 700
+            // Ancho: el sello va al costado y la guía entra en una sola
+            // vista.
+            ? IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: datos),
+                    const VerticalDivider(width: 1, indent: 20, endIndent: 20),
+                    SizedBox(
+                      width: 330,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: datos),
-                          const _CorteVertical(),
-                          SizedBox(
-                            width: 330,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [talon],
-                            ),
-                          ),
-                        ],
+                        children: [talon],
                       ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [datos, const _Corte(), talon],
                     ),
-            ),
-          ],
-        ),
+                  ],
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [datos, talon],
+              ),
       ),
     );
 
@@ -666,9 +546,15 @@ class _Revelado extends CustomClipper<Rect> {
   bool shouldReclip(_Revelado anterior) => anterior.avance != avance;
 }
 
-/// El recorrido de una guía que recibió un almacén, de arriba abajo: de
-/// dónde salió (en la app o en las hojas de despachos), dónde se recepcionó
-/// y, si ya terminó, dónde se entregó.
+/// Cuándo salió y a quién se le dio, según la hoja de despachos.
+String _detalleSalida(Despacho d) => [
+  _salida(d),
+  if (d.transporte.isNotEmpty) 'entregada a ${d.transporte}',
+].join(' · ');
+
+/// El recorrido de la guía, de arriba abajo: de dónde salió (en la app o en
+/// las hojas de despachos), si un almacén la recepcionó y cómo terminó. Solo
+/// lo que ya pasó: nada pendiente.
 class _LineaTiempo extends StatelessWidget {
   const _LineaTiempo({required this.guia});
 
@@ -682,17 +568,16 @@ class _LineaTiempo extends StatelessWidget {
         const [];
     final g = guia;
     final recojo = sucursalDeRecojo(context, g) ?? g.origen;
-    final pasos = <(DateTime, String, String, Color)>[
+    // Con el comprobante a la vista, el nombre de la agencia no se repite.
+    final lugar =
+        g.tieneComprobanteAgencia &&
+            sucursalDeEntrega(context, g) == null &&
+            g.tipoEntrega == TipoEntrega.agencia
+        ? 'agencia'
+        : lugarDeEntrega(context, g);
+    final pasos = <(DateTime, String, String)>[
       for (final d in salidas)
-        (
-          d.fecha,
-          'Salió de ${d.almacen}',
-          [
-            _salida(d),
-            if (d.transporte.isNotEmpty) 'entregada a ${d.transporte}',
-          ].join(' · '),
-          colorDespachado,
-        ),
+        (d.fecha, 'Salió de ${d.almacen}', _detalleSalida(d)),
       // De la hoja de despachos, si Rastrear no la tiene cargada, queda
       // lo que se anotó al recepcionar.
       if (!g.soloRecepcion || (salidas.isEmpty && !g.sinSalida))
@@ -706,39 +591,48 @@ class _LineaTiempo extends StatelessWidget {
             else if (g.transportista.isNotEmpty)
               g.transportista,
           ].join(' · '),
-          Ipesa.petroleo,
         ),
-      (
-        g.recepcionFecha!,
-        'Recepcionada en ${g.recepcionPor}',
-        _fechaHora.format(g.recepcionFecha!.toLocal()),
-        colorRecepcion,
-      ),
+      if (g.recepcionFecha case final fecha?)
+        (
+          fecha,
+          'Recepcionada en ${g.recepcionPor}',
+          _fechaHora.format(fecha.toLocal()),
+        ),
+      if (g.enCustodia)
+        (
+          g.custodiaDesde!,
+          'En custodia de ${g.transportista}',
+          _fechaHora.format(g.custodiaDesde!.toLocal()),
+        ),
       if (g.estado.esFinal)
         (
           g.fechaCierre ?? g.fechaActualizacion,
-          'Entregada en ${lugarDeEntrega(context, g)}',
+          lugar == 'Cliente' ? 'Entregada al cliente' : 'Entregada en $lugar',
           textoFechaCierre(g),
-          g.estado.color,
+        ),
+      if (g.estado == EstadoGuia.rechazado)
+        (
+          g.fechaCierre ?? g.fechaActualizacion,
+          'Rechazada',
+          textoFechaCierre(g),
         ),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Etiqueta('Recorrido'),
-        const SizedBox(height: 4),
+        Text('Recorrido', style: Ipesa.titulo(18)),
+        const SizedBox(height: 10),
         if (g.sinSalida && salidas.isEmpty)
           const _Paso(
             titulo: 'No se escaneó al salir',
             detalle: '',
-            color: Ipesa.textoSuave,
+            hecho: false,
           ),
-        for (final (i, (_, titulo, detalle, color)) in pasos.indexed)
+        for (final (i, (_, titulo, detalle)) in pasos.indexed)
           _Paso(
             titulo: titulo,
             detalle: detalle,
-            color: color,
             ultimo: i == pasos.length - 1,
           ),
       ],
@@ -751,13 +645,15 @@ class _Paso extends StatelessWidget {
   const _Paso({
     required this.titulo,
     required this.detalle,
-    required this.color,
+    this.hecho = true,
     this.ultimo = false,
   });
 
   final String titulo;
   final String detalle;
-  final Color color;
+
+  /// Falso para lo que no se registró: va en gris.
+  final bool hecho;
   final bool ultimo;
 
   @override
@@ -769,20 +665,18 @@ class _Paso extends StatelessWidget {
           children: [
             const SizedBox(height: 4),
             Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              width: 13,
+              height: 13,
+              color: hecho ? Ipesa.verde : Ipesa.borde,
             ),
             if (!ultimo)
-              Expanded(
-                child: Container(width: 2, color: const Color(0xFFCFE0DD)),
-              ),
+              Expanded(child: Container(width: 4, color: Ipesa.verde)),
           ],
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Padding(
-            padding: EdgeInsets.only(bottom: ultimo ? 0 : 12),
+            padding: EdgeInsets.only(bottom: ultimo ? 0 : 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -791,7 +685,7 @@ class _Paso extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: color,
+                    color: hecho ? Ipesa.texto : Ipesa.textoSuave,
                   ),
                 ),
                 if (detalle.isNotEmpty)
@@ -843,79 +737,6 @@ class _Dato extends StatelessWidget {
   );
 }
 
-/// El corte del boleto: dos medias lunas del color del fondo y una línea
-/// punteada.
-class _Corte extends StatelessWidget {
-  const _Corte();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 22,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            left: 20,
-            right: 20,
-            child: CustomPaint(painter: _LineaPunteada()),
-          ),
-          const Positioned(left: -11, top: 0, child: _MediaLuna()),
-          const Positioned(right: -11, top: 0, child: _MediaLuna()),
-        ],
-      ),
-    );
-  }
-}
-
-class _MediaLuna extends StatelessWidget {
-  const _MediaLuna();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 22,
-    height: 22,
-    decoration: BoxDecoration(
-      color: FondoCielo.paletaDe(context).medio,
-      shape: BoxShape.circle,
-    ),
-  );
-}
-
-/// La franja negra de arriba, con el logo de IPESA.
-class _Encabezado extends StatelessWidget {
-  const _Encabezado();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    color: Colors.black,
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    child: Row(
-      children: [
-        Image.asset(
-          'assets/brand/ipesa_blanco.png',
-          height: 18,
-          semanticLabel: 'IPESA',
-        ),
-        const SizedBox(width: 16),
-        const Expanded(
-          child: Text(
-            'GUÍA DE REMISIÓN',
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Color(0xFFC9CFCD),
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.4,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 /// Los datos del comprobante de agencia, juntos en un recuadro para que no
 /// alarguen la guía.
 class _BloqueAgencia extends StatelessWidget {
@@ -929,7 +750,7 @@ class _BloqueAgencia extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: Ipesa.fondo,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: Ipesa.borde),
       ),
       child: Column(
@@ -940,7 +761,7 @@ class _BloqueAgencia extends StatelessWidget {
               const Icon(
                 Icons.receipt_long_outlined,
                 size: 16,
-                color: Ipesa.petroleo,
+                color: Ipesa.negro,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -961,15 +782,9 @@ class _BloqueAgencia extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Expanded(child: _Dato('N° comprobante', guia.agenciaComprobante)),
+              const SizedBox(width: 12),
               Expanded(
-                flex: 4,
-                child: _Dato('N° comprobante', guia.agenciaComprobante),
-              ),
-              const SizedBox(width: 10),
-              Expanded(flex: 4, child: _Dato('RUC', guia.agenciaRuc)),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 3,
                 child: _Dato(
                   'Monto',
                   guia.agenciaMonto == null
@@ -979,120 +794,43 @@ class _BloqueAgencia extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          _Dato('RUC', guia.agenciaRuc),
         ],
       ),
     );
   }
-}
-
-/// El corte del boleto cuando el talón va al costado: línea punteada
-/// vertical con las medias lunas arriba y abajo.
-class _CorteVertical extends StatelessWidget {
-  const _CorteVertical();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 22,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            top: 20,
-            bottom: 20,
-            child: CustomPaint(painter: _LineaPunteada(vertical: true)),
-          ),
-          const Positioned(top: -11, left: 0, child: _MediaLuna()),
-          const Positioned(bottom: -11, left: 0, child: _MediaLuna()),
-        ],
-      ),
-    );
-  }
-}
-
-class _LineaPunteada extends CustomPainter {
-  _LineaPunteada({this.vertical = false});
-
-  final bool vertical;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pintura = Paint()
-      ..color = Ipesa.borde
-      ..strokeWidth = 2;
-    if (vertical) {
-      final x = size.width / 2;
-      for (var y = 0.0; y < size.height; y += 10) {
-        canvas.drawLine(
-          Offset(x, y),
-          Offset(x, math.min(y + 5, size.height)),
-          pintura,
-        );
-      }
-      return;
-    }
-    final y = size.height / 2;
-    for (var x = 0.0; x < size.width; x += 10) {
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(math.min(x + 5, size.width), y),
-        pintura,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LineaPunteada anterior) => anterior.vertical != vertical;
 }
 
 /// Sello de goma: solo el borde y el texto, sin fondo.
 class _Sello extends StatelessWidget {
-  const _Sello({
-    required this.texto,
-    required this.fecha,
-    required this.color,
-    this.detalle,
-  });
+  const _Sello({required this.texto, required this.fecha, this.detalle});
 
   final String texto;
   final String fecha;
-  final Color color;
 
   /// Una línea más bajo el estado ("CON OBSERVACIÓN").
   final String? detalle;
 
   @override
   Widget build(BuildContext context) {
-    final sello = _marco();
-    if (!Temporada.navidad) return sello;
-    // En Navidad, una ramita de acebo en la esquina del sello.
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        sello,
-        const Positioned(top: -30, left: -30, child: AceboNavidad(tamano: 70)),
-      ],
-    );
-  }
-
-  Widget _marco() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: color, width: 4),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Ipesa.negro, width: 4),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             texto,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: Ipesa.fuenteTitulos,
               fontSize: 28,
               fontWeight: FontWeight.w800,
-              letterSpacing: 3,
-              color: color,
+              letterSpacing: .5,
+              color: Ipesa.negro,
             ),
           ),
           if (detalle case final d?)
@@ -1103,7 +841,7 @@ class _Sello extends StatelessWidget {
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 2,
-                color: color,
+                color: Ipesa.negro,
               ),
             ),
           Text(
@@ -1112,7 +850,7 @@ class _Sello extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w700,
               letterSpacing: 1,
-              color: color,
+              color: Ipesa.negro,
             ),
           ),
         ],
@@ -1139,7 +877,7 @@ class _BotonBoleto extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        foregroundColor: Ipesa.petroleo,
+        foregroundColor: Ipesa.negro,
       ),
       icon: Icon(icono, size: 18),
       label: Text(texto, overflow: TextOverflow.ellipsis),

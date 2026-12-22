@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 
 import 'package:provider/provider.dart';
@@ -106,7 +107,7 @@ class _AdminGuiaEditScreenState extends State<AdminGuiaEditScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text('Editar · ${guia.numeroGuia}')),
+      appBar: BarraIpesa(title: Text('Editar · ${guia.numeroGuia}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

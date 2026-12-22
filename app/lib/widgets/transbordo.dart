@@ -140,13 +140,13 @@ class _DialogoTransbordoState extends State<_DialogoTransbordo> {
                               title: Text(n),
                               secondary: CircleAvatar(
                                 radius: 16,
-                                backgroundColor: Ipesa.menta,
+                                backgroundColor: Ipesa.verdeClaro,
                                 child: Text(
                                   _iniciales(n),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
-                                    color: Ipesa.petroleo,
+                                    color: Ipesa.negro,
                                   ),
                                 ),
                               ),
@@ -224,7 +224,7 @@ class AvisoTransbordo extends StatelessWidget {
         : (
             Icons.swap_horiz_rounded,
             'Te la pasó ${guia.transbordoDe}',
-            Ipesa.turquesa,
+            Ipesa.verdeTexto,
           );
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -314,7 +314,7 @@ class _TarjetaTransbordoRecibidoState extends State<TarjetaTransbordoRecibido> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFEAF1FB),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: const Color(0xFFB9CDEB)),
       ),
       child: Column(
@@ -394,7 +394,7 @@ class _DatosGuia extends StatelessWidget {
             const Icon(
               Icons.location_on_outlined,
               size: 16,
-              color: Ipesa.turquesa,
+              color: Ipesa.verdeTexto,
             ),
             const SizedBox(width: 4),
             Expanded(

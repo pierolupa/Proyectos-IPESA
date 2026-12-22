@@ -7,6 +7,7 @@ import '../models/guia.dart';
 import '../models/tipo_entrega.dart';
 import '../services/guias_api.dart';
 import '../state/app_state.dart';
+import '../theme.dart';
 
 final _fechaCustodia = DateFormat('dd/MM HH:mm');
 
@@ -122,7 +123,7 @@ class _AccionCustodiaState extends State<AccionCustodia> {
       decoration: BoxDecoration(
         color: colorCustodia.withValues(alpha: 0.08),
         border: Border.all(color: colorCustodia.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

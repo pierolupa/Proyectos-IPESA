@@ -170,7 +170,7 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('NO se están guardando'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    expect(find.bySemanticsLabel('Foto de la entrega'), findsNothing);
   });
 
   testWidgets('Entregada sin foto con almacenamiento conectado', (

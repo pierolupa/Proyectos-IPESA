@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 
 const _meses = [
@@ -138,7 +139,7 @@ class _ArchivoScreenState extends State<ArchivoScreen> {
     final ocupado = _cargando || _archivando;
     return Scaffold(
       backgroundColor: Ipesa.fondo,
-      appBar: AppBar(title: const Text('Archivo de guías')),
+      appBar: BarraIpesa(title: const Text('Archivo de guías')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -196,7 +197,7 @@ class _ArchivoScreenState extends State<ArchivoScreen> {
                                   dimension: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: Ipesa.negro,
                                   ),
                                 )
                               : const Icon(Icons.inventory_2_outlined),
@@ -284,12 +285,12 @@ class _Aviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = error ? const Color(0xFFB3261E) : Ipesa.turquesa;
+    final color = error ? const Color(0xFFB3261E) : Ipesa.verdeTexto;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(texto, style: TextStyle(fontSize: 14.5, color: color)),

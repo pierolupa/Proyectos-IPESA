@@ -6,6 +6,10 @@ import '../theme.dart';
 import 'escena_ruta.dart';
 import 'pasos_registro.dart';
 
+/// La ventana de carga conserva sus colores de siempre.
+const _petroleo = Color(0xFF0F4C5C);
+const _textoSuave = Color(0xFF56666B);
+
 const _negro = Color(0xFF000000);
 const _selloVerde = Color(0xFF1E6B4A);
 
@@ -103,18 +107,18 @@ class _Mensaje extends StatelessWidget {
           titulo,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontFamily: Ipesa.fuenteTitulos,
+            fontFamily: Ipesa.fuenteTexto,
             fontSize: 19,
             fontWeight: FontWeight.w800,
             height: 1.25,
-            color: Ipesa.petroleo,
+            color: _petroleo,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           detalle,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13.5, color: Ipesa.textoSuave),
+          style: const TextStyle(fontSize: 13.5, color: _textoSuave),
         ),
       ],
     );
@@ -149,7 +153,7 @@ class _Sello extends StatelessWidget {
             child: Text(
               'IPESA',
               style: TextStyle(
-                fontFamily: Ipesa.fuenteTitulos,
+                fontFamily: Ipesa.fuenteTexto,
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

@@ -138,7 +138,7 @@ class _DialogoTipoState extends State<_DialogoTipo> {
                   dimension: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Ipesa.negro,
                   ),
                 )
               : const Text('Guardar'),
@@ -243,14 +243,17 @@ class _DialogoEliminacionState extends State<_DialogoEliminacion> {
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: _rojo),
+          style: FilledButton.styleFrom(
+            backgroundColor: _rojo,
+            foregroundColor: Colors.white,
+          ),
           onPressed: _enviando ? null : _enviar,
           child: _enviando
               ? const SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Ipesa.negro,
                   ),
                 )
               : const Text('Pedir eliminación'),
@@ -298,7 +301,7 @@ class _AvisoEliminacionState extends State<AvisoEliminacion> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: color.withValues(alpha: 0.45)),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,7 +340,7 @@ class _AvisoEliminacionState extends State<AvisoEliminacion> {
                       onPressed: _retirando ? null : _retirar,
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        foregroundColor: Ipesa.petroleo,
+                        foregroundColor: Ipesa.negro,
                       ),
                       child: Text(_retirando ? 'Retirando…' : 'Retirar pedido'),
                     ),
@@ -387,7 +390,10 @@ class _SolicitudEliminacionAdminState extends State<SolicitudEliminacionAdmin> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _rojo),
+            style: FilledButton.styleFrom(
+              backgroundColor: _rojo,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Eliminar'),
           ),
@@ -430,7 +436,7 @@ class _SolicitudEliminacionAdminState extends State<SolicitudEliminacionAdmin> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: _rojo.withValues(alpha: 0.45)),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,7 +475,10 @@ class _SolicitudEliminacionAdminState extends State<SolicitudEliminacionAdmin> {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: _rojo),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _rojo,
+                  foregroundColor: Colors.white,
+                ),
                 onPressed: _ocupado ? null : _aprobar,
                 icon: const Icon(Icons.delete_forever_outlined),
                 label: const Text('Aprobar y eliminar'),
@@ -514,7 +523,10 @@ class _BotonEliminarFotoState extends State<BotonEliminarFoto> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _rojo),
+            style: FilledButton.styleFrom(
+              backgroundColor: _rojo,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Eliminar foto'),
           ),

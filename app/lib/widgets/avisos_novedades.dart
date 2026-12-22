@@ -70,12 +70,12 @@ extension PresentacionNovedad on CambioGuia {
   }
 
   Color get color => nueva
-      ? Ipesa.turquesa
+      ? Ipesa.verdeTexto
       : esTransbordo
       ? (guia.transbordoRechazado
             ? const Color(0xFFB42318)
             : guia.transbordoAceptado
-            ? Ipesa.turquesa
+            ? Ipesa.verdeTexto
             : const Color(0xFF2459A8))
       : pideEliminar
       ? const Color(0xFFB42318)
@@ -270,7 +270,7 @@ class _TarjetaAvisoState extends State<_TarjetaAviso>
   @override
   Widget build(BuildContext context) {
     final c = widget.aviso.cambio;
-    final color = c?.color ?? Ipesa.petroleo;
+    final color = c?.color ?? Ipesa.negro;
     final curva = CurvedAnimation(
       parent: _entrada,
       curve: Curves.easeOutCubic,
@@ -292,12 +292,12 @@ class _TarjetaAvisoState extends State<_TarjetaAviso>
             decoration: BoxDecoration(
               color: Colors.white,
               border: Border.all(color: const Color(0xFFE1E6E4)),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               boxShadow: _sombra,
             ),
             child: Material(
               type: MaterialType.transparency,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -432,7 +432,7 @@ class _ContenidoCambio extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: Ipesa.petroleo,
+            color: Ipesa.negro,
           ),
         ),
       ],
@@ -465,7 +465,7 @@ class _ContenidoResumen extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: Ipesa.petroleo,
+            color: Ipesa.negro,
           ),
         ),
       ],
@@ -505,13 +505,15 @@ class BotonNovedades extends StatelessWidget {
               style: IconButton.styleFrom(
                 fixedSize: Size.square(tamano),
                 backgroundColor: Colors.white,
-                side: const BorderSide(color: Ipesa.borde),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
+                ),
               ),
               icon: Icon(
                 n == 0
                     ? Icons.notifications_none_rounded
                     : Icons.notifications_active_rounded,
-                color: Ipesa.petroleo,
+                color: Ipesa.negro,
                 size: 20,
               ),
             ),
@@ -527,7 +529,7 @@ class BotonNovedades extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: const Color(0xFFB42318),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(Ipesa.radio),
                       border: Border.all(color: Colors.white, width: 2),
                     ),
                     child: Text(
@@ -583,7 +585,7 @@ Future<void> mostrarPanelNovedades(
       backgroundColor: Colors.white,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Ipesa.radio)),
       ),
       builder: (ctx) => ConstrainedBox(
         constraints: BoxConstraints(
@@ -608,12 +610,12 @@ Future<void> mostrarPanelNovedades(
             decoration: BoxDecoration(
               color: Colors.white,
               border: Border.all(color: const Color(0xFFE1E6E4)),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               boxShadow: _sombra,
             ),
             child: Material(
               type: MaterialType.transparency,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -696,14 +698,14 @@ class _PanelNovedades extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Ipesa.fondo,
                 border: Border.all(color: const Color(0xFFE1E6E4)),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Ipesa.radio),
               ),
               child: Row(
                 children: [
                   const Icon(
                     Icons.desktop_windows_outlined,
                     size: 20,
-                    color: Ipesa.petroleo,
+                    color: Ipesa.negro,
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -728,7 +730,7 @@ class _PanelNovedades extends StatelessWidget {
                   Icon(
                     Icons.notifications_none_rounded,
                     size: 36,
-                    color: Ipesa.mentaBorde,
+                    color: Ipesa.verdeBorde,
                   ),
                   SizedBox(height: 12),
                   Text(

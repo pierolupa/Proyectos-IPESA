@@ -3,6 +3,10 @@ import 'package:intl/intl.dart';
 
 import '../theme.dart';
 
+/// La ventana de carga conserva sus colores de siempre.
+const _petroleo = Color(0xFF0F4C5C);
+const _texto = Color(0xFF14232A);
+
 enum EstadoPaso { pendiente, activo, hecho, aviso }
 
 /// Un paso del registro de una guía (Foto, Leída por IA, Verificada,
@@ -152,14 +156,14 @@ class _Paso extends StatelessWidget {
     final e = paso.estado;
     final (fondo, color, borde) = switch (e) {
       EstadoPaso.pendiente => (Colors.white, _tenue, _borde),
-      EstadoPaso.activo => (_petroleoTinte, Ipesa.petroleo, _petroleoTinte),
+      EstadoPaso.activo => (_petroleoTinte, _petroleo, _petroleoTinte),
       EstadoPaso.hecho => (_verdeTinte, _verde, _verdeTinte),
       EstadoPaso.aviso => (_ambarTinte, _ambar, _ambarBorde),
     };
     final colorNombre = switch (e) {
       EstadoPaso.pendiente => _tenue,
-      EstadoPaso.activo => Ipesa.petroleo,
-      EstadoPaso.hecho => Ipesa.texto,
+      EstadoPaso.activo => _petroleo,
+      EstadoPaso.hecho => _texto,
       EstadoPaso.aviso => _ambar,
     };
     final marcado = e == EstadoPaso.hecho || e == EstadoPaso.aviso;
@@ -196,7 +200,7 @@ class _Paso extends StatelessWidget {
                   bottom: -4,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Ipesa.petroleo,
+                    color: _petroleo,
                     backgroundColor: Colors.transparent,
                   ),
                 ),
@@ -230,7 +234,7 @@ class _Paso extends StatelessWidget {
         AnimatedDefaultTextStyle(
           duration: _duracion,
           style: TextStyle(
-            fontFamily: Ipesa.fuenteTitulos,
+            fontFamily: Ipesa.fuenteTexto,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: colorNombre,
@@ -247,11 +251,7 @@ class _Paso extends StatelessWidget {
           child: e == EstadoPaso.hecho && paso.hora != null
               ? Text(
                   _hora.format(paso.hora!),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: _tenue,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+                  style: const TextStyle(fontSize: 10.5, color: _tenue),
                 )
               : null,
         ),

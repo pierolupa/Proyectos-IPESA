@@ -949,7 +949,7 @@ class _BarraFiltros extends StatelessWidget {
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
             ),
           ),
           onPressed: onExportar,
@@ -1067,10 +1067,10 @@ class _BotonFiltro extends StatelessWidget {
         ? elegidos.first
         : '${elegidos.length}';
     return Material(
-      color: activo ? Ipesa.menta : Colors.white,
+      color: activo ? Ipesa.verdeClaro : Colors.white,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: activo ? Ipesa.turquesa : Ipesa.borde),
-        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: activo ? Ipesa.verdeTexto : Ipesa.borde),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1094,7 +1094,7 @@ class _BotonFiltro extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: activo ? Ipesa.petroleo : Ipesa.etiqueta,
+                      color: activo ? Ipesa.negro : Ipesa.etiqueta,
                     ),
                   ),
                 ),
@@ -1133,7 +1133,7 @@ class _Segmentos extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: Ipesa.borde),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -1146,7 +1146,7 @@ class _Segmentos extends StatelessWidget {
               button: true,
               selected: i == elegido,
               child: Material(
-                color: i == elegido ? Ipesa.petroleo : Colors.transparent,
+                color: i == elegido ? Ipesa.negro : Colors.transparent,
                 child: InkWell(
                   onTap: () => onCambio(i),
                   child: Padding(
@@ -1256,7 +1256,7 @@ class _PorRevisar extends StatelessWidget {
                             height: 36,
                             decoration: BoxDecoration(
                               color: const Color(0xFFFDECEA),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(Ipesa.radio),
                             ),
                             child: Icon(
                               icono,
@@ -1422,7 +1422,7 @@ class _FilaBarra extends StatelessWidget {
                 const Icon(
                   Icons.filter_alt_rounded,
                   size: 16,
-                  color: Ipesa.turquesa,
+                  color: Ipesa.verdeTexto,
                 ),
                 const SizedBox(width: 4),
               ],
@@ -1434,7 +1434,7 @@ class _FilaBarra extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: elegido ? Ipesa.petroleo : Ipesa.texto,
+                    color: elegido ? Ipesa.negro : Ipesa.texto,
                   ),
                 ),
               ),
@@ -1463,12 +1463,12 @@ class _FilaBarra extends StatelessWidget {
               height: 8,
               child: Stack(
                 children: [
-                  Container(color: Ipesa.menta),
+                  Container(color: Ipesa.verdeClaro),
                   FractionallySizedBox(
                     widthFactor: fraccion.clamp(0, 1).toDouble(),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Ipesa.turquesa,
+                        color: Ipesa.verdeTexto,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -1688,7 +1688,7 @@ class _ColumnaGasto extends StatelessWidget {
                     width: math.min(22, math.max(4, c.maxWidth - 6)),
                     height: tope == 0 ? 0 : alto * punto.costo / tope,
                     decoration: const BoxDecoration(
-                      color: Ipesa.turquesa,
+                      color: Ipesa.verdeTexto,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(4),
                       ),
@@ -1882,7 +1882,7 @@ class _FilaTabla extends StatelessWidget {
                     icon: const Icon(
                       Icons.image_outlined,
                       size: 20,
-                      color: Ipesa.turquesa,
+                      color: Ipesa.verdeTexto,
                     ),
                   ),
           ),
@@ -1909,14 +1909,14 @@ class _GuiasDe extends StatelessWidget {
           ActionChip(
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            backgroundColor: Ipesa.menta,
+            backgroundColor: Ipesa.verdeClaro,
             side: BorderSide.none,
             label: Text(
               g.numeroGuia,
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Ipesa.petroleo,
+                color: Ipesa.negro,
               ),
             ),
             onPressed: () => abrirGuiaAdmin(context, g),
@@ -1953,7 +1953,7 @@ class _TarjetaComprobante extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Ipesa.fondo,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: Ipesa.segmento),
       ),
       child: Column(
@@ -1989,7 +1989,7 @@ class _TarjetaComprobante extends StatelessWidget {
                 icon: const Icon(
                   Icons.image_outlined,
                   size: 20,
-                  color: Ipesa.turquesa,
+                  color: Ipesa.verdeTexto,
                 ),
               ),
             ],

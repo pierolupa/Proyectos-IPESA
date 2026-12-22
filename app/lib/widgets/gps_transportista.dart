@@ -112,7 +112,7 @@ mixin GpsTransportista<T extends StatefulWidget> on State<T> {
       color: aproximado
           ? const Color(0xFFFFF4DB)
           : gpsActivo
-          ? Ipesa.menta
+          ? Ipesa.verdeClaro
           : Colors.red[50],
       child: SwitchListTile(
         value: gpsActivo,
@@ -183,7 +183,7 @@ class AvisoUbicacionAproximada extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF4DB),
-        borderRadius: BorderRadius.circular(Ipesa.radioCampo),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: const Color(0xFFE9C46A)),
       ),
       child: Column(

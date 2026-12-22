@@ -96,7 +96,10 @@ class _PestanaComunicadosState extends State<PestanaComunicados> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: rojoComunicado),
+            style: FilledButton.styleFrom(
+              backgroundColor: rojoComunicado,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Eliminar'),
           ),
@@ -222,7 +225,7 @@ class _TarjetaAdmin extends StatelessWidget {
       width: 250,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
         border: Border.all(color: Ipesa.borde),
       ),
       clipBehavior: Clip.antiAlias,
@@ -248,7 +251,7 @@ class _TarjetaAdmin extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: .7),
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(Ipesa.radio),
                         ),
                         child: const Text(
                           'Vencido · ya no se muestra',
@@ -340,7 +343,7 @@ class _DialogoPublicarState extends State<_DialogoPublicar> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 380),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               child: Image.memory(widget.imagen, fit: BoxFit.contain),
             ),
           ),

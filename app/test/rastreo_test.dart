@@ -89,6 +89,12 @@ List<Map<String, dynamic>> get _datosDeHoy {
   ];
 }
 
+/// Abre los filtros con el botón del embudo.
+Future<void> _abrirFiltros(WidgetTester tester) async {
+  await tester.tap(find.text('Filtrar guías'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _abrirRastreo(
   WidgetTester tester, {
   List<Map<String, dynamic>>? datos,
@@ -179,8 +185,9 @@ void main() {
   ) async {
     await _abrirRastreo(tester);
 
-    expect(find.text('Rastrea tus guías'), findsOneWidget);
+    expect(find.text('¿Dónde está tu guía?'), findsOneWidget);
     expect(find.byType(EscenaRuta), findsOneWidget);
+    await _abrirFiltros(tester);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Cliente'),
@@ -193,8 +200,7 @@ void main() {
 
     // Sin lista de resultados: directo a la guía.
     expect(find.text('Resultados'), findsNothing);
-    expect(find.text('Tu guía'), findsOneWidget);
-    expect(find.text('GUÍA DE REMISIÓN'), findsOneWidget);
+    expect(find.text('Guía de remisión'), findsOneWidget);
     expect(find.text('T033-3455'), findsOneWidget);
     expect(find.text('0188170001'), findsOneWidget);
     expect(find.text('EN RUTA'), findsOneWidget);
@@ -207,7 +213,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Nueva búsqueda'));
     await tester.pumpAndSettle();
-    expect(find.text('Rastrea tus guías'), findsOneWidget);
+    expect(find.text('¿Dónde está tu guía?'), findsOneWidget);
   });
 
   testWidgets('Al abrir la guía se ven los pasos y la foto queda lista', (
@@ -250,6 +256,7 @@ void main() {
       ),
     );
 
+    await _abrirFiltros(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Cliente'), 'genus');
     await tester.pump();
     await tester.ensureVisible(find.text('Buscar'));
@@ -266,7 +273,7 @@ void main() {
     expect(estilo.decoration, isNot(TextDecoration.underline));
 
     await tester.pumpAndSettle();
-    expect(find.text('Tu guía'), findsOneWidget);
+    expect(find.text('Guía de remisión'), findsOneWidget);
     expect(find.text('Estamos buscando tu solicitud'), findsNothing);
     // La foto se pidió al buscar...
     expect(fotosPedidas, 1);
@@ -298,6 +305,7 @@ void main() {
         },
       ],
     );
+    await _abrirFiltros(tester);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'N° pedido'),
@@ -310,16 +318,15 @@ void main() {
 
     // Una sola: se abre de frente, como las demás, con el sello DESPACHADO
     // y sin foto ni ubicación.
-    expect(find.text('Tu guía'), findsOneWidget);
+    expect(find.text('Guía de remisión'), findsOneWidget);
     expect(find.text('T001-95643'), findsOneWidget);
     expect(find.text('Minera Arequipa S.A.'), findsOneWidget);
     expect(find.text('4900109327'), findsOneWidget);
     expect(find.text('81115782'), findsOneWidget);
     expect(find.text('DESPACHADO'), findsOneWidget);
-    expect(find.text('Almacen Ate'), findsOneWidget);
+    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
     expect(find.text('CERRO COLORADO - AREQUIPA - AREQUIPA'), findsOneWidget);
-    expect(find.text('Entregada a'), findsOneWidget);
-    expect(find.text('Amazon'), findsOneWidget);
+    expect(find.textContaining('entregada a Amazon'), findsOneWidget);
     expect(find.text('Ver foto'), findsNothing);
     expect(find.text('Ubicación'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -341,6 +348,7 @@ void main() {
         },
       ],
     );
+    await _abrirFiltros(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'N° de guía'),
       'T033',
@@ -350,7 +358,7 @@ void main() {
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 guías encontradas'), findsOneWidget);
+    expect(find.text('2 guías'), findsOneWidget);
     // Sin resumen por estado arriba de la lista.
     expect(find.text('1 despachada'), findsNothing);
     expect(find.text('Despachado'), findsOneWidget);
@@ -386,6 +394,7 @@ void main() {
         },
       ],
     );
+    await _abrirFiltros(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'N° de guía'),
       'T044',
@@ -404,7 +413,7 @@ void main() {
     );
     await tester.tap(find.text('T044-1'));
     await tester.pumpAndSettle();
-    expect(find.text('Almacen Santa Clara'), findsOneWidget);
+    expect(find.text('Salió de Almacen Santa Clara'), findsOneWidget);
     expect(
       find.textContaining('Registrada en Despacho Santa Clara'),
       findsOneWidget,
@@ -416,6 +425,7 @@ void main() {
     tester,
   ) async {
     await _abrirRastreo(tester);
+    await _abrirFiltros(tester);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'N° de guía'),
@@ -455,6 +465,7 @@ void main() {
         },
       ],
     );
+    await _abrirFiltros(tester);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'N° de guía'),
@@ -464,7 +475,7 @@ void main() {
     await tester.ensureVisible(find.text('Buscar'));
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
-    expect(find.text('2 guías encontradas'), findsOneWidget);
+    expect(find.text('2 guías'), findsOneWidget);
 
     await tester.tap(find.text('Rechazada'));
     await tester.pumpAndSettle();
@@ -479,6 +490,7 @@ void main() {
     tester,
   ) async {
     await _abrirRastreo(tester);
+    await _abrirFiltros(tester);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'N° de guía'),
@@ -495,16 +507,14 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Tu guía'), findsNothing);
+    expect(find.text('Guía de remisión'), findsNothing);
   });
 
-  testWidgets('Sin datos no busca; varias guías se listan sobre el paisaje', (
-    tester,
-  ) async {
+  testWidgets('Sin datos no busca; varias guías se listan', (tester) async {
     await _abrirRastreo(tester);
+    await _abrirFiltros(tester);
 
     expect(find.text('Ver todas las guías'), findsNothing);
-    expect(find.text('Fechas'), findsNothing);
     await tester.ensureVisible(find.text('Buscar'));
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
@@ -517,15 +527,13 @@ void main() {
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 guías encontradas'), findsOneWidget);
+    expect(find.text('2 guías'), findsOneWidget);
     // Sin chips ni resumen por estado: solo cuántas se encontraron.
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.text('1 en ruta'), findsNothing);
     expect(find.text('1 entregada'), findsNothing);
     expect(find.text('T028-130133'), findsOneWidget);
     expect(find.text('T033-3455'), findsOneWidget);
-    // El paisaje con el camión también está en los resultados.
-    expect(find.byType(EscenaRuta), findsOneWidget);
     // Con varias, la ventana de los pasos no sale al buscar...
     expect(find.byType(VentanaBusqueda), findsNothing);
 
@@ -535,7 +543,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(VentanaBusqueda), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Tu guía'), findsOneWidget);
+    expect(find.text('Guía de remisión'), findsOneWidget);
     expect(find.byType(VentanaBusqueda), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -547,6 +555,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await _abrirRastreo(tester);
+    await _abrirFiltros(tester);
 
     await tester.tap(find.widgetWithText(TextField, 'N° de guía'));
     await tester.pump();
@@ -571,6 +580,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await _abrirRastreo(tester);
+    await _abrirFiltros(tester);
     expect(tester.takeException(), isNull);
 
     await tester.enterText(find.widgetWithText(TextField, 'N° de guía'), 'T');
@@ -625,12 +635,13 @@ void main() {
   ) async {
     // Guías de hace semanas: en los últimos 10 días no aparecen.
     await _abrirRastreo(tester, datos: _datos);
+    await _abrirFiltros(tester);
 
-    // Fecha inicio: hace 9 días; fecha fin: hoy.
+    // Desde hace 9 días hasta hoy.
     final ahora = DateTime.now();
     final formato = DateFormat('dd/MM/yyyy');
-    expect(find.text('Fecha inicio'), findsOneWidget);
-    expect(find.text('Fecha fin'), findsOneWidget);
+    expect(find.text('Desde'), findsOneWidget);
+    expect(find.text('Hasta'), findsOneWidget);
     expect(
       find.text(formato.format(ahora.subtract(const Duration(days: 9)))),
       findsOneWidget,
@@ -649,7 +660,7 @@ void main() {
       find.textContaining('No encontramos ninguna guía de los últimos 10 días'),
       findsOneWidget,
     );
-    expect(find.text('Tu guía'), findsNothing);
+    expect(find.text('Guía de remisión'), findsNothing);
   });
 
   testWidgets('Al comercial el servidor le manda solo las guías del rango', (

@@ -8,6 +8,7 @@ import '../../services/buscador_lugares.dart';
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
 import '../../widgets/mapa_ubicacion.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 
 const _centroLima = LatLng(-12.0464, -77.0428);
@@ -157,7 +158,7 @@ class _SucursalEditScreenState extends State<SucursalEditScreen> {
         _nombreController.text.trim().isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BarraIpesa(
         title: Text(_esNueva ? 'Nueva sucursal' : widget.sucursal!.nombre),
         actions: [
           if (!_esNueva)
@@ -249,7 +250,7 @@ class _SucursalEditScreenState extends State<SucursalEditScreen> {
             ),
             const SizedBox(height: 8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(Ipesa.radio),
               child: SizedBox(
                 height: 380,
                 child: FlutterMap(
@@ -274,9 +275,7 @@ class _SucursalEditScreenState extends State<SucursalEditScreen> {
                         ),
                       ),
                     if (_centro != null)
-                      MarkerLayer(
-                        markers: [marcador(_centro!, Ipesa.petroleo)],
-                      ),
+                      MarkerLayer(markers: [marcador(_centro!, Ipesa.negro)]),
                     atribucionMapa,
                   ],
                 ),
@@ -309,7 +308,7 @@ class _SucursalEditScreenState extends State<SucursalEditScreen> {
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Ipesa.negro,
                       ),
                     )
                   : const Icon(Icons.save),

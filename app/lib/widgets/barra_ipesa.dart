@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+import 'marca_rpa.dart';
+
+/// La franja negra de arriba con el corte verde en diagonal a la derecha.
+/// Con [conLogo], el logo de IPESA va sobre el verde.
+class FranjaIpesa extends StatelessWidget {
+  const FranjaIpesa({super.key, this.conLogo = true});
+
+  final bool conLogo;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _PintorFranja(),
+    child: !conLogo
+        ? const SizedBox.expand()
+        : SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Image.asset(
+                  'assets/brand/ipesa_blanco.png',
+                  height: 17,
+                  color: Ipesa.negro,
+                  semanticLabel: 'IPESA',
+                ),
+              ),
+            ),
+          ),
+  );
+}
+
+class _PintorFranja extends CustomPainter {
+  const _PintorFranja();
+
+  /// Ancho del verde a media altura: el logo y su margen.
+  static const _verde = 118.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Ipesa.negro);
+    final medio = size.width - _verde;
+    final inclinacion = size.height / 2;
+    canvas.drawPath(
+      Path()
+        ..moveTo(medio + inclinacion, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width, size.height)
+        ..lineTo(medio - inclinacion, size.height)
+        ..close(),
+      Paint()..color = Ipesa.verde,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PintorFranja anterior) => false;
+}
+
+/// La barra de las pantallas interiores: negra, con el título en blanco y
+/// el corte verde de IPESA. Con [actions] o en pantallas muy angostas el
+/// verde va sin el logo, para dejarles el sitio.
+class BarraIpesa extends StatelessWidget implements PreferredSizeWidget {
+  const BarraIpesa({super.key, required this.title, this.actions = const []});
+
+  final Widget title;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+    toolbarHeight: 60,
+    titleSpacing: 0,
+    title: Padding(
+      // El título termina antes del verde.
+      padding: EdgeInsets.only(
+        left: Navigator.of(context).canPop() ? 0 : 20,
+        right: actions.isEmpty ? 118 : 70,
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: title,
+      ),
+    ),
+    actions: actions,
+    actionsIconTheme: const IconThemeData(color: Ipesa.negro),
+    flexibleSpace: FranjaIpesa(conLogo: actions.isEmpty),
+  );
+}
+
+/// La barra de las pantallas con portada (tareas y Rastrear): lo que va a
+/// la izquierda (menú o volver), la marca RPA y el logo de IPESA.
+class BarraMarca extends StatelessWidget {
+  const BarraMarca({super.key, required this.inicio, this.conRpa = true});
+
+  final List<Widget> inicio;
+
+  /// En la portada de Rastrear la marca RPA ya va en grande debajo.
+  final bool conRpa;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 64 + MediaQuery.paddingOf(context).top,
+    child: Stack(
+      children: [
+        const Positioned.fill(child: FranjaIpesa()),
+        Positioned.fill(
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8, right: 126),
+              child: Row(
+                children: [
+                  ...inicio,
+                  if (conRpa) ...[
+                    const SizedBox(width: 6),
+                    const Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: MarcaRpa(tamano: 42, claro: true),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Un botón de [BarraMarca], en blanco sobre el negro.
+class BotonBarra extends StatelessWidget {
+  const BotonBarra({
+    super.key,
+    required this.ayuda,
+    required this.icono,
+    required this.onPressed,
+  });
+
+  final String ayuda;
+  final IconData icono;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: ayuda,
+    onPressed: onPressed,
+    icon: Icon(icono, color: Colors.white, size: 26),
+  );
+}
+
+/// En la PC, lo de los formularios no se estira de lado a lado: va al
+/// centro. [abajo] es para lo que está fijo al pie (toma solo su alto).
+class AnchoComodo extends StatelessWidget {
+  const AnchoComodo({super.key, required this.child, this.abajo = false});
+
+  final Widget child;
+  final bool abajo;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: abajo ? 1 : null,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: SizedBox(width: double.infinity, child: child),
+    ),
+  );
+}

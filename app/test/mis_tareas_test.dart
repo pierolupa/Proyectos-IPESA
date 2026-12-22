@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Despacho Corte'), findsNothing);
     // No hay nada que buscar.
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('Estás al día'), findsOneWidget);
   });
 
   testWidgets('Entregar y el menú de opciones están en la tarjeta', (

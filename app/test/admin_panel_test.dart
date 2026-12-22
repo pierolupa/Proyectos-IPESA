@@ -382,7 +382,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Rastrear guía'));
     await tester.pumpAndSettle();
-    expect(find.text('Rastrea tus guías'), findsOneWidget);
+    expect(find.text('¿Dónde está tu guía?'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Volver al panel'));
     await tester.pumpAndSettle();
