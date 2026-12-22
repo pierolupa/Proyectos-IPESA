@@ -34,10 +34,10 @@ let sheetsClientPromise = null;
  * corriendo dentro de Google Cloud), se usan las credenciales por defecto
  * del entorno (Application Default Credentials) como respaldo.
  */
-function getAuthOptions() {
+function getAuthOptions(scopes = SCOPES) {
   const rawKey = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
   if (!rawKey) {
-    return { scopes: SCOPES };
+    return { scopes };
   }
   let credentials;
   try {
@@ -47,7 +47,7 @@ function getAuthOptions() {
       'GOOGLE_SERVICE_ACCOUNT_KEY no es un JSON válido. Debe ser el contenido completo del archivo de la cuenta de servicio.',
     );
   }
-  return { credentials, scopes: SCOPES };
+  return { credentials, scopes };
 }
 
 function getSheetsClient() {
@@ -1362,6 +1362,7 @@ async function buscarDespachos(numero) {
 }
 
 module.exports = {
+  getAuthOptions,
   buscarDespachos,
   listarDespachos,
   listarGuiasArchivadas,

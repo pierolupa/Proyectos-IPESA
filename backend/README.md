@@ -162,6 +162,20 @@ la versión del script con la acción `eliminar` (manda la foto a la papelera
 de Drive); con una versión anterior la foto se quita de la guía pero el
 archivo queda en la carpeta.
 
+#### Fotos más rápidas (opcional, gratis)
+
+Para **ver** una foto, el backend puede leerla directo de Drive en vez de
+pedírsela al Apps Script. Hace falta, una sola vez:
+
+1. Compartir la carpeta **Fotos RPA** como **Lector** con el `client_email`
+   de la cuenta de servicio de la hoja.
+2. Activar **Google Drive API** en el proyecto de Google Cloud de esa cuenta
+   (*APIs y servicios → Biblioteca → Google Drive API → Habilitar*).
+
+Si falta alguno, o Drive falla, la foto se pide al Apps Script como siempre
+(y no se vuelve a probar directo por 5 minutos). Guardar, buscar y borrar
+fotos sigue siendo trabajo del Apps Script.
+
 ### Fotos en Vercel Blob (alternativa, gratis en el plan Hobby)
 
 Si Drive está configurado se usa Drive; si no, Vercel Blob.

@@ -1,5 +1,6 @@
 const { Readable } = require('node:stream');
 const { put, get, del } = require('@vercel/blob');
+const { leerDirecto } = require('./driveDirecto');
 
 /**
  * Foto de la entrega al cliente (guía firmada), guardada en PRIVADO: no se
@@ -144,13 +145,15 @@ async function buscarFoto(prefijo, { desde, hasta } = {}) {
 /** Envía la foto guardada en `url` como respuesta HTTP. */
 async function enviarFoto(url, res) {
   if (url.startsWith(PREFIJO_DRIVE)) {
-    const { base64, tipo } = await llamarDrive({
-      accion: 'leer',
-      id: url.slice(PREFIJO_DRIVE.length),
-    });
-    res.set('Content-Type', tipo || 'image/jpeg');
+    const id = url.slice(PREFIJO_DRIVE.length);
+    let foto = await leerDirecto(id);
+    if (!foto) {
+      const { base64, tipo } = await llamarDrive({ accion: 'leer', id });
+      foto = { tipo, datos: Buffer.from(base64, 'base64') };
+    }
+    res.set('Content-Type', foto.tipo || 'image/jpeg');
     res.set('Cache-Control', 'private, max-age=86400');
-    return res.send(Buffer.from(base64, 'base64'));
+    return res.send(foto.datos);
   }
   const resultado = await get(url, { access: 'private' });
   if (!resultado || !resultado.stream) {
