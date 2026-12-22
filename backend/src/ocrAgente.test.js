@@ -218,6 +218,63 @@ describe('segunda lectura del comprobante de agencia', () => {
     console.error.mockRestore();
   });
 
+  // T001-100536: el ticket tapa al transportista de la guía y la IA lo
+  // completa con la agencia.
+  const union = {
+    numero_guia: 'T001-100536',
+    agencia_razon_social: 'TRANSPORTES DE CARGA UNION EXPRESS S.A.C.',
+    agencia_ruc: null,
+    agencia_monto: 60,
+    agencia_comprobante: 'V319-0035191',
+    agencia_guia_referida: 'T001-100536',
+    transportista_guia: 'TRANSPORTES DE CARGA UNION EXPRESS S.A.C.',
+    hay_comprobante_agencia: true,
+  };
+
+  it('T001-100536: es agencia aunque la IA la anote como transportista de la guía', async () => {
+    responde(union);
+    responde({ hay_comprobante_agencia: true, agencia_comprobante: 'V319-0035191' });
+    expect(await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', [])).toEqual({
+      numero_guia: 'T001-100536',
+      agencia_razon_social: 'TRANSPORTES DE CARGA UNION EXPRESS S.A.C.',
+      agencia_ruc: null,
+      agencia_monto: 60,
+      agencia_comprobante: 'V319-0035191',
+    });
+  });
+
+  it('también si puso el RUC de la agencia entre los de la guía (T001-100538)', async () => {
+    const antezana = {
+      agencia_razon_social: 'LOGISTICA ANTEZANA S.A.C.', agencia_ruc: '20613706306',
+      agencia_monto: 12, agencia_comprobante: 'GE01-00125067',
+    };
+    responde({ ...antezana, rucs_de_la_guia: ['20101639275', '20613706306'], hay_comprobante_agencia: true });
+    responde({ ...antezana, hay_comprobante_agencia: true });
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(antezana);
+  });
+
+  it('en ese caso el mismo RUC no basta: tiene que coincidir el número', async () => {
+    const dudosa = { ...union, agencia_ruc: '20603848141', transportista_guia_ruc: '20603848141' };
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    responde(dudosa);
+    responde({ hay_comprobante_agencia: true, agencia_ruc: '20603848141', agencia_comprobante: null });
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
+    // Y un RUC que la segunda no confirma (podría ser el del cliente) no se guarda.
+    responde(dudosa);
+    responde({ hay_comprobante_agencia: true, agencia_comprobante: 'V319-35191' });
+    const r = await leerComprobante('ZmFrZQ==', 'image/jpeg');
+    expect([r.agencia_comprobante, r.agencia_ruc]).toEqual(['V319-0035191', null]);
+    console.warn.mockRestore();
+  });
+
+  it('Transporte Natale sigue sin ser agencia, y sin número propio tampoco', async () => {
+    responde({ ...union, agencia_razon_social: 'TRANSPORTE NATALE S.A.C', transportista_guia: 'TRANSPORTE NATALE S.A.C' });
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
+    responde({ ...union, agencia_ruc: '20603848141', agencia_comprobante: '3' });
+    expect(await leerComprobante('ZmFrZQ==', 'image/jpeg')).toEqual(nada);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2); // sin segunda lectura
+  });
+
   it('sin comprobante no hace la segunda lectura', async () => {
     responde({ numero_guia: 'T001-1', hay_comprobante_agencia: false });
     await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', []);

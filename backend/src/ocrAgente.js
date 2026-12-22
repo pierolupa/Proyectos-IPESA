@@ -22,9 +22,16 @@ const MODELO = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const RUC_IPESA = '20101639275';
 const INSTRUCCIONES_COMPROBANTE = `A veces sobre la guía hay pegado (o al \
 lado) un comprobante pequeño de una AGENCIA de transporte o encomiendas \
-(boleta, factura, "vale de encomienda", "orden de traslado"; ej. Palomino, \
-Señor de Luren, ITTSA, GH Bus, Shalom, Marvisur). Si lo hay, lee de ESE \
-comprobante, aunque la guía no diga que es una entrega en agencia.
+(boleta, factura, "vale de encomienda", "orden de traslado", "orden de \
+servicio", "guía de envío", "guía transportista electrónica"; ej. Palomino, \
+Señor de Luren, ITTSA, GH Bus, Shalom, Marvisur, Express Union, Antezana, \
+Perú Bus). Si lo hay, lee de ESE comprobante, aunque la guía no diga que es \
+una entrega en agencia.
+
+Casi siempre es una tira angosta y larga engrapada sobre el lado IZQUIERDO \
+de la guía: tapa el logo de IPESA, los nombres de los campos y la razón \
+social del transportista. Si el lado izquierdo de la guía está tapado por \
+otro papel impreso, ese papel es el comprobante.
 
 OJO: la empresa de transporte que figura DENTRO de la guía (en "Datos del \
 Transporte" o "Información del Transportista", ej. "TRANSPORTE NATALE \
@@ -46,8 +53,10 @@ recibido o entregado. Si no ves ese papel aparte, todo null.
   número (ej. "F017-0034441", "G003-0072373", "FV54-00000936", \
   "0059-00136016"). Si es un ticket sin serie y número de boleta o factura, \
   usa su número de orden o de ticket (ej. en Shalom, "NRO. ORDEN: 98678356" \
-  → "98678356"). NUNCA el número de la guía de IPESA (T001-..., T028-...), \
-  ni la guía que el ticket solo menciona (GRR, "guía de remisión", ej. \
+  → "98678356"). Si el papel se llama "guía transportista" o "guía de \
+  envío", su propio número (V…, GE…) también vale. NUNCA el número de la \
+  guía de IPESA (T001-..., T028-...), ni la guía que el ticket solo \
+  menciona (GRR, "guías remitente", "guía de remisión", ej. \
   "GRR: 001-0095448"), ni el código o la clave de seguridad.
 - agencia_guia_referida: la guía de remisión que el comprobante menciona \
   (GRR o similar), tal cual; null si no menciona ninguna. Sirve para no \
@@ -55,16 +64,16 @@ recibido o entregado. Si no ves ese papel aparte, todo null.
 
 - transportista_guia: la razón social de la empresa de transporte que \
   figura DENTRO de la guía de IPESA ("Información del Transportista"), tal \
-  cual; null si no se ve.
+  cual; null si no se ve o si el comprobante la tapa. NUNCA pongas aquí la \
+  agencia que emite el comprobante.
 - transportista_guia_ruc: el RUC de esa empresa de transporte de la guía \
-  (11 dígitos); null si no se ve.
+  (11 dígitos); null si no se ve o si está tapado.
 - rucs_de_la_guia: TODOS los RUC impresos en la guía de IPESA misma \
   (remitente, destinatario, transportista), como lista de textos; [] si \
   no se ven. No incluyas el RUC del comprobante pegado.
 - hay_comprobante_agencia: true SOLO si ves un papel aparte (ticket, \
-  boleta o factura) emitido por una agencia, pegado o al lado de la guía; \
-  false en cualquier otro caso (solo la guía, firmas, sellos). Ante la \
-  duda, false.
+  boleta, factura o guía de la agencia), pegado o al lado de la guía; \
+  false si solo están la guía, firmas o sellos.
 
 Si no hay comprobante de agencia en la foto, usa null en los 5 campos de \
 la agencia (los del transportista y los RUC de la guía igual léelos).`;
@@ -265,7 +274,23 @@ const SIN_COMPROBANTE = {
 function comprobanteDeLaIA(datos) {
   const confirma = datos?.hay_comprobante_agencia === true
     || String(datos?.hay_comprobante_agencia).toLowerCase() === 'true';
-  return confirma ? comprobanteDe(datos) : { ...SIN_COMPROBANTE };
+  if (!confirma) return { ...SIN_COMPROBANTE };
+  const comprobante = comprobanteDe(datos);
+  if (hayComprobante(comprobante)) return comprobante;
+  // El comprobante suele tapar al transportista y los RUC de la guía, y la
+  // IA los "completa" con los de la agencia: parecería que la agencia es el
+  // transportista de la guía. Si el papel tiene su propio número (el
+  // transportista de la guía no tiene uno) se deja como dudoso (también si
+  // repitió ese número como "guía que menciona"), y solo vale
+  // si la segunda lectura encuentra ese mismo número.
+  const dudoso = comprobanteDe({
+    ...datos,
+    transportista_guia: null,
+    transportista_guia_ruc: null,
+    rucs_de_la_guia: [],
+    agencia_guia_referida: null,
+  });
+  return dudoso.agencia_comprobante ? { ...dudoso, dudoso: true } : comprobante;
 }
 
 /**
@@ -321,8 +346,10 @@ function comprobanteDe(datos) {
 
 const PROMPT_VERIFICAR_COMPROBANTE = `Revisa esta foto con mucha atención. \
 ¿Hay un comprobante de una AGENCIA de transporte o encomiendas (ticket, \
-boleta, factura, vale de encomienda) como un PAPEL APARTE, pegado o al lado \
-de la guía de remisión de IPESA?
+boleta, factura, vale de encomienda, orden de traslado o de servicio, guía \
+de envío, guía transportista electrónica) como un PAPEL APARTE, pegado o al \
+lado de la guía de remisión de IPESA? Suele ser una tira angosta sobre el \
+lado izquierdo, que tapa el logo de IPESA.
 
 NO cuentan: la guía de IPESA misma (sus recuadros, la empresa de transporte \
 que figura dentro de la guía, sus RUC), los sellos de recibido o entregado, \
@@ -330,7 +357,9 @@ las firmas ni las anotaciones a mano.
 
 Si ese papel aparte está en la foto, copia EXACTAMENTE lo que está impreso \
 en él: el RUC de la agencia que lo emite (11 dígitos), su número de \
-comprobante (serie y número) y su razón social. Si no ves ese papel con \
+comprobante (serie y número; no el de la guía T… que menciona) y su razón \
+social. El RUC del remitente (IPESA) o del destinatario no es el de la \
+agencia: si el papel no trae el suyo, null. Si no ves ese papel con \
 claridad, responde hay_comprobante_agencia: false y todo null. No completes \
 ni supongas ningún dato.
 
@@ -356,7 +385,8 @@ function claveComprobante(numero) {
  * número de comprobante; si no, o si la segunda falla, no hay comprobante
  * (la IA a veces "inventaba" uno, con una agencia real de otras guías).
  */
-async function confirmarComprobante(imagenBase64, mediaType, primera) {
+async function confirmarComprobante(imagenBase64, mediaType, leida) {
+  const { dudoso, ...primera } = leida;
   if (!hayComprobante(primera)) return primera;
   let segunda;
   try {
@@ -376,7 +406,12 @@ async function confirmarComprobante(imagenBase64, mediaType, primera) {
   const mismoRuc = Boolean(primera.agencia_ruc) && primera.agencia_ruc === segunda.agencia_ruc;
   const mismoNumero = Boolean(primera.agencia_comprobante)
     && claveComprobante(primera.agencia_comprobante) === claveComprobante(segunda.agencia_comprobante);
-  if (!mismoRuc && !mismoNumero) return { ...SIN_COMPROBANTE };
+  if (!mismoNumero && (dudoso || !mismoRuc)) {
+    console.warn('Comprobante de agencia descartado: las dos lecturas no coinciden.');
+    return { ...SIN_COMPROBANTE };
+  }
+  // Un RUC dudoso podría ser el del cliente: vale el de la segunda lectura.
+  if (dudoso && !mismoRuc) primera.agencia_ruc = null;
   return {
     agencia_razon_social: primera.agencia_razon_social ?? segunda.agencia_razon_social,
     agencia_ruc: primera.agencia_ruc ?? segunda.agencia_ruc,
