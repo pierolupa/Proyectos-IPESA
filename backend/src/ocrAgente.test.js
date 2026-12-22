@@ -229,10 +229,11 @@ describe('número de pedido', () => {
   beforeEach(() => mockGenerateContent.mockReset());
   const leer = async () => (await leerGuiaConIA('ZmFrZQ==', 'image/jpeg')).numero_pedido;
 
-  it('solo vale con 10 dígitos y si empieza con 018 o 49', () => {
+  it('solo vale con 10 dígitos y si empieza con 018, 49 o 46', () => {
     expect(pedidoValido('0188199471')).toBe('0188199471');
     expect(pedidoValido('188199471')).toBe('0188199471'); // sin el cero
     expect(pedidoValido(' 4900119229 ')).toBe('4900119229');
+    expect(pedidoValido('4600000506')).toBe('4600000506');
     // Órdenes de compra reales que se colaron, y pedidos incompletos.
     for (const malo of ['4500033967', '83322103', '6000184342', '4510119137', 'P16965', '0080249582',
       '018818594', '01881494989', '49000117185', '0004957OCM26', '', null]) {
@@ -254,6 +255,31 @@ describe('número de pedido', () => {
   it('aunque la orden de compra también empiece con 49', async () => {
     responde({ documentos: 'Orden de Compra:4900000001;Pedido:0188199471', numero_pedido: '4900000001' });
     expect(await leer()).toBe('0188199471');
+  });
+
+  it('T001-99771: un traslado con pedido "46…"', async () => {
+    responde({ documentos: ';Pedido:4600000506;N° Bultos:1;Entrega:0081124684', numero_pedido: '4600000506' });
+    expect(await leer()).toBe('4600000506');
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('T009-36561: una orden de compra "46…" no pasa por pedido', async () => {
+    responde({ documentos: 'Orden de Compra:4600151077;Pedido:0188196747', numero_pedido: '4600151077' });
+    expect(await leer()).toBe('0188196747');
+    // Sin la línea completa, el "46…" se confirma con la segunda lectura.
+    responde({ numero_pedido: '4600151077' });
+    responde({ numero_pedido: '0188196747', orden_compra: '4600151077' });
+    expect(await leer()).toBe('0188196747');
+    responde({ numero_pedido: '4600151077' });
+    responde({ numero_pedido: '4600151077', orden_compra: '4600151077' });
+    expect(await leer()).toBeNull();
+    responde({ documentos: 'Orden de Compra:4600151077;Ped', numero_pedido: '4600151077' });
+    responde({ numero_pedido: '4600151077', orden_compra: null });
+    expect(await leer()).toBeNull();
+    // Un traslado leído sin la línea sí se acepta.
+    responde({ numero_pedido: '4600000506' });
+    responde({ numero_pedido: '4600000506', orden_compra: null });
+    expect(await leer()).toBe('4600000506');
   });
 
   it('si solo leyó la orden de compra, vuelve a leer el pedido', async () => {

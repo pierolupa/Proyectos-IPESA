@@ -107,7 +107,7 @@ extrae estos campos:
   Bultos:1;Entrega:0080249582").
 - numero_pedido: en esa línea, SOLO el número que va justo después de la \
   palabra "Pedido:" (en el ejemplo, "0188199471"). Tiene 10 dígitos y \
-  empieza con "018" o con "49". NUNCA el de "Orden de Compra:" (en el \
+  empieza con "018", "49" o "46". NUNCA el de "Orden de Compra:" (en el \
   ejemplo, "4500039967"), que suele ir antes y es del cliente. Si la guía \
   no trae "Pedido:", null.
 - numero_entrega: el valor de "Entrega" en esa misma línea de "Documentos".
@@ -165,7 +165,7 @@ async function leerGuiaConIA(imagenBase64, mediaType) {
 }
 
 /**
- * Un número de pedido de IPESA (10 dígitos: "018…" o "49…"), o null si no
+ * Un número de pedido de IPESA (10 dígitos: "018…", "49…" o "46…"), o null si no
  * lo es. Así nunca pasa la orden de compra del cliente (4500039967,
  * 83322103, P16965…) ni un pedido al que le falta o le sobra un dígito.
  */
@@ -174,16 +174,25 @@ function pedidoValido(valor) {
   if (!/^\d+$/.test(texto)) return null;
   const numero = texto.replace(/^0+/, '');
   if (/^18\d{7}$/.test(numero)) return `0${numero}`;
-  return /^49\d{8}$/.test(numero) ? numero : null;
+  return /^4[69]\d{8}$/.test(numero) ? numero : null;
+}
+
+/** El número que sigue a "Orden de Compra:" en la línea "Documentos", o null. */
+function ordenDeCompraDe(datos) {
+  const enLinea = String(datos?.documentos ?? '').match(/compra\s*:\s*([^;,|]*)/i);
+  return enLinea ? enLinea[1].replace(/\s/g, '') : null;
 }
 
 /**
  * El pedido de lo que leyó la IA: primero el que sigue a "Pedido:" en la
  * línea "Documentos" copiada tal cual; si no se ve ahí, el que ella separó.
+ * Los "46…" solo valen si siguen a "Pedido:": hay clientes cuya orden de
+ * compra también empieza así (4600151077).
  */
 function pedidoDe(datos) {
   const enLinea = String(datos?.documentos ?? '').match(/pedido\s*:\s*([^;,|]*)/i);
-  return pedidoValido(enLinea?.[1]) ?? pedidoValido(datos?.numero_pedido);
+  const separado = pedidoValido(datos?.numero_pedido);
+  return pedidoValido(enLinea?.[1]) ?? (separado?.startsWith('46') ? null : separado);
 }
 
 const PROMPT_VERIFICAR_PEDIDO = `En esta foto de una guía de remisión de \
@@ -191,12 +200,13 @@ IPESA busca la sección "Datos adicionales", línea "Documentos". Suele decir \
 "Orden de Compra:…;Pedido:…;N° Bultos:…;Entrega:…".
 
 Copia SOLO el número que va justo después de "Pedido:", dígito por dígito. \
-Tiene exactamente 10 dígitos y empieza con "018" o con "49". NO es la orden \
+Tiene exactamente 10 dígitos y empieza con "018", "49" o "46". NO es la orden \
 de compra (va después de "Orden de Compra:") ni la entrega. Si no lo ves \
-con claridad o está tapado, usa null: no lo completes ni lo supongas.
+con claridad o está tapado, usa null: no lo completes ni lo supongas. En \
+orden_compra copia aparte lo que va después de "Orden de Compra:", o null.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional: \
-{"numero_pedido": string|null}.`;
+{"numero_pedido": string|null, "orden_compra": string|null}.`;
 
 /**
  * El número de pedido. Si la primera lectura trajo otra cosa (la orden de
@@ -217,7 +227,11 @@ async function confirmarPedido(imagenBase64, mediaType, datos) {
       ],
       config: { responseMimeType: 'application/json' },
     });
-    return pedidoValido(jsonDeLaIA(respuesta)?.numero_pedido);
+    const segunda = jsonDeLaIA(respuesta);
+    const leido = pedidoValido(segunda?.numero_pedido);
+    // Un "46…" igual a la orden de compra es la orden de compra.
+    const compras = [ordenDeCompraDe(datos), String(segunda?.orden_compra ?? '').replace(/\s/g, '')];
+    return leido?.startsWith('46') && compras.includes(leido) ? null : leido;
   } catch (err) {
     console.error('No se pudo confirmar el número de pedido:', err);
     return null;
