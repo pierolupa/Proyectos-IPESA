@@ -102,9 +102,14 @@ extrae estos campos:
 - destino: el campo "Punto de Llegada" dentro de "Datos del Destinatario".
 - origen: el campo "Punto de Partida" (la dirección desde donde sale la \
   mercadería; suele estar en "Datos del Traslado" o junto al remitente).
-- numero_pedido: el valor de "Pedido" dentro de la línea "Documentos" en \
-  "Datos adicionales" (ej. si dice "Pedido:0188173910", el valor es \
-  "0188173910").
+- documentos: la línea "Documentos" de "Datos adicionales" COMPLETA, copiada \
+  tal cual (ej. "Orden de Compra:4500039967;Pedido:0188199471;N° \
+  Bultos:1;Entrega:0080249582").
+- numero_pedido: en esa línea, SOLO el número que va justo después de la \
+  palabra "Pedido:" (en el ejemplo, "0188199471"). Tiene 10 dígitos y \
+  empieza con "018" o con "49". NUNCA el de "Orden de Compra:" (en el \
+  ejemplo, "4500039967"), que suele ir antes y es del cliente. Si la guía \
+  no trae "Pedido:", null.
 - numero_entrega: el valor de "Entrega" en esa misma línea de "Documentos".
 
 ${INSTRUCCIONES_COMPROBANTE}
@@ -112,7 +117,7 @@ ${INSTRUCCIONES_COMPROBANTE}
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, sin \
 explicaciones y sin bloques de código markdown, con exactamente esta forma:
 
-{"numero_guia": string|null, "destinatario": string|null, "destino": string|null, "origen": string|null, "numero_pedido": string|null, "numero_entrega": string|null, ${CAMPOS_COMPROBANTE}}
+{"numero_guia": string|null, "destinatario": string|null, "destino": string|null, "origen": string|null, "documentos": string|null, "numero_pedido": string|null, "numero_entrega": string|null, ${CAMPOS_COMPROBANTE}}
 
 Si no puedes leer un campo con confianza, usa null para ese campo en vez de \
 inventar un valor.`;
@@ -144,15 +149,79 @@ async function leerGuiaConIA(imagenBase64, mediaType) {
     throw new Error(`La IA no devolvió un JSON válido: ${texto}`);
   }
 
+  const [numeroPedido, comprobante] = await Promise.all([
+    confirmarPedido(imagenBase64, mediaType, datos),
+    confirmarComprobante(imagenBase64, mediaType, comprobanteDeLaIA(datos)),
+  ]);
   return {
     numero_guia: datos.numero_guia || null,
     destinatario: datos.destinatario || null,
     destino: datos.destino || null,
     origen: datos.origen || null,
-    numero_pedido: datos.numero_pedido || null,
+    numero_pedido: numeroPedido,
     numero_entrega: datos.numero_entrega || null,
-    ...(await confirmarComprobante(imagenBase64, mediaType, comprobanteDeLaIA(datos))),
+    ...comprobante,
   };
+}
+
+/**
+ * Un número de pedido de IPESA (10 dígitos: "018…" o "49…"), o null si no
+ * lo es. Así nunca pasa la orden de compra del cliente (4500039967,
+ * 83322103, P16965…) ni un pedido al que le falta o le sobra un dígito.
+ */
+function pedidoValido(valor) {
+  const texto = String(valor ?? '').replace(/\s/g, '');
+  if (!/^\d+$/.test(texto)) return null;
+  const numero = texto.replace(/^0+/, '');
+  if (/^18\d{7}$/.test(numero)) return `0${numero}`;
+  return /^49\d{8}$/.test(numero) ? numero : null;
+}
+
+/**
+ * El pedido de lo que leyó la IA: primero el que sigue a "Pedido:" en la
+ * línea "Documentos" copiada tal cual; si no se ve ahí, el que ella separó.
+ */
+function pedidoDe(datos) {
+  const enLinea = String(datos?.documentos ?? '').match(/pedido\s*:\s*([^;,|]*)/i);
+  return pedidoValido(enLinea?.[1]) ?? pedidoValido(datos?.numero_pedido);
+}
+
+const PROMPT_VERIFICAR_PEDIDO = `En esta foto de una guía de remisión de \
+IPESA busca la sección "Datos adicionales", línea "Documentos". Suele decir \
+"Orden de Compra:…;Pedido:…;N° Bultos:…;Entrega:…".
+
+Copia SOLO el número que va justo después de "Pedido:", dígito por dígito. \
+Tiene exactamente 10 dígitos y empieza con "018" o con "49". NO es la orden \
+de compra (va después de "Orden de Compra:") ni la entrega. Si no lo ves \
+con claridad o está tapado, usa null: no lo completes ni lo supongas.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional: \
+{"numero_pedido": string|null}.`;
+
+/**
+ * El número de pedido. Si la primera lectura trajo otra cosa (la orden de
+ * compra, o un pedido incompleto), se vuelve a leer solo ese dato; si
+ * tampoco sale uno válido, queda vacío antes que equivocado. Las guías sin
+ * pedido (traslados) no gastan la segunda lectura.
+ */
+async function confirmarPedido(imagenBase64, mediaType, datos) {
+  const pedido = pedidoDe(datos);
+  if (pedido) return pedido;
+  if (!datos?.numero_pedido && !/pedido|compra/i.test(String(datos?.documentos ?? ''))) return null;
+  try {
+    const respuesta = await getClient().models.generateContent({
+      model: MODELO,
+      contents: [
+        { inlineData: { mimeType: mediaType, data: imagenBase64 } },
+        { text: PROMPT_VERIFICAR_PEDIDO },
+      ],
+      config: { responseMimeType: 'application/json' },
+    });
+    return pedidoValido(jsonDeLaIA(respuesta)?.numero_pedido);
+  } catch (err) {
+    console.error('No se pudo confirmar el número de pedido:', err);
+    return null;
+  }
 }
 
 /** El monto como número (acepta "S/ 70.00", "70,00", 70). */
@@ -420,6 +489,7 @@ ve el número de guía con confianza, usa null en vez de inventarlo.`,
 
 module.exports = {
   leerGuiaConIA,
+  pedidoValido,
   leerNumeroGuia,
   leerComprobante,
   claveGuia,

@@ -5,7 +5,7 @@ jest.mock('@google/genai', () => ({
 
 process.env.GEMINI_API_KEY = 'prueba';
 const {
-  leerNumeroGuia, leerComprobante, claveGuia, comprobanteDe, hayComprobante,
+  leerGuiaConIA, pedidoValido, leerNumeroGuia, leerComprobante, claveGuia, comprobanteDe, hayComprobante,
 } = require('./ocrAgente');
 
 const responde = (json) => mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify(json) });
@@ -221,6 +221,62 @@ describe('segunda lectura del comprobante de agencia', () => {
   it('sin comprobante no hace la segunda lectura', async () => {
     responde({ numero_guia: 'T001-1', hay_comprobante_agencia: false });
     await leerNumeroGuia('ZmFrZQ==', 'image/jpeg', []);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('número de pedido', () => {
+  beforeEach(() => mockGenerateContent.mockReset());
+  const leer = async () => (await leerGuiaConIA('ZmFrZQ==', 'image/jpeg')).numero_pedido;
+
+  it('solo vale con 10 dígitos y si empieza con 018 o 49', () => {
+    expect(pedidoValido('0188199471')).toBe('0188199471');
+    expect(pedidoValido('188199471')).toBe('0188199471'); // sin el cero
+    expect(pedidoValido(' 4900119229 ')).toBe('4900119229');
+    // Órdenes de compra reales que se colaron, y pedidos incompletos.
+    for (const malo of ['4500033967', '83322103', '6000184342', '4510119137', 'P16965', '0080249582',
+      '018818594', '01881494989', '49000117185', '0004957OCM26', '', null]) {
+      expect(pedidoValido(malo)).toBeNull();
+    }
+  });
+
+  it('T013-29150: toma el que sigue a "Pedido:", no la orden de compra', async () => {
+    responde({
+      numero_guia: 'T013-29150',
+      documentos: 'Orden de Compra:4500039967;Pedido:0188199471;N° Bultos:1;Entrega:0080249582',
+      numero_pedido: '4500039967',
+      numero_entrega: '0080249582',
+    });
+    expect(await leer()).toBe('0188199471');
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('aunque la orden de compra también empiece con 49', async () => {
+    responde({ documentos: 'Orden de Compra:4900000001;Pedido:0188199471', numero_pedido: '4900000001' });
+    expect(await leer()).toBe('0188199471');
+  });
+
+  it('si solo leyó la orden de compra, vuelve a leer el pedido', async () => {
+    responde({ numero_pedido: '83322103' });
+    responde({ numero_pedido: '0188199623' });
+    expect(await leer()).toBe('0188199623');
+    expect(mockGenerateContent.mock.calls[1][0].contents[1].text).toContain('Pedido:');
+  });
+
+  it('si tampoco sale o la segunda lectura falla, queda vacío', async () => {
+    responde({ numero_pedido: '83322103' });
+    responde({ numero_pedido: '83322103' });
+    expect(await leer()).toBeNull();
+    responde({ numero_guia: 'T001-1', numero_pedido: '018818594' });
+    mockGenerateContent.mockRejectedValueOnce(new Error('503'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await leerGuiaConIA('ZmFrZQ==', 'image/jpeg')).toMatchObject({ numero_guia: 'T001-1', numero_pedido: null });
+    console.error.mockRestore();
+  });
+
+  it('una guía sin pedido no gasta la segunda lectura', async () => {
+    responde({ documentos: 'N° Bultos:1;Entrega:0072122706', numero_pedido: null });
+    expect(await leer()).toBeNull();
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);
   });
 });
