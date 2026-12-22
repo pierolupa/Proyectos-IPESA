@@ -215,7 +215,7 @@ nombre | rol | pin | activo | provincia | encargado
 - `rol`: `transportista`, `Almacenero`, `administrador`, `comercial` o
   `Sub administrador`. El almacenero hace lo mismo que un transportista y
   además puede **recepcionar guías** (menú ☰): fotografía cada guía que
-  llega para leer su número y queda en las columnas `recepcion_*` de la
+  llega para leer su número y queda en las columnas `recepcion_*` (fecha, hora y almacén) de la
   hoja `Guias`. Es solo informativo: no guarda la foto ni cambia el estado
   o las tareas de nadie. Tras cambiar el rol, esa
   persona tiene que cerrar sesión y volver a entrar. El equipo comercial entra a la vista **Rastreo de

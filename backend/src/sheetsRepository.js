@@ -74,8 +74,8 @@ function requireSheetId() {
  * Columnas de la hoja de guías: posición fija, la del arreglo COLUMNS.
  * A..S son las columnas de siempre y se leen por posición, se llame como se
  * llame su encabezado ("Nro Pedido", "Foto"...): esos encabezados nunca se
- * tocan. Las que se agregaron después van a continuación de la S (T..AH), y
- * el servidor solo escribe esos encabezados. Lo que haya después de la AH
+ * tocan. Las que se agregaron después van a continuación de la S (T..AI), y
+ * el servidor solo escribe esos encabezados. Lo que haya después de la AI
  * se reescribe tal cual estaba.
  */
 const ULTIMA_COLUMNA = 'ZZ';
@@ -112,6 +112,32 @@ const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
 const vacia = (valor) => normalizar(valor) === '';
 const celda = (fila, i) => (fila[i] === undefined || fila[i] === null ? '' : fila[i]);
 
+const DESFASE_PERU_MS = 5 * 60 * 60 * 1000; // Perú: UTC-5 todo el año
+
+/** El momento de la recepción (ISO) como va en la hoja: fecha y hora. */
+function recepcionACeldas(iso) {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return { recepcion_fecha: iso ?? '', recepcion_hora: '' };
+  const [dia, hora] = new Date(ms - DESFASE_PERU_MS).toISOString().split('T');
+  return {
+    recepcion_fecha: dia.split('-').reverse().join('/'),
+    recepcion_hora: hora.slice(0, 5),
+  };
+}
+
+/**
+ * El momento (ISO) que dicen las celdas de fecha y hora. Si la fecha no
+ * tiene esa forma (ya es el momento completo, o la escribieron de otra
+ * manera), se devuelve tal cual.
+ */
+function recepcionDeCeldas(fecha, hora) {
+  const f = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(fecha ?? '').trim());
+  if (!f) return fecha;
+  const h = /^(\d{1,2}):(\d{2})/.exec(String(hora ?? '').trim()) || [0, 0, 0];
+  const ms = Date.UTC(+f[3], +f[2] - 1, +f[1], +h[1], +h[2]) + DESFASE_PERU_MS;
+  return new Date(ms).toISOString();
+}
+
 function rowToGuia(row, rowNumber) {
   const guia = {};
   COLUMNS.forEach((col, i) => {
@@ -122,6 +148,8 @@ function rowToGuia(row, rowNumber) {
   guia.corregido_por_admin =
     guia.corregido_por_admin === true ||
     String(guia.corregido_por_admin).trim().toLowerCase() === 'true';
+  guia.recepcion_fecha = recepcionDeCeldas(guia.recepcion_fecha, guia.recepcion_hora);
+  delete guia.recepcion_hora;
   guia.estado = String(guia.estado).trim();
   guia.numero_guia = String(guia.numero_guia).trim();
   // Un valor que no es de transbordo (por ejemplo, un dato viejo en esa
@@ -143,8 +171,9 @@ function rowToGuia(row, rowNumber) {
 function guiaToRow(guia) {
   const fila = [...(guia._fila || [])];
   while (fila.length < ANCHO) fila.push('');
+  const datos = { ...guia, ...recepcionACeldas(guia.recepcion_fecha) };
   COLUMNS.forEach((col, i) => {
-    const value = guia[col];
+    const value = datos[col];
     fila[i] = value === undefined || value === null ? '' : value;
   });
   return fila.map((v) => (v === undefined || v === null ? '' : v));
@@ -228,6 +257,7 @@ function esDeSuColumna(fila, i) {
     case 'observacion_entrega':
     case 'recepcion_fecha':
     case 'recepcion_por':
+    case 'recepcion_hora':
       return false;
     default:
       return true;
@@ -621,13 +651,14 @@ async function anotarRecepcion(guia) {
   const pestana = guia._archivo || SHEET_NAME;
   // Una pestaña de año creada antes de que hubiera recepciones es más angosta.
   if (guia._archivo) await asegurarAncho(sheets, spreadsheetId, pestana);
+  const celdas = { ...guia, ...recepcionACeldas(guia.recepcion_fecha) };
   const desde = letraColumna(POSICION.recepcion_fecha + 1);
   const hasta = letraColumna(POSICION.recepcion_fecha + COLUMNS_RECEPCION.length);
   await sheets.spreadsheets.values.update({
     spreadsheetId,
     range: `'${pestana}'!${desde}${guia._row}:${hasta}${guia._row}`,
     valueInputOption: 'RAW',
-    requestBody: { values: [COLUMNS_RECEPCION.map((c) => guia[c] ?? '')] },
+    requestBody: { values: [COLUMNS_RECEPCION.map((c) => celdas[c] ?? '')] },
   }).finally(invalidarCacheGuias);
 }
 
