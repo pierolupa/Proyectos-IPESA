@@ -567,7 +567,7 @@ class _LineaTiempo extends StatelessWidget {
         unirDespachos(app.todasLasGuias, app.despachos).deGuia[guia.clave] ??
         const [];
     final g = guia;
-    final recojo = sucursalDeRecojo(context, g) ?? g.origen;
+    final recojo = sucursalDeRecojo(context, g) ?? g.salioDe;
     // Con el comprobante a la vista, el nombre de la agencia no se repite.
     final lugar =
         g.tieneComprobanteAgencia &&

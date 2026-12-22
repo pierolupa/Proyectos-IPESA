@@ -197,7 +197,7 @@ class _AdminGuiaEditScreenState extends State<AdminGuiaEditScreen> {
           const SizedBox(height: 16),
           Text(
             'Destinatario: ${guia.destinatario}\n'
-            'Punto de partida: ${guia.origen}\n'
+            'Punto de partida: ${guia.salioDe}\n'
             'Destino: ${guia.destino}\n'
             'Transportista: ${guia.transportista}'
             '${guia.resumenTransbordo.isNotEmpty ? '\n${guia.resumenTransbordo}' : ''}'

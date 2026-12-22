@@ -165,6 +165,23 @@ class Guia {
     if (agenciaMonto case final m?) 'S/ ${m.toStringAsFixed(2)}',
   ].join(' · ');
 
+  /// De dónde salió, para mostrarlo: si la despachó un usuario de almacén
+  /// ("Almacen Chocope"), de su sede ("Chocope"); si no, [origen] (la
+  /// sucursal donde se escaneó o la dirección leída de la guía).
+  String get salioDe => almacenQueDespacho ?? origen.trim();
+
+  /// "Chocope" si la despachó "Almacen Chocope"; null si fue un
+  /// transportista. En un transbordo cuenta quien la tenía al salir.
+  String? get almacenQueDespacho {
+    final quien = transbordoAceptado && transbordoDe.trim().isNotEmpty
+        ? transbordoDe
+        : transportista;
+    return RegExp(
+      r'^\s*almac[eé]n\s+(\S.*?)\s*$',
+      caseSensitive: false,
+    ).firstMatch(quien)?.group(1);
+  }
+
   bool get eliminacionPendiente => eliminacion == 'pendiente';
   bool get eliminacionRechazada => eliminacion == 'rechazada';
 

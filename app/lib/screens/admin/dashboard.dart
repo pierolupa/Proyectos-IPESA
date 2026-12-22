@@ -16,6 +16,7 @@ import 'transportistas.dart';
 
 part 'analisis_agencias.dart';
 part 'analisis_transporte.dart';
+part 'recorrido.dart';
 
 const _colorEnRuta = Color(0xFF2459A8);
 const _colorEntregado = Color(0xFF1D6B41);
@@ -577,12 +578,17 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
       sucursales: {for (final s in appState.sucursales) s.nombre},
     );
 
+    final recorrido = RecorridoGuias.calcular(
+      appState.guiasConRecepciones,
+      _periodo,
+      ahora: DateTime.now(),
+    );
+
     return RefreshIndicator(
       onRefresh: () => context.read<AppState>().cargarGuias(),
       child: LayoutBuilder(
         builder: (context, c) {
-          final ancho = c.maxWidth;
-          final ancha = ancho >= 1000;
+          final ancha = c.maxWidth >= 1000;
           const sep = 16.0;
 
           void ver(String titulo, List<Guia> guias) => mostrarGuiasDelDashboard(
@@ -591,98 +597,17 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
             guias,
             periodo: datos.periodo.etiqueta,
           );
-          final entregadas = datos.de({GrupoEstado.entregado});
-          final cifras = [
-            _Cifra(
-              onTap: () => ver('Guías del periodo', datos.guias),
-              etiqueta: 'Guías del periodo',
-              valor: '${datos.total}',
-              detalle:
-                  '${datos.clienteFinal} cliente · ${datos.agencia} agencia',
-            ),
-            _Cifra(
-              onTap: () => ver('Entregadas', entregadas),
-              etiqueta: 'Entregadas',
-              valor: '${datos.entregadas}',
-              detalle: datos.enSucursal == 0
-                  ? 'a cliente o agencia'
-                  : '${datos.enSucursal} en sucursal',
-              marca: _colorEntregado,
-            ),
-            _Cifra(
-              onTap: () => ver(
-                'En ruta',
-                datos.de({GrupoEstado.enRuta, GrupoEstado.trasbordo}),
-              ),
-              etiqueta: 'En ruta',
-              valor: '${datos.pendientes}',
-              detalle: datos.atrasadas.isEmpty
-                  ? 'ninguna atrasada'
-                  : '${datos.atrasadas.length} con más de 24 h',
-              marca: _colorEnRuta,
-            ),
-            _Cifra(
-              onTap: () => ver('Rechazadas', datos.de({GrupoEstado.rechazado})),
-              etiqueta: 'Rechazadas',
-              valor: '${datos.rechazadas}',
-              detalle: '${_porcentaje(datos.tasaRechazo)} del total',
-              marca: _colorRechazado,
-            ),
-            // Sin tiempos de entrega: no reflejan la realidad (la entrega
-            // se registra cuando el transportista puede, no cuando ocurre).
-            _Cifra(
-              onTap: () => ver('Entregadas', entregadas),
-              etiqueta: 'Clientes atendidos',
-              valor: '${datos.clientesAtendidos}',
-              detalle: 'con alguna entrega',
-            ),
-            _Cifra(
-              onTap: () => ver('Guías de los transportistas', datos.guias),
-              etiqueta: 'Transportistas',
-              valor: '${datos.transportistasActivos}',
-              detalle: datos.transportistasActivos == 0
-                  ? 'sin movimiento'
-                  : 'activos en el periodo',
-            ),
-            _Cifra(
-              onTap: () => ver('Enviadas por agencia', datos.conComprobante),
-              etiqueta: 'Costo de agencias',
-              valor: soles(datos.costoAgencias),
-              detalle: datos.comprobantes == 0
-                  ? 'sin comprobantes'
-                  : datos.comprobantes == 1
-                  ? '1 comprobante'
-                  : '${datos.comprobantes} comprobantes',
-            ),
-            _Cifra(
-              onTap: () => ver('Enviadas por agencia', datos.conComprobante),
-              etiqueta: 'Costo por pedido',
-              valor: datos.costoPromedioAgencia == null
-                  ? '—'
-                  : soles(datos.costoPromedioAgencia!),
-              detalle: 'promedio por pedido',
-            ),
-          ];
-
-          // 8 cifras: 4 por fila en computadora, 2 en lo demás.
-          final columnasCifras = ancha ? 4 : 2;
-          final anchoGrilla = ancha ? (ancho - 48 - sep) * 0.64 : ancho - 48;
-          final anchoCifra =
-              (anchoGrilla - sep * (columnasCifras - 1)) / columnasCifras;
-          final grilla = Wrap(
-            spacing: sep,
-            runSpacing: sep,
-            children: [
-              for (final cifra in cifras)
-                SizedBox(width: anchoCifra, child: cifra),
-            ],
+          final flujo = _Flujo(
+            recorrido: recorrido,
+            clientes: datos.clientesAtendidos,
+            onVer: ver,
           );
-          final hero = _Tocable(
-            onTap: () => ver('Guías del periodo', datos.guias),
-            child: _Cumplimiento(datos: datos),
+          final almacenes = _PorAlmacen(
+            almacenes: recorrido.almacenes,
+            enTabla: c.maxWidth >= 640,
+            onVer: ver,
           );
           final grafico = _GraficoEntregas(datos: datos);
-          final estados = _Estados(datos: datos);
           final ranking = _Ranking(datos: datos);
           // Con el mismo cálculo que "Análisis de agencias".
           final agencias = _Agencias(
@@ -693,6 +618,8 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
               sucursales: [for (final s in appState.sucursales) s.nombre],
               conAnterior: false,
             ),
+            total: datos.costoAgencias,
+            porPedido: datos.costoPromedioAgencia,
             onAnalisis: () => setState(() => _vista = 1),
           );
 
@@ -722,27 +649,32 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
                   ),
                 ],
               ),
+              const SizedBox(height: 18),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _periodo.esHoy
+                      ? 'El recorrido de las guías de hoy'
+                      : 'El recorrido de las guías',
+                  style: Ipesa.titulo(ancha ? 24 : 20, color: Ipesa.texto),
+                ),
+              ),
+              const SizedBox(height: 12),
+              flujo,
               const SizedBox(height: sep),
               if (ancha) ...[
-                fila([hero, grilla], [36, 64]),
+                fila([almacenes, agencias], [58, 42]),
                 const SizedBox(height: sep),
-                fila([grafico, estados], [62, 38]),
-                const SizedBox(height: sep),
-                // Agencias donde estaba "Requiere atención" (las atrasadas
-                // siguen en la cifra "En ruta").
-                fila([ranking, agencias], [50, 50]),
+                fila([grafico, ranking], [58, 42]),
               ] else ...[
-                hero,
+                almacenes,
                 const SizedBox(height: sep),
-                grilla,
+                agencias,
                 const SizedBox(height: sep),
                 grafico,
                 const SizedBox(height: sep),
-                estados,
-                const SizedBox(height: sep),
                 ranking,
-                const SizedBox(height: sep),
-                agencias,
               ],
             ],
           );
@@ -883,168 +815,6 @@ class _Cifra extends StatelessWidget {
   }
 }
 
-/// La cifra principal: qué parte de las guías del periodo ya se entregó.
-class _Cumplimiento extends StatelessWidget {
-  const _Cumplimiento({required this.datos});
-
-  final IndicadoresOperacion datos;
-
-  static const _verde = Color(0xFF7FD6C8);
-  static const _rojo = Color(0xFFF2A39B);
-
-  @override
-  Widget build(BuildContext context) {
-    final vacio = datos.total == 0;
-    Widget cifra(String etiqueta, double valor, String detalle) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            etiqueta,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Ipesa.suaveSobreNegro,
-            ),
-          ),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              vacio ? '—' : _porcentaje(valor),
-              style: Ipesa.titulo(48, color: Colors.white),
-            ),
-          ),
-          Text(
-            detalle,
-            style: const TextStyle(fontSize: 14, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-    Widget muestra(Color color, String texto) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(texto, style: const TextStyle(fontSize: 13, color: Colors.white)),
-      ],
-    );
-    final cerradas = datos.entregadas + datos.rechazadas;
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Ipesa.negro,
-        borderRadius: BorderRadius.circular(Ipesa.radio),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            datos.periodo.etiqueta,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
-              color: Ipesa.suaveSobreNegro,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (vacio)
-            const Text(
-              'Aún no hay guías en este periodo.',
-              style: TextStyle(fontSize: 15, color: Colors.white),
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                cifra(
-                  'Cierre',
-                  datos.cierre,
-                  '$cerradas de ${datos.total} finalizadas',
-                ),
-                const SizedBox(width: 16),
-                cifra(
-                  'Eficiencia',
-                  datos.eficiencia,
-                  '${datos.entregadas} de ${datos.total} entregadas',
-                ),
-              ],
-            ),
-          const SizedBox(height: 18),
-          // Entregadas y rechazadas llenan la barra; lo que falta sigue en
-          // ruta.
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child: Row(
-                children: [
-                  if (datos.entregadas > 0)
-                    Expanded(
-                      flex: datos.entregadas,
-                      child: Container(color: _verde),
-                    ),
-                  if (datos.entregadas > 0 && datos.rechazadas > 0)
-                    const SizedBox(width: 2),
-                  if (datos.rechazadas > 0)
-                    Expanded(
-                      flex: datos.rechazadas,
-                      child: Container(color: _rojo),
-                    ),
-                  if (datos.pendientes > 0 || vacio)
-                    Expanded(
-                      flex: vacio ? 1 : datos.pendientes,
-                      child: Container(
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (!vacio) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 16,
-              runSpacing: 4,
-              children: [
-                muestra(
-                  _verde,
-                  datos.entregadas == 1
-                      ? '1 entregada'
-                      : '${datos.entregadas} entregadas',
-                ),
-                muestra(
-                  _rojo,
-                  datos.rechazadas == 1
-                      ? '1 rechazada'
-                      : '${datos.rechazadas} rechazadas',
-                ),
-                muestra(
-                  Colors.white.withValues(alpha: 0.35),
-                  '${datos.pendientes} en ruta',
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Entregas y rechazos por hora (hoy) o por día.
 class _GraficoEntregas extends StatelessWidget {
   const _GraficoEntregas({required this.datos});
@@ -1057,6 +827,9 @@ class _GraficoEntregas extends StatelessWidget {
   Widget build(BuildContext context) {
     final serie = datos.serie;
     final maximo = serie.fold(0, (m, p) => p.total > m ? p.total : m);
+    final masAlta = maximo == 0
+        ? -1
+        : serie.indexWhere((p) => p.total == maximo);
     final tope = _topeRedondo(maximo);
     final marcas = [for (var i = 0; i <= 2; i++) tope * i ~/ 2];
     final etiquetaCada = serie.length > 16 ? 5 : (serie.length > 10 ? 2 : 1);
@@ -1074,20 +847,20 @@ class _GraficoEntregas extends StatelessWidget {
           const Wrap(
             spacing: 16,
             children: [
-              _Muestra(color: _colorEntregado, texto: 'Entregadas'),
+              _Muestra(color: Ipesa.verde, texto: 'Entregadas'),
               _Muestra(color: _colorRechazado, texto: 'Rechazadas'),
             ],
           ),
           const SizedBox(height: 14),
           SizedBox(
-            height: _alto + 34,
+            height: _alto + 46,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 // Eje: tres marcas redondas.
                 SizedBox(
                   width: 28,
-                  height: _alto + 34,
+                  height: _alto + 46,
                   child: Stack(
                     children: [
                       for (final m in marcas)
@@ -1130,6 +903,7 @@ class _GraficoEntregas extends StatelessWidget {
                                   serie[i].guias,
                                 ),
                                 punto: serie[i],
+                                conValor: i == masAlta,
                                 tope: tope,
                                 alto: _alto,
                                 conEtiqueta:
@@ -1165,6 +939,7 @@ class _Columna extends StatelessWidget {
     required this.tope,
     required this.alto,
     required this.conEtiqueta,
+    this.conValor = false,
     this.onTap,
   });
 
@@ -1173,6 +948,9 @@ class _Columna extends StatelessWidget {
   final int tope;
   final double alto;
   final bool conEtiqueta;
+
+  /// Escribe el total encima (la columna más alta).
+  final bool conValor;
 
   @override
   Widget build(BuildContext context) {
@@ -1205,10 +983,25 @@ class _Columna extends StatelessWidget {
     return Container(
       // Zona de toque de todo el alto, más ancha que la barra.
       color: Colors.transparent,
-      height: alto + 24,
+      height: alto + 24 + (conValor ? 20 : 0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          if (conValor)
+            SizedBox(
+              height: 20,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${punto.total}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Ipesa.texto,
+                  ),
+                ),
+              ),
+            ),
           Center(
             child: SizedBox(
               // Hasta 22 px, dejando siempre aire entre columnas.
@@ -1229,7 +1022,7 @@ class _Columna extends StatelessWidget {
                     Container(
                       height: altoEntregadas,
                       decoration: BoxDecoration(
-                        color: _colorEntregado,
+                        color: Ipesa.verde,
                         borderRadius: punto.rechazadas > 0
                             ? null
                             : const BorderRadius.vertical(top: extremo),
@@ -1288,183 +1081,6 @@ class _Muestra extends StatelessWidget {
           style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
         ),
       ],
-    );
-  }
-}
-
-/// Cómo se reparten las guías del periodo: una barra al 100 % y el detalle.
-class _Estados extends StatelessWidget {
-  const _Estados({required this.datos});
-
-  final IndicadoresOperacion datos;
-
-  @override
-  Widget build(BuildContext context) {
-    final partes = [
-      ('Entregadas', datos.entregadas, _colorEntregado),
-      ('En ruta', datos.pendientes, _colorEnRuta),
-      ('Rechazadas', datos.rechazadas, _colorRechazado),
-    ];
-    final grupos = {
-      'Entregadas': {GrupoEstado.entregado},
-      'En ruta': {GrupoEstado.enRuta, GrupoEstado.trasbordo},
-      'Rechazadas': {GrupoEstado.rechazado},
-    };
-    void ver(String titulo, List<Guia> guias) => mostrarGuiasDelDashboard(
-      context,
-      titulo,
-      guias,
-      periodo: datos.periodo.etiqueta,
-    );
-    final conValor = [
-      for (final p in partes)
-        if (p.$2 > 0) p,
-    ];
-    return _Tarjeta(
-      titulo: 'Estado de las guías',
-      subtitulo: '${datos.total} en el periodo',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 14,
-              child: conValor.isEmpty
-                  ? Container(color: Ipesa.segmento)
-                  : Row(
-                      children: [
-                        for (var i = 0; i < conValor.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 2),
-                          Expanded(
-                            flex: conValor[i].$2,
-                            child: Container(color: conValor[i].$3),
-                          ),
-                        ],
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          for (final (nombre, n, color) in partes)
-            _Tocable(
-              onTap: n == 0
-                  ? null
-                  : () => ver(nombre, datos.de(grupos[nombre]!)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        nombre,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Ipesa.etiqueta,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '$n',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Ipesa.texto,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 52,
-                      child: Text(
-                        datos.total == 0 ? '' : _porcentaje(n / datos.total),
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Ipesa.textoSuave,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          const Divider(height: 20, color: Ipesa.segmento),
-          const Text(
-            'Por tipo de entrega',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: Ipesa.textoSuave,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _Dato(
-                valor: datos.clienteFinal,
-                texto: 'Cliente final',
-                onTap: () => ver(
-                  'Cliente final',
-                  datos.guias
-                      .where((g) => g.tipoEntrega != TipoEntrega.agencia)
-                      .toList(),
-                ),
-              ),
-              _Dato(
-                valor: datos.agencia,
-                texto: 'Agencia',
-                onTap: () => ver(
-                  'Entrega en agencia',
-                  datos.guias
-                      .where((g) => g.tipoEntrega == TipoEntrega.agencia)
-                      .toList(),
-                ),
-              ),
-              _Dato(
-                valor: datos.enSucursal,
-                texto: 'Entregadas en sucursal',
-                onTap: () =>
-                    ver('Entregadas en sucursal', datos.entregadasEnSucursal),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Dato extends StatelessWidget {
-  const _Dato({required this.valor, required this.texto, this.onTap});
-
-  final int valor;
-  final String texto;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: _Tocable(
-        onTap: valor == 0 ? null : onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$valor', style: Ipesa.titulo(20, color: Ipesa.texto)),
-            Text(
-              texto,
-              style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1551,15 +1167,13 @@ class _FilaTransportista extends StatelessWidget {
           ),
           CircleAvatar(
             radius: 17,
-            backgroundColor: puesto == 1
-                ? const Color(0xFFFDE7CF)
-                : Ipesa.verdeClaro,
+            backgroundColor: puesto == 1 ? Ipesa.negro : Ipesa.verdeClaro,
             child: Text(
               iniciales,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: puesto == 1 ? const Color(0xFF9A4A0B) : Ipesa.negro,
+                color: puesto == 1 ? Colors.white : Ipesa.negro,
               ),
             ),
           ),
@@ -1594,23 +1208,7 @@ class _FilaTransportista extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: SizedBox(
-                          height: 6,
-                          child: Stack(
-                            children: [
-                              Container(color: Ipesa.verdeClaro),
-                              FractionallySizedBox(
-                                widthFactor: fila.cumplimiento,
-                                child: Container(color: Ipesa.verdeTexto),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    Expanded(child: _BarraAvance(fila.cumplimiento)),
                     SizedBox(
                       width: 48,
                       child: Text(
@@ -1638,9 +1236,18 @@ class _FilaTransportista extends StatelessWidget {
 /// las fotos), igual que el ranking de "Análisis de agencias": una barra
 /// por agencia, larga según lo que se le pagó.
 class _Agencias extends StatelessWidget {
-  const _Agencias({required this.analisis, this.onAnalisis});
+  const _Agencias({
+    required this.analisis,
+    required this.total,
+    this.porPedido,
+    this.onAnalisis,
+  });
 
   final AnalisisAgencias analisis;
+
+  /// Lo pagado en total y el promedio por pedido (null si no hubo).
+  final double total;
+  final double? porPedido;
 
   /// Abre "Análisis de agencias".
   final VoidCallback? onAnalisis;
@@ -1670,7 +1277,9 @@ class _Agencias extends StatelessWidget {
     final maximo = filas.fold<double>(0, (m, a) => math.max(m, a.costo));
     return _Tarjeta(
       titulo: 'Agencias',
-      subtitulo: 'Pedidos enviados y costo pagado a cada agencia en el periodo',
+      subtitulo: porPedido == null
+          ? 'Lo pagado a cada agencia en el periodo'
+          : 'Pagado: ${soles(total)} · ${soles(porPedido!)} por pedido',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

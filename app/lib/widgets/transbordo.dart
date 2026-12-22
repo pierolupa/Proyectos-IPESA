@@ -408,7 +408,7 @@ class _DatosGuia extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           [
-            if (g.origen.trim().isNotEmpty) 'Salió de ${g.origen.trim()}',
+            if (g.salioDe.isNotEmpty) 'Salió de ${g.salioDe}',
             salio,
           ].join(' · '),
           style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),

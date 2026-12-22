@@ -290,6 +290,12 @@ class AppState extends ChangeNotifier {
     _guias.where((g) => !g.soloRecepcion && _esDeSuZona(g)),
   );
 
+  /// Las del panel y también las que solo tienen la recepción de un almacén
+  /// (el sub administrador ve solo su zona, y esas no son de ninguna).
+  List<Guia> get guiasConRecepciones => List.unmodifiable(
+    _guias.where((g) => g.soloRecepcion ? !esSubAdministrador : _esDeSuZona(g)),
+  );
+
   /// Todas las cargadas, también las que no son de su zona: Rastrear busca
   /// cualquier guía. Al transportista, las de toda la base que trajo
   /// Rastrear (si no se pudieron traer, las suyas).

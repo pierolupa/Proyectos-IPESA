@@ -959,7 +959,7 @@ class _TarjetaTarea extends StatelessWidget {
     final hora = DateFormat('HH:mm');
     final meta = [
       g.tipoEntrega.etiqueta,
-      if (g.origen.trim().isNotEmpty) 'Sale de ${g.origen.trim()}',
+      if (g.salioDe.isNotEmpty) 'Sale de ${g.salioDe}',
       hora.format(g.fechaCreacion.toLocal()),
     ].join(' · ');
 

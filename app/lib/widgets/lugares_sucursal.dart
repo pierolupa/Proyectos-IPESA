@@ -21,8 +21,10 @@ String textoFechaCierre(Guia g) {
   return f == null ? '' : _fechaHora.format(f);
 }
 
-/// La sucursal (de las marcadas en el mapa) donde se recogió la guía.
+/// El almacén que la despachó o, si no, la sucursal (de las marcadas en el
+/// mapa) donde se recogió la guía.
 String? sucursalDeRecojo(BuildContext context, Guia g) =>
+    g.almacenQueDespacho ??
     context.read<AppState>().sucursalPorNombre(g.origen)?.nombre;
 
 /// La sucursal donde se entregó la guía; null si no se entregó en una.

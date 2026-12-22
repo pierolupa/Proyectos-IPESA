@@ -94,9 +94,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dashboard'), findsWidgets);
-    expect(find.text('Cierre'), findsOneWidget);
-    expect(find.text('Eficiencia'), findsOneWidget);
-    expect(find.text('Guías del periodo'), findsOneWidget);
+    expect(find.text('El recorrido de las guías de hoy'), findsOneWidget);
+    for (final paso in [
+      'Salieron',
+      'En ruta',
+      'Recepcionadas',
+      'Entregadas',
+      'Rechazadas',
+    ]) {
+      expect(find.text(paso), findsWidgets);
+    }
+    expect(find.text('Por almacén'), findsOneWidget);
     // Periodo: hoy o un rango de fechas de inicio a fin.
     for (final quitado in ['7 días', 'Mes', 'Todo']) {
       expect(find.text(quitado), findsNothing);
@@ -108,7 +116,7 @@ void main() {
     Navigator.of(tester.element(find.text('Fecha de inicio y fin'))).pop();
     await tester.pumpAndSettle();
     await tester.dragUntilVisible(
-      find.text('Estado de las guías'),
+      find.text('Agencias'),
       find.byType(ListView).first,
       const Offset(0, -300),
     );

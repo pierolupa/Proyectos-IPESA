@@ -229,7 +229,7 @@ void main() {
     await tester.tap(find.text('General'));
     await tester.pumpAndSettle();
     expect(find.text('Gasto en agencias'), findsNothing);
-    expect(find.text('Guías del periodo'), findsOneWidget);
+    expect(find.text('El recorrido de las guías de hoy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

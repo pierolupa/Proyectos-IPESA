@@ -77,7 +77,7 @@ class GuiaDetailScreen extends StatelessWidget {
               value: guia.tipoEntrega.etiqueta,
             ),
             _DetailRow(label: 'Destinatario', value: guia.destinatario),
-            _DetailRow(label: 'Punto de partida', value: guia.origen),
+            _DetailRow(label: 'Punto de partida', value: guia.salioDe),
             _DetailRow(label: 'Destino', value: guia.destino),
             _DetailRow(label: 'Transportista', value: guia.transportista),
             if (guia.numeroPedido.isNotEmpty)

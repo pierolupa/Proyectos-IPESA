@@ -1457,26 +1457,7 @@ class _FilaBarra extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child: Stack(
-                children: [
-                  Container(color: Ipesa.verdeClaro),
-                  FractionallySizedBox(
-                    widthFactor: fraccion.clamp(0, 1).toDouble(),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Ipesa.verdeTexto,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _BarraAvance(fraccion),
         ],
       ),
     );
