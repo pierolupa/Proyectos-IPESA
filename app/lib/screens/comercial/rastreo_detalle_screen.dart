@@ -278,8 +278,6 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
 
   void _verFoto() => _hoja(FotoEntrega(guia: widget.guia!));
 
-  void _verRecepcion() => _hoja(FotoRecepcion(guia: widget.guia!));
-
   void _verDocumento(DocumentoCliente documento) =>
       _hoja(FotoDocumentoCliente(guia: widget.guia!, documento: documento));
 
@@ -508,7 +506,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           ),
           if (guia.recepcionada) ...[
             const SizedBox(height: 12),
-            _BloqueRecepcion(guia: guia, onVerFoto: _verRecepcion),
+            _BloqueRecepcion(guia: guia),
           ],
         ],
       ),
@@ -668,58 +666,45 @@ class _Revelado extends CustomClipper<Rect> {
 
 /// "Recepcionada en …": un almacén confirmó que la guía llegó.
 class _BloqueRecepcion extends StatelessWidget {
-  const _BloqueRecepcion({required this.guia, required this.onVerFoto});
+  const _BloqueRecepcion({required this.guia});
 
   final Guia guia;
-  final VoidCallback onVerFoto;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Ipesa.menta,
-    borderRadius: BorderRadius.circular(12),
-    child: InkWell(
-      onTap: onVerFoto,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: BoxDecoration(
+      color: Ipesa.menta,
       borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Row(
-          children: [
-            const Icon(Icons.move_to_inbox_outlined, color: colorRecepcion),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Recepcionada en ${guia.recepcionEn}',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Ipesa.petroleo,
-                    ),
-                  ),
-                  Text(
-                    [
-                      _fechaHora.format(guia.recepcionFecha!.toLocal()),
-                      if (guia.recepcionEn != guia.recepcionPor)
-                        'por ${guia.recepcionPor}',
-                    ].join(' · '),
-                    style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
-                  ),
-                ],
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.move_to_inbox_outlined, color: colorRecepcion),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Recepcionada en ${guia.recepcionEn}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Ipesa.petroleo,
+                ),
               ),
-            ),
-            const Text(
-              'Ver foto',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Ipesa.turquesa,
+              Text(
+                [
+                  _fechaHora.format(guia.recepcionFecha!.toLocal()),
+                  if (guia.recepcionEn != guia.recepcionPor)
+                    'por ${guia.recepcionPor}',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     ),
   );
 }

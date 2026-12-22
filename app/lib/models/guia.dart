@@ -84,7 +84,6 @@ class Guia {
 
   /// La sucursal, o "lat, lng" si fue fuera de las marcadas en el mapa.
   final String recepcionLugar;
-  final String recepcionFoto;
 
   const Guia({
     required this.numeroGuia,
@@ -122,7 +121,6 @@ class Guia {
     this.recepcionFecha,
     this.recepcionPor = '',
     this.recepcionLugar = '',
-    this.recepcionFoto = '',
   }) : fechaCreacion = fechaCreacion ?? fechaActualizacion;
 
   /// En custodia mientras sigue en ruta: al entregarla, el dato queda solo
@@ -251,7 +249,6 @@ class Guia {
       recepcionFecha: DateTime.tryParse('${json['recepcion_fecha'] ?? ''}'),
       recepcionPor: '${json['recepcion_por'] ?? ''}'.trim(),
       recepcionLugar: '${json['recepcion_lugar'] ?? ''}'.trim(),
-      recepcionFoto: '${json['recepcion_foto'] ?? ''}'.trim(),
     );
   }
 
@@ -313,7 +310,6 @@ class Guia {
       recepcionFecha: recepcionFecha,
       recepcionPor: recepcionPor,
       recepcionLugar: recepcionLugar,
-      recepcionFoto: recepcionFoto,
     );
   }
 }

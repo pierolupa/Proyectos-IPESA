@@ -2,7 +2,7 @@
  * Recepción de guías en un almacén: el almacenero fotografía cada guía que
  * le llega, para validar que la mercadería llegó. Es opcional y no cambia
  * el estado de la guía ni cierra la tarea de nadie: solo queda anotado
- * cuándo, quién, dónde y la foto (columnas recepcion_*).
+ * cuándo, quién y dónde (columnas recepcion_*).
  *
  * Si la guía no estaba en la app (nadie la escaneó al salir), se crea un
  * registro solo con la recepción: sin transportista, así no es tarea de

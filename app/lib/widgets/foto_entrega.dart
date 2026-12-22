@@ -88,36 +88,6 @@ class _FotoEntregaState extends State<FotoEntrega> {
   }
 }
 
-/// Foto con que un almacén recibió la guía, con quién y cuándo.
-class FotoRecepcion extends StatelessWidget {
-  const FotoRecepcion({super.key, required this.guia});
-
-  final Guia guia;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        'Recepción en ${guia.recepcionEn}',
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      const SizedBox(height: 8),
-      if (guia.recepcionFoto.isEmpty)
-        const _Aviso(
-          icono: Icons.no_photography_outlined,
-          texto: 'Esta recepción no tiene foto guardada.',
-        )
-      else
-        _Miniatura(
-          guia: guia,
-          cargar: (app) => app.fotoRecepcion(guia),
-          documento: 'recepcion',
-        ),
-    ],
-  );
-}
-
 /// Foto del documento que pide el cliente (MIGO, H.E.S; ver
 /// DocumentoCliente), para el comercial y el administrador. Si no lo dieron
 /// en físico, dice que se envió por correo al asesor.
@@ -284,14 +254,9 @@ class _MiniaturaState extends State<_Miniatura> {
   final _mensaje = ValueNotifier<String?>(null);
   Timer? _borrarMensaje;
 
-  String get _titulo {
-    final que = switch (widget.documento) {
-      'entrega' => 'Entrega',
-      'recepcion' => 'Recepción',
-      final documento => documento,
-    };
-    return '$que · ${widget.guia.numeroGuia}';
-  }
+  String get _titulo => widget.documento == 'entrega'
+      ? 'Entrega · ${widget.guia.numeroGuia}'
+      : '${widget.documento} · ${widget.guia.numeroGuia}';
 
   @override
   void dispose() {

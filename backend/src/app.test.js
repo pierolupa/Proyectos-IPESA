@@ -2596,12 +2596,12 @@ describe('recepción de guías en un almacén', () => {
       fecha_actualizacion: '2026-01-01T00:00:00.000Z',
       recepcion_por: 'Almacen Viru',
       recepcion_lugar: 'Almacen Viru',
-      recepcion_foto: 'drive:foto',
     });
     expect(repo.anotarRecepcion).toHaveBeenCalledWith(expect.objectContaining({ _row: 7 }));
     expect(repo.crearGuias).not.toHaveBeenCalled();
     expect(repo.actualizarGuia).not.toHaveBeenCalled();
-    expect(fotos.guardarFoto).toHaveBeenCalledWith('RECEPCION_T001-9', FOTO_PRUEBA);
+    // Es informativo: no se guarda ninguna foto.
+    expect(fotos.guardarFoto).not.toHaveBeenCalled();
   });
 
   it('si no existía, la crea sin transportista (no es tarea de nadie)', async () => {
@@ -2620,7 +2620,7 @@ describe('recepción de guías en un almacén', () => {
     expect(nueva.recepcion_fecha).toBe(nueva.fecha_creacion);
   });
 
-  it('la misma guía dos veces: avisa y no guarda otra foto', async () => {
+  it('la misma guía dos veces: avisa y no la repite', async () => {
     repo.listarGuias.mockResolvedValue([guia({
       numero_guia: 'T001-9', recepcion_por: 'Almacen Viru', recepcion_fecha: '2026-12-22T15:05:00.000Z',
     })]);
@@ -2644,13 +2644,11 @@ describe('recepción de guías en un almacén', () => {
     );
   });
 
-  it('exige número, GPS y foto; si la foto no se guarda, no se recepciona', async () => {
-    for (const falta of ['numeroGuia', 'geo', 'foto']) {
+  it('exige número y GPS', async () => {
+    for (const falta of ['numeroGuia', 'geo']) {
       const res = await almacen().post('/recepciones').send({ ...pedido, [falta]: undefined });
       expect(res.status).toBe(400);
     }
-    fotos.guardarFoto.mockRejectedValue(new Error('timeout'));
-    expect((await almacen().post('/recepciones').send(pedido)).status).toBe(503);
     expect(repo.crearGuias).not.toHaveBeenCalled();
   });
 
@@ -2665,17 +2663,5 @@ describe('recepción de guías en un almacén', () => {
     ]);
     const res = await request().get('/guias?vigentes=2026-12-22T00:00:00.000Z');
     expect(res.body.map((g) => g.numero_guia)).toEqual(['A', 'C']);
-  });
-
-  it('la foto de recepción se ve pasando por la API', async () => {
-    fotos.enviarFoto.mockImplementation(async (_url, res) => res.send('img'));
-    const g = guia({ recepcion_foto: 'drive:r1' });
-    repo.listarGuias.mockResolvedValue([g]);
-    repo.buscarPorNumero.mockResolvedValue(g);
-    const url = `/guias/${g.numero_guia}/foto-recepcion`;
-    expect((await request().get(url)).status).toBe(200);
-    expect(fotos.enviarFoto).toHaveBeenCalledWith('drive:r1', expect.anything());
-    repo.buscarPorNumero.mockResolvedValue(guia());
-    expect((await request().get(url)).status).toBe(404);
   });
 });

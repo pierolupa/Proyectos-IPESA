@@ -63,7 +63,8 @@ class _Llegada {
 /// le llega (una tras otra, o de la galería), la IA lee el número y al
 /// confirmar quedan como "Recepcionadas". Si la guía no estaba en la app
 /// (nadie la escaneó al salir), se registra en ese momento. No cambia las
-/// tareas de nadie. GPS obligatorio: dice en qué almacén se recibió.
+/// tareas de nadie ni guarda las fotos: es solo informativo. GPS
+/// obligatorio: dice en qué almacén se recibió.
 class RecepcionScreen extends StatefulWidget {
   const RecepcionScreen({super.key});
 
@@ -260,7 +261,7 @@ class _RecepcionScreenState extends State<RecepcionScreen>
         l.error = null;
       }
     });
-    // Cada guía va con su foto en su propio pedido, de a pocas.
+    // Cada guía va en su propio pedido, de a pocas.
     final pendientes = [...listas];
     Future<void> enviar() async {
       while (pendientes.isNotEmpty) {
@@ -270,7 +271,6 @@ class _RecepcionScreenState extends State<RecepcionScreen>
         try {
           r = await appState.recepcionar(
             numeroGuia: l.numero.text.trim(),
-            foto: l.foto,
             lat: aLat,
             lng: aLng,
             datos: l.datos,
@@ -400,8 +400,8 @@ class _RecepcionScreenState extends State<RecepcionScreen>
                   ? recibidas == 1
                         ? '1 guía recepcionada ahora.'
                         : '$recibidas guías recepcionadas ahora.'
-                  : 'Una foto por guía (no por bulto). La IA lee el número '
-                        'mientras sigues.',
+                  : 'Una foto por guía, no por bulto. Solo se usa para leer '
+                        'el número: no se guarda.',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: recibidas > 0 ? FontWeight.w700 : null,

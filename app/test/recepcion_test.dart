@@ -43,7 +43,6 @@ Map<String, dynamic> _guia(
     'recepcion_fecha': _ahora.toIso8601String(),
     'recepcion_por': 'Almacen Viru',
     'recepcion_lugar': 'Almacen Viru',
-    'recepcion_foto': 'drive:r',
   },
 };
 
@@ -188,7 +187,8 @@ void main() {
       'T-NUEVA',
     });
     expect(recibidas.first['geo'], {'lat': -8.4, 'lng': -78.7});
-    expect(recibidas.first['foto'], isNotNull);
+    // La foto solo sirve para leer el número: no se envía.
+    expect(recibidas.first.containsKey('foto'), isFalse);
     expect(
       recibidas.firstWhere((r) => r['numeroGuia'] == 'T-NUEVA')['destinatario'],
       'Cliente T-NUEVA',
@@ -202,7 +202,7 @@ void main() {
   ) async {
     leidas = ['T-LISTA'];
     respuestas['T-LISTA'] = http.Response(
-      jsonEncode({'error': 'No se pudo guardar la foto.'}),
+      jsonEncode({'error': 'Google Sheets no responde.'}),
       503,
     );
     await mostrar(tester, await entrar(), const RecepcionScreen());
@@ -210,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar recepción (1)'));
     await tester.pumpAndSettle();
-    expect(find.text('No se pudo guardar la foto.'), findsOneWidget);
+    expect(find.text('Google Sheets no responde.'), findsOneWidget);
     await tester.tap(find.text('Confirmar recepción (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Recepcionada'), findsOneWidget);

@@ -74,8 +74,8 @@ function requireSheetId() {
  * Columnas de la hoja de guías: posición fija, la del arreglo COLUMNS.
  * A..S son las columnas de siempre y se leen por posición, se llame como se
  * llame su encabezado ("Nro Pedido", "Foto"...): esos encabezados nunca se
- * tocan. Las que se agregaron después van a continuación de la S (T..AJ), y
- * el servidor solo escribe esos encabezados. Lo que haya después de la AJ
+ * tocan. Las que se agregaron después van a continuación de la S (T..AI), y
+ * el servidor solo escribe esos encabezados. Lo que haya después de la AI
  * se reescribe tal cual estaba.
  */
 const ULTIMA_COLUMNA = 'ZZ';
@@ -227,7 +227,6 @@ function esDeSuColumna(fila, i) {
     case 'recepcion_fecha':
     case 'recepcion_por':
     case 'recepcion_lugar':
-    case 'recepcion_foto':
       return false;
     default:
       return true;

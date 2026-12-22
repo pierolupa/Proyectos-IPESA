@@ -899,14 +899,12 @@ class AppState extends ChangeNotifier {
   /// Almacenero: recibe una guía (ver GuiasApi.recepcionar).
   Future<RevisionRecepcion> recepcionar({
     required String numeroGuia,
-    required Uint8List foto,
     required double lat,
     required double lng,
     DatosGuiaLeida? datos,
   }) async {
     final r = await _api.recepcionar(
       numeroGuia: numeroGuia,
-      foto: foto,
       lat: lat,
       lng: lng,
       datos: datos,
@@ -918,8 +916,6 @@ class AppState extends ChangeNotifier {
     }
     return r;
   }
-
-  Future<Uint8List> fotoRecepcion(Guia guia) => _api.fotoRecepcion(guia);
 
   /// Regularización (solo administrador). Ver GuiasApi.regularizarGuia.
   Future<(Guia, String?)> regularizarGuia({

@@ -476,7 +476,6 @@ class GuiasApi {
   /// falla: vuelve como [SituacionRecepcion.yaRecibida].
   Future<RevisionRecepcion> recepcionar({
     required String numeroGuia,
-    required Uint8List foto,
     required double lat,
     required double lng,
     DatosGuiaLeida? datos,
@@ -486,7 +485,6 @@ class GuiasApi {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'numeroGuia': numeroGuia,
-        'foto': _fotoJson(foto),
         'geo': {'lat': lat, 'lng': lng},
         'destinatario': ?datos?.destinatario,
         'origen': ?datos?.origen,
@@ -501,20 +499,6 @@ class GuiasApi {
       _lanzarError(res);
     }
     return _revision(_decodeBody(res));
-  }
-
-  /// Los bytes de la foto con que el almacén recibió la guía.
-  Future<Uint8List> fotoRecepcion(Guia guia) async {
-    final res = await _client.get(
-      Uri.parse(_rutaGuia(guia, '/foto-recepcion')).replace(
-        queryParameters: {
-          'fechaCreacion': _fechaCreacion(guia),
-          'v': '${guia.recepcionFoto.hashCode.toUnsigned(32)}',
-        },
-      ),
-    );
-    if (res.statusCode != 200) _lanzarError(res);
-    return res.bodyBytes;
   }
 
   /// Los bytes de la foto del documento del cliente (MIGO, H.E.S).

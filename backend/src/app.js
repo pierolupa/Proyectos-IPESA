@@ -1808,32 +1808,19 @@ app.get('/recepciones/revisar', soloAlmaceneros, async (req, res, next) => {
   }
 });
 
-// Recepciona una guía (una por pedido: cada una lleva su foto).
+// Recepciona una guía. Es solo informativo: la foto se usa en la app para
+// leer el número y no se guarda.
 app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
   try {
     const {
-      geo, foto, destinatario, origen, destino, numeroPedido, numeroEntrega,
+      geo, destinatario, origen, destino, numeroPedido, numeroEntrega,
     } = req.body || {};
     const numero = String(req.body?.numeroGuia ?? '').trim();
     if (!numero) return res.status(400).json({ error: 'Falta el número de guía.' });
     if (!geo || typeof geo.lat !== 'number' || typeof geo.lng !== 'number') {
       return res.status(400).json({ error: 'GPS obligatorio para recepcionar una guía.' });
     }
-    if (!fotos.esFotoValida(foto)) {
-      return res.status(400).json({ error: 'Falta la foto de la guía.' });
-    }
     const quien = req.usuario.nombre;
-    // Antes de guardar la foto, para no dejar fotos de más en Drive.
-    const antes = await situacionDeRecepcion(numero, quien, { fresco: true });
-    if (antes.situacion === 'ya_recibida') return res.status(409).json(yaRecibida(antes.guia));
-
-    const { url } = await intentarGuardarFoto(`RECEPCION_${numero}`, foto);
-    if (!url) {
-      return res.status(503).json({
-        error: 'No se pudo guardar la foto en Google Drive, así que la guía '
-          + 'todavía no se recepcionó. Inténtalo de nuevo.',
-      });
-    }
     const aqui = sucursalEnPunto(await sucursalesParaRegistro(), geo.lat, geo.lng);
     const ahora = new Date().toISOString();
     const recepcion = {
@@ -1841,11 +1828,8 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
       recepcion_por: quien,
       // Fuera de una sucursal marcada en el mapa, el punto del GPS.
       recepcion_lugar: aqui ? aqui.nombre : `${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`,
-      recepcion_foto: url,
     };
 
-    // Guardar la foto tarda: la hoja se vuelve a leer para no escribir en
-    // una fila que ya se movió ni recibirla dos veces.
     const { situacion, guia } = await situacionDeRecepcion(numero, quien, { fresco: true });
     if (situacion === 'ya_recibida') return res.status(409).json(yaRecibida(guia));
     if (situacion === 'existe') {
@@ -1873,22 +1857,6 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
     };
     await repo.crearGuias([nueva]);
     res.status(201).json({ situacion, guia: nueva });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Foto con que el almacén recibió la guía; privada como las demás.
-app.get('/guias/:numeroGuia/foto-recepcion', async (req, res, next) => {
-  try {
-    const guia = await buscarRegistro(req.params.numeroGuia, req.query.fechaCreacion);
-    if (!guia) {
-      return res.status(404).json({ error: `Guía no encontrada: ${req.params.numeroGuia}` });
-    }
-    if (!guia.recepcion_foto) {
-      return res.status(404).json({ error: 'Esta guía no tiene foto de recepción.' });
-    }
-    await fotos.enviarFoto(guia.recepcion_foto, res);
   } catch (err) {
     next(err);
   }
