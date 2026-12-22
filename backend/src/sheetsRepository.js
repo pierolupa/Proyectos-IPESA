@@ -106,7 +106,6 @@ const {
   filasADespachos,
   filasDelRango,
 } = require('./despachos');
-const { corregirAgencias } = require('./correccionAgencias');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
 const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
@@ -443,13 +442,6 @@ async function leerGuiasDeHoja() {
       values: [nombres],
     });
   }
-  const aAgencia = corregirAgencias(orden.filas);
-  for (const { fila, columna, valores: celdas } of aAgencia) {
-    data.push({
-      range: `${SHEET_NAME}!${letraColumna(columna + 1)}${fila + 2}:${letraColumna(columna + celdas.length)}${fila + 2}`,
-      values: [celdas],
-    });
-  }
   if (data.length > 0) {
     try {
       // Columnas recién agregadas al sistema: puede que la hoja no las tenga.
@@ -463,7 +455,6 @@ async function leerGuiasDeHoja() {
           `Hoja de guías ordenada: filas ${orden.cambiadas.map((i) => i + 2).join(', ')}.`,
         );
       }
-      if (aAgencia.length > 0) console.log(`Pasadas a agencia: ${aAgencia.length / 2}.`);
     } catch (err) {
       console.error('No se pudo ordenar la hoja de guías:', err.message);
     }
