@@ -101,6 +101,8 @@ const {
   filasADespachos,
   filasDelRango,
 } = require('./despachos');
+const { corregirPedidos, INDICE_PEDIDO } = require('./correccionPedidos');
+const COLUMNA_PEDIDO = letraColumna(INDICE_PEDIDO + 1);
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
 const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
@@ -405,6 +407,13 @@ async function leerGuiasDeHoja() {
       values: [nombres],
     });
   }
+  const corregidas = corregirPedidos(orden.filas);
+  for (const i of corregidas) {
+    data.push({
+      range: `${SHEET_NAME}!${COLUMNA_PEDIDO}${i + 2}`,
+      values: [[orden.filas[i][INDICE_PEDIDO]]],
+    });
+  }
   if (data.length > 0) {
     try {
       await sheets.spreadsheets.values.batchUpdate({
@@ -416,6 +425,7 @@ async function leerGuiasDeHoja() {
           `Hoja de guías ordenada: filas ${orden.cambiadas.map((i) => i + 2).join(', ')}.`,
         );
       }
+      if (corregidas.length > 0) console.log(`Pedidos corregidos: ${corregidas.length}.`);
     } catch (err) {
       console.error('No se pudo ordenar la hoja de guías:', err.message);
     }
