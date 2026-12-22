@@ -604,7 +604,8 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
           );
           final almacenes = _PorAlmacen(
             almacenes: recorrido.almacenes,
-            enTabla: c.maxWidth >= 640,
+            // En la computadora va en la columna angosta (42%).
+            enTabla: c.maxWidth * (ancha ? .42 : 1) >= 640,
             onVer: ver,
           );
           final grafico = _GraficoEntregas(datos: datos);
@@ -664,17 +665,17 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
               flujo,
               const SizedBox(height: sep),
               if (ancha) ...[
-                fila([almacenes, agencias], [58, 42]),
+                fila([ranking, agencias], [58, 42]),
                 const SizedBox(height: sep),
-                fila([grafico, ranking], [58, 42]),
+                fila([grafico, almacenes], [58, 42]),
               ] else ...[
-                almacenes,
+                ranking,
                 const SizedBox(height: sep),
                 agencias,
                 const SizedBox(height: sep),
                 grafico,
                 const SizedBox(height: sep),
-                ranking,
+                almacenes,
               ],
             ],
           );

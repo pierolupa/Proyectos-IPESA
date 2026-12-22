@@ -193,13 +193,21 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('en 13 almacenes'), findsOneWidget);
-      // La última fila queda por encima de la tarjeta que sigue.
-      final sigue = find.text(ancho > 1000 ? 'Cierres por hora' : 'Agencias');
+      // Es la última tarjeta: todas sus filas quedan dentro de ella.
+      final titulo = find.text('Por almacén');
+      expect(
+        tester.getTopLeft(titulo).dy,
+        greaterThan(
+          tester.getTopLeft(find.text('Ranking de transportistas')).dy,
+        ),
+      );
+      final tarjeta = tester.getRect(
+        find.ancestor(of: titulo, matching: find.byType(Container)).first,
+      );
       for (var i = 0; i < 13; i++) {
-        expect(
-          tester.getBottomLeft(find.text('Almacen $i')).dy,
-          lessThan(tester.getTopLeft(sigue).dy),
-        );
+        final fila = tester.getRect(find.text('Almacen $i'));
+        expect(fila.bottom, lessThan(tarjeta.bottom));
+        expect(fila.right, lessThan(tarjeta.right));
       }
       await tester.tap(find.text('Almacen 3'));
       await tester.pumpAndSettle();

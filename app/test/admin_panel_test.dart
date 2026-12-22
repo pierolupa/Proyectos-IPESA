@@ -104,7 +104,6 @@ void main() {
     ]) {
       expect(find.text(paso), findsWidgets);
     }
-    expect(find.text('Por almacén'), findsOneWidget);
     // Periodo: hoy o un rango de fechas de inicio a fin.
     for (final quitado in ['7 días', 'Mes', 'Todo']) {
       expect(find.text(quitado), findsNothing);
@@ -129,6 +128,11 @@ void main() {
     // Ana entregó 2 de sus 3 guías; Juan, ninguna de 2.
     expect(find.text('2 de 3'), findsOneWidget);
     expect(find.text('0 de 2'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Por almacén'),
+      find.byType(ListView).first,
+      const Offset(0, -300),
+    );
     expect(tester.takeException(), isNull);
   });
 
