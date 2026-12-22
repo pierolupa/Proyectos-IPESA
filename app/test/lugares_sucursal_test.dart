@@ -159,9 +159,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Recorrido'), findsOneWidget);
-    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
-    expect(find.text('Entregada en Almacen Ate'), findsOneWidget);
+    expect(find.text('Recogida en'), findsOneWidget);
+    expect(find.text('Entregada en'), findsOneWidget);
+    expect(find.text('Almacen Ate'), findsNWidgets(2));
+    // Nadie la recepcionó: no se dice nada de eso.
+    expect(find.textContaining('Recepcionada'), findsNothing);
   });
 
   testWidgets(
@@ -192,12 +194,13 @@ void main() {
       }
 
       await detalle('T028-2');
-      expect(find.text('Entregada al cliente'), findsOneWidget);
+      expect(find.text('Recogida en'), findsNothing);
+      expect(find.text('Cliente'), findsNWidgets(2));
 
       await detalle('T028-5');
       // El nombre va una vez, en el recuadro del comprobante.
       expect(find.text('SHALOM EMPRESARIAL S.A.C.'), findsOneWidget);
-      expect(find.text('Entregada en agencia'), findsOneWidget);
+      expect(find.text('Agencia'), findsOneWidget);
     },
   );
 
@@ -219,9 +222,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // «Ver foto» queda a la derecha del recorrido, no debajo.
+      // «Ver foto» queda a la derecha de los datos, no debajo.
       return tester.getTopLeft(find.text('Ver foto')).dx >
-          tester.getTopRight(find.text('Recorrido')).dx + 200;
+          tester.getTopRight(find.text('Entregada en')).dx + 200;
     }
 
     expect(await talonAlCostado('T028-5'), isTrue);

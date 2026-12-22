@@ -58,7 +58,7 @@ class RastreoDetalleScreen extends StatelessWidget {
     final ancho = MediaQuery.sizeOf(context).width;
     final altoEscena = ancho < 600 ? 170.0 : 220.0;
 
-    // En la PC la guía se abre a lo ancho (datos y recorrido a la izquierda,
+    // En la PC la guía se abre a lo ancho (datos a la izquierda,
     // sello y botones a la derecha) para que todo entre en una sola vista.
     final maximo = BoxConstraints(maxWidth: ancho >= 900 ? 920 : 480);
 
@@ -342,15 +342,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             ],
           ),
           const SizedBox(height: 10),
-          _Dato('Sucursal IPESA', d.sucursal),
-          const SizedBox(height: 18),
-          Text('Recorrido', style: Ipesa.titulo(18)),
-          const SizedBox(height: 10),
-          _Paso(
-            titulo: 'Salió de ${d.almacen}',
-            detalle: _detalleSalida(d),
-            ultimo: true,
-          ),
+          ..._datosDespacho(d),
         ],
       ),
     );
@@ -373,11 +365,104 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     return _armar(datos, talon);
   }
 
+  /// Dos datos, uno al lado del otro.
+  Widget _par(Widget a, Widget b) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(child: a),
+      const SizedBox(width: 16),
+      Expanded(child: b),
+    ],
+  );
+
+  /// Lo que dice la hoja de despachos de una guía.
+  List<Widget> _datosDespacho(Despacho d) => [
+    _Dato('Sucursal IPESA', d.sucursal),
+    const SizedBox(height: 10),
+    _par(_Dato('Recogida en', d.almacen), _Dato('Entregada a', d.transporte)),
+    const SizedBox(height: 10),
+    _Dato('Salió', _salida(d)),
+  ];
+
+  /// Dónde se recogió y se entregó, cuándo salió y quién la lleva.
+  List<Widget> _datosGuia(Guia g) {
+    final recojo = sucursalDeRecojo(context, g);
+    final salio = _Dato(
+      'Salió',
+      g.sinSalida
+          ? 'No se escaneó al salir'
+          : _fechaHora.format(g.fechaCreacion.toLocal()),
+    );
+    // Nadie la registró como tarea: no hay transportista ni entrega.
+    if (g.soloRecepcion) {
+      return [
+        if (recojo != null) ...[
+          _Dato('Recogida en', recojo),
+          const SizedBox(height: 10),
+        ],
+        salio,
+      ];
+    }
+    // Con el comprobante a la vista, el nombre de la agencia no se repite.
+    final entrega =
+        g.tieneComprobanteAgencia &&
+            sucursalDeEntrega(context, g) == null &&
+            g.tipoEntrega == TipoEntrega.agencia &&
+            g.estado.esFinal
+        ? 'Agencia'
+        : lugarDeEntrega(context, g);
+    final entregada = _Dato(
+      'Entregada en',
+      entrega ??
+          (g.estado == EstadoGuia.rechazado ? 'No se entregó' : 'Aún en ruta'),
+    );
+    return [
+      // El recojo, solo cuando fue en una de las nuestras.
+      if (recojo != null)
+        _par(_Dato('Recogida en', recojo), entregada)
+      else
+        entregada,
+      const SizedBox(height: 10),
+      _par(
+        salio,
+        _Dato(
+          'Transportista',
+          g.transbordoAceptado && g.transbordoDe.isNotEmpty
+              ? '${g.transportista} (transbordo de ${g.transbordoDe})'
+              : g.transportista,
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.despacho case final d?) return _boletoDespacho(d);
     final guia = widget.guia!;
     final (sello, fechaSello) = _textoSello(guia);
+    final app = context.watch<AppState>();
+    // Si salió por una hoja de despachos (Ate, Santa Clara), también eso.
+    final salidas =
+        unirDespachos(app.todasLasGuias, app.despachos).deGuia[guia.clave] ??
+        const <Despacho>[];
+    // Solo si la hubo: la recepción en un almacén (y otros despachos).
+    final extras = <(IconData, String, String)>[
+      for (final d in guia.soloRecepcion ? salidas.skip(1) : salidas)
+        (
+          Icons.local_shipping_outlined,
+          'Despachada de ${d.almacen}',
+          [
+            _salida(d),
+            if (d.transporte.isNotEmpty) 'a ${d.transporte}',
+          ].join(' · '),
+        ),
+      if (guia.recepcionFecha case final f?)
+        (
+          Icons.move_to_inbox_outlined,
+          'Recepcionada en ${guia.recepcionPor}',
+          _fechaHora.format(f.toLocal()),
+        ),
+    ];
     // Lo que anotó el transportista al entregar: "Entregado con observación".
     final conObservacion = guia.estado.esFinal && guia.tieneObservacionEntrega;
 
@@ -408,8 +493,15 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             const SizedBox(height: 12),
             _BloqueAgencia(guia: guia),
           ],
-          const SizedBox(height: 18),
-          _LineaTiempo(guia: guia),
+          const SizedBox(height: 10),
+          if (guia.soloRecepcion && salidas.isNotEmpty)
+            ..._datosDespacho(salidas.first)
+          else
+            ..._datosGuia(guia),
+          if (extras.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _Extras(extras: extras),
+          ],
         ],
       ),
     );
@@ -513,7 +605,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [datos, talon],
+                children: [datos, const _Corte(), talon],
               ),
       ),
     );
@@ -546,157 +638,102 @@ class _Revelado extends CustomClipper<Rect> {
   bool shouldReclip(_Revelado anterior) => anterior.avance != avance;
 }
 
-/// Cuándo salió y a quién se le dio, según la hoja de despachos.
-String _detalleSalida(Despacho d) => [
-  _salida(d),
-  if (d.transporte.isNotEmpty) 'entregada a ${d.transporte}',
-].join(' · ');
+/// El corte del boleto: línea punteada y una muesca a cada lado.
+class _Corte extends StatelessWidget {
+  const _Corte();
 
-/// El recorrido de la guía, de arriba abajo: de dónde salió (en la app o en
-/// las hojas de despachos), si un almacén la recepcionó y cómo terminó. Solo
-/// lo que ya pasó: nada pendiente.
-class _LineaTiempo extends StatelessWidget {
-  const _LineaTiempo({required this.guia});
-
-  final Guia guia;
+  static const _muesca = DecoratedBox(
+    decoration: BoxDecoration(color: Ipesa.fondo, shape: BoxShape.circle),
+    child: SizedBox.square(dimension: 20),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final salidas =
-        unirDespachos(app.todasLasGuias, app.despachos).deGuia[guia.clave] ??
-        const [];
-    final g = guia;
-    final recojo = sucursalDeRecojo(context, g) ?? g.salioDe;
-    // Con el comprobante a la vista, el nombre de la agencia no se repite.
-    final lugar =
-        g.tieneComprobanteAgencia &&
-            sucursalDeEntrega(context, g) == null &&
-            g.tipoEntrega == TipoEntrega.agencia
-        ? 'agencia'
-        : lugarDeEntrega(context, g);
-    final pasos = <(DateTime, String, String)>[
-      for (final d in salidas)
-        (d.fecha, 'Salió de ${d.almacen}', _detalleSalida(d)),
-      // De la hoja de despachos, si Rastrear no la tiene cargada, queda
-      // lo que se anotó al recepcionar.
-      if (!g.soloRecepcion || (salidas.isEmpty && !g.sinSalida))
-        (
-          g.fechaCreacion,
-          recojo.isEmpty ? 'Salió' : 'Salió de $recojo',
-          [
-            _fechaHora.format(g.fechaCreacion.toLocal()),
-            if (g.transbordoAceptado && g.transbordoDe.isNotEmpty)
-              '${g.transportista} (transbordo de ${g.transbordoDe})'
-            else if (g.transportista.isNotEmpty)
-              g.transportista,
-          ].join(' · '),
-        ),
-      if (g.recepcionFecha case final fecha?)
-        (
-          fecha,
-          'Recepcionada en ${g.recepcionPor}',
-          _fechaHora.format(fecha.toLocal()),
-        ),
-      if (g.enCustodia)
-        (
-          g.custodiaDesde!,
-          'En custodia de ${g.transportista}',
-          _fechaHora.format(g.custodiaDesde!.toLocal()),
-        ),
-      if (g.estado.esFinal)
-        (
-          g.fechaCierre ?? g.fechaActualizacion,
-          lugar == 'Cliente' ? 'Entregada al cliente' : 'Entregada en $lugar',
-          textoFechaCierre(g),
-        ),
-      if (g.estado == EstadoGuia.rechazado)
-        (
-          g.fechaCierre ?? g.fechaActualizacion,
-          'Rechazada',
-          textoFechaCierre(g),
-        ),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => const SizedBox(
+    height: 20,
+    child: Stack(
+      clipBehavior: Clip.none,
       children: [
-        Text('Recorrido', style: Ipesa.titulo(18)),
-        const SizedBox(height: 10),
-        if (g.sinSalida && salidas.isEmpty)
-          const _Paso(
-            titulo: 'No se escaneó al salir',
-            detalle: '',
-            hecho: false,
-          ),
-        for (final (i, (_, titulo, detalle)) in pasos.indexed)
-          _Paso(
-            titulo: titulo,
-            detalle: detalle,
-            ultimo: i == pasos.length - 1,
-          ),
+        Positioned.fill(
+          left: 20,
+          right: 20,
+          child: CustomPaint(painter: _LineaPunteada()),
+        ),
+        Positioned(left: -10, top: 0, child: _muesca),
+        Positioned(right: -10, top: 0, child: _muesca),
       ],
-    );
-  }
+    ),
+  );
 }
 
-/// Un paso del recorrido: el punto, la línea hacia el siguiente y el texto.
-class _Paso extends StatelessWidget {
-  const _Paso({
-    required this.titulo,
-    required this.detalle,
-    this.hecho = true,
-    this.ultimo = false,
-  });
-
-  final String titulo;
-  final String detalle;
-
-  /// Falso para lo que no se registró: va en gris.
-  final bool hecho;
-  final bool ultimo;
+class _LineaPunteada extends CustomPainter {
+  const _LineaPunteada();
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  void paint(Canvas canvas, Size size) {
+    final trazo = Paint()
+      ..color = Ipesa.borde
+      ..strokeWidth = 2;
+    for (var x = 0.0; x < size.width; x += 12) {
+      canvas.drawLine(
+        Offset(x, size.height / 2),
+        Offset(math.min(x + 7, size.width), size.height / 2),
+        trazo,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LineaPunteada anterior) => false;
+}
+
+/// Lo que se agrega a la guía solo si pasó: qué almacén la recepcionó.
+class _Extras extends StatelessWidget {
+  const _Extras({required this.extras});
+
+  final List<(IconData, String, String)> extras;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Ipesa.verdeClaro,
+      border: Border.all(color: Ipesa.verdeBorde),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+    ),
+    child: Column(
       children: [
-        Column(
-          children: [
-            const SizedBox(height: 4),
-            Container(
-              width: 13,
-              height: 13,
-              color: hecho ? Ipesa.verde : Ipesa.borde,
-            ),
-            if (!ultimo)
-              Expanded(child: Container(width: 4, color: Ipesa.verde)),
-          ],
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: ultimo ? 0 : 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        for (final (i, (icono, titulo, detalle)) in extras.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+            child: Row(
               children: [
-                Text(
-                  titulo,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: hecho ? Ipesa.texto : Ipesa.textoSuave,
+                Icon(icono, size: 22, color: Ipesa.verdeTexto),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Ipesa.texto,
+                        ),
+                      ),
+                      Text(
+                        detalle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Ipesa.etiqueta,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (detalle.isNotEmpty)
-                  Text(
-                    detalle,
-                    style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
-                  ),
               ],
             ),
           ),
-        ),
       ],
     ),
   );

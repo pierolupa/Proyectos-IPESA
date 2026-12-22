@@ -324,9 +324,9 @@ void main() {
     expect(find.text('4900109327'), findsOneWidget);
     expect(find.text('81115782'), findsOneWidget);
     expect(find.text('DESPACHADO'), findsOneWidget);
-    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
+    expect(find.text('Almacen Ate'), findsOneWidget);
     expect(find.text('CERRO COLORADO - AREQUIPA - AREQUIPA'), findsOneWidget);
-    expect(find.textContaining('entregada a Amazon'), findsOneWidget);
+    expect(find.text('Amazon'), findsOneWidget);
     expect(find.text('Ver foto'), findsNothing);
     expect(find.text('Ubicación'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -413,7 +413,7 @@ void main() {
     );
     await tester.tap(find.text('T044-1'));
     await tester.pumpAndSettle();
-    expect(find.text('Salió de Almacen Santa Clara'), findsOneWidget);
+    expect(find.text('Almacen Santa Clara'), findsOneWidget);
     expect(
       find.textContaining('Registrada en Despacho Santa Clara'),
       findsOneWidget,

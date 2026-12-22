@@ -368,8 +368,9 @@ void main() {
         fechaCreacion: app.todasLasGuias.single.fechaCreacion,
       ),
     );
-    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
-    expect(find.textContaining('entregada a Natale'), findsOneWidget);
+    expect(find.text('Recogida en'), findsOneWidget);
+    expect(find.text('Almacen Ate'), findsOneWidget);
+    expect(find.text('Natale'), findsOneWidget);
     expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
     expect(find.text('No se escaneó al salir'), findsNothing);
   });
