@@ -76,6 +76,17 @@ beforeEach(() => {
   repo.infoArchivo.mockResolvedValue({ pestanas: [], ultima: null });
 });
 
+test('el navegador puede recordar el permiso de cada consulta (OPTIONS)', async () => {
+  const res = await supertest(app)
+    .options('/guias')
+    .set('Origin', 'https://distribucion-ipesa-app.vercel.app')
+    .set('Access-Control-Request-Method', 'GET')
+    .set('Access-Control-Request-Headers', 'authorization');
+  expect(res.status).toBe(204);
+  expect(res.headers['access-control-max-age']).toBe('86400');
+  expect(res.headers['access-control-allow-headers']).toBe('authorization');
+});
+
 describe('POST /guias (asignación)', () => {
   const payload = {
     numeroGuia: 'IPE-2026-000999',

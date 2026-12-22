@@ -84,5 +84,11 @@ repo, cada uno con su propio "Root Directory".
 La primera build tarda más (~2-3 min, porque descarga Flutter), las
 siguientes también (no hay caché de Flutter entre builds) — es normal.
 
+**Caché del navegador:** `vercel.json` hace que los logos y las letras de
+`assets/` se guarden un día en el equipo, y después se usan los guardados
+mientras se buscan los nuevos. Si cambias uno de esos archivos y debe verse
+enseguida, ponle otro nombre. El código de la app, los íconos y CanvasKit no
+se guardan así: tienen que ser siempre los de la última publicación.
+
 Cada push a la rama conectada vuelve a desplegar automáticamente, igual
 que el backend.

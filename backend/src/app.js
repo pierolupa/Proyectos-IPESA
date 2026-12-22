@@ -33,7 +33,10 @@ app.use((_req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   next();
 });
-app.use(cors({ origin: true }));
+// maxAge: el navegador recuerda el permiso (OPTIONS) de cada consulta en vez
+// de pedirlo antes de cada una; sin esto era la mitad de las consultas. Cada
+// navegador lo recorta a su máximo (Chrome, 2 horas).
+app.use(cors({ origin: true, maxAge: 86400 }));
 // Límite alto: el body incluye la foto en base64 (/ocr/leer-guia, y la foto
 // de la entrega al cliente que se guarda). Vercel corta en 4,5 MB.
 app.use(express.json({ limit: '8mb' }));
