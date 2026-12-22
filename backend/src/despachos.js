@@ -185,7 +185,7 @@ const claveGuia = (numero) => String(numero).replace(/\s+/g, '').toUpperCase();
 
 /**
  * Empresas de transporte cuyas guías salen siempre, aunque la guía también
- * esté en la base de la app (entonces aparece dos veces).
+ * esté en la base de la app (la app las une en una sola tarjeta).
  */
 const TRANSPORTES_SIEMPRE = new Set(['toscano', 'log', 'aval', 'amazon']);
 

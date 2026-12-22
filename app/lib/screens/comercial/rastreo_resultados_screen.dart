@@ -292,9 +292,11 @@ class _Evento {
     if (d.sucursal.isNotEmpty) d.sucursal,
   ].join(' · ');
 
-  static String _despacho(Despacho d) =>
-      'Salió de ${d.almacen} · '
-      '${(d.tieneHora ? _diaHora : _dia).format(d.fecha.toLocal())}';
+  static String _despacho(Despacho d) => [
+    'Despachada de ${d.almacen}',
+    (d.tieneHora ? _diaHora : _dia).format(d.fecha.toLocal()),
+    if (d.transporte.isNotEmpty) d.transporte,
+  ].join(' · ');
 
   static String _detalleGuia(BuildContext context, Guia g) {
     if (g.sinSalida) return 'No se escaneó al salir';

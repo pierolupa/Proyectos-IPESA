@@ -108,7 +108,7 @@ class FiltrosRastreo {
         ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
   /// Lo que encuentra la búsqueda: las guías y los despachos sueltos. Un
-  /// despacho que ya tiene su recepción cuenta como esa guía, no aparte.
+  /// despacho que siguió en la app cuenta como esa guía, no aparte.
   ({List<Guia> guias, List<Despacho> despachos}) buscar(
     Iterable<Guia> guias,
     Iterable<Despacho> despachos,

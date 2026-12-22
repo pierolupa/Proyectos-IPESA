@@ -5,38 +5,69 @@ import 'guia.dart';
 String _numero(String numero) =>
     numero.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
-/// Une cada despacho de las hojas externas (Ate, Santa Clara) con la guía
-/// que un almacén recepcionó después, para mostrarlos como una sola guía
-/// que continúa y no como dos: `deGuia` va por [Guia.clave]. Los que nadie
-/// ha recepcionado quedan en `sueltos`.
+/// Une cada despacho de las hojas externas (Ate, Santa Clara) con la tarea
+/// de la app que lo continúa (el transportista la escaneó o un almacén la
+/// recepcionó), para mostrarlos como una sola guía y no como dos: `deGuia`
+/// va por [Guia.clave]. Los que nadie registró después quedan en `sueltos`.
 ({Map<String, List<Despacho>> deGuia, List<Despacho> sueltos}) unirDespachos(
   Iterable<Guia> guias,
   Iterable<Despacho> despachos,
 ) {
-  final recibidas = <String, List<Guia>>{};
+  final numeros = {for (final d in despachos) _numero(d.numeroGuia)};
+  final tareas = <String, List<Guia>>{};
   for (final g in guias) {
-    if (g.recepcionada) (recibidas[_numero(g.numeroGuia)] ??= []).add(g);
-  }
-  for (final lista in recibidas.values) {
-    lista.sort((a, b) => a.recepcionFecha!.compareTo(b.recepcionFecha!));
+    final n = _numero(g.numeroGuia);
+    if (numeros.contains(n)) (tareas[n] ??= []).add(g);
   }
   final deGuia = <String, List<Despacho>>{};
   final sueltos = <Despacho>[];
   for (final d in despachos) {
-    // La primera recepción después de ese despacho.
-    final llegada = recibidas[_numero(d.numeroGuia)]
-        ?.where((g) => !g.recepcionFecha!.isBefore(d.fecha))
-        .firstOrNull;
-    if (llegada == null) {
+    final g = _tareaDe(d, tareas[_numero(d.numeroGuia)] ?? const []);
+    if (g == null) {
       sueltos.add(d);
     } else {
-      (deGuia[llegada.clave] ??= []).add(d);
+      (deGuia[g.clave] ??= []).add(d);
     }
   }
   for (final lista in deGuia.values) {
     lista.sort((a, b) => a.fecha.compareTo(b.fecha));
   }
   return (deGuia: deGuia, sueltos: sueltos);
+}
+
+/// La tarea que continúa el despacho [d], entre las de su mismo número.
+Guia? _tareaDe(Despacho d, List<Guia> tareas) {
+  // La primera que salió o se recepcionó después del despacho (tras un
+  // rechazo la guía vuelve a salir: cada despacho va con su salida).
+  Guia? siguiente;
+  DateTime? cuando;
+  for (final g in tareas) {
+    for (final f in [g.fechaCreacion, ?g.recepcionFecha]) {
+      if (f.isBefore(d.fecha)) continue;
+      if (cuando == null || f.isBefore(cuando)) {
+        siguiente = g;
+        cuando = f;
+      }
+    }
+  }
+  if (siguiente != null) return siguiente;
+  // O la que el transportista escaneó ese día un poco antes de que el
+  // almacén la anotara, si aún no se cerraba.
+  for (final g in tareas) {
+    final cierre =
+        g.fechaCierre ?? (g.estado.esCerrada ? g.fechaActualizacion : null);
+    if (_diaPeru(g.fechaCreacion) != _diaPeru(d.fecha)) continue;
+    if (cierre != null && cierre.isBefore(d.fecha)) continue;
+    if (siguiente == null || g.fechaCreacion.isAfter(siguiente.fechaCreacion)) {
+      siguiente = g;
+    }
+  }
+  return siguiente;
+}
+
+DateTime _diaPeru(DateTime f) {
+  final peru = f.toUtc().subtract(const Duration(hours: 5));
+  return DateTime.utc(peru.year, peru.month, peru.day);
 }
 
 enum TipoPaso {

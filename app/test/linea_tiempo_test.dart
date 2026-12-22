@@ -58,6 +58,44 @@ List<String> _titulos(List<PasoGuia> p) => [for (final x in p) x.titulo];
 final _rechazada = _guia('rechazado', 1, {'motivo_rechazo': 'Cliente cerrado'});
 
 void main() {
+  group('unirDespachos', () {
+    Guia tarea(String estado, int dia, int hora, {int? cierre}) =>
+        _guia(estado, dia, {
+          'fecha_creacion': _f(dia, hora),
+          if (cierre != null) 'fecha_cierre': _f(dia, cierre),
+        });
+
+    test('T029-7194: el despacho y la tarea que siguió son una sola guía', () {
+      final g = tarea('finalizado', 1, 17, cierre: 18);
+      final u = unirDespachos([g], [_despacho]);
+      expect(u.sueltos, isEmpty);
+      expect(u.deGuia[g.clave], [_despacho]);
+    });
+
+    test('Sin tarea en la app, o de otra guía, queda suelto', () {
+      final otra = _guia('entregado', 1, {'numero_guia': 'T001-2'});
+      expect(unirDespachos([otra], [_despacho]).sueltos, [_despacho]);
+    });
+
+    test('Tras un rechazo, va con la primera salida después del despacho', () {
+      final primera = tarea('rechazado', 1, 14, cierre: 20);
+      final segunda = tarea('entregado', 2, 14, cierre: 20);
+      final u = unirDespachos([segunda, primera], [_despacho]);
+      expect(u.deGuia.keys, [primera.clave]);
+    });
+
+    test('La que se escaneó un poco antes de anotarla también se une', () {
+      final g = tarea('entregado', 1, 12, cierre: 18);
+      expect(unirDespachos([g], [_despacho]).deGuia.keys, [g.clave]);
+    });
+
+    test('Una tarea ya cerrada antes del despacho no lo tapa', () {
+      // La llevaron a Santa Clara y de ahí salió otra vez.
+      final g = tarea('entregado', 1, 10, cierre: 12);
+      expect(unirDespachos([g], [_despacho]).sueltos, [_despacho]);
+    });
+  });
+
   test(
     'todo el flujo en orden, aunque se registre de nuevo tras un rechazo',
     () {
