@@ -2553,8 +2553,6 @@ describe('recepción de guías en un almacén', () => {
   });
   const pedido = {
     numeroGuia: 'T001-9',
-    geo: { lat: -8.4, lng: -78.7 },
-    foto: FOTO_PRUEBA,
     destinatario: 'Agro SAC',
     destino: 'Viru',
     origen: 'Almacen Ate',
@@ -2584,9 +2582,6 @@ describe('recepción de guías en un almacén', () => {
 
   it('si ya existía, solo anota la recepción: la tarea sigue igual', async () => {
     repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-9', _row: 7 })]);
-    repo.listarSucursales.mockResolvedValue([
-      { nombre: 'Almacen Viru', lat: -8.4, lng: -78.7, radio_m: 100 },
-    ]);
     const res = await almacen().post('/recepciones').send(pedido);
     expect(res.status).toBe(200);
     expect(res.body.situacion).toBe('existe');
@@ -2595,7 +2590,6 @@ describe('recepción de guías en un almacén', () => {
       transportista: 'Juan Pérez',
       fecha_actualizacion: '2026-01-01T00:00:00.000Z',
       recepcion_por: 'Almacen Viru',
-      recepcion_lugar: 'Almacen Viru',
     });
     expect(repo.anotarRecepcion).toHaveBeenCalledWith(expect.objectContaining({ _row: 7 }));
     expect(repo.crearGuias).not.toHaveBeenCalled();
@@ -2615,7 +2609,6 @@ describe('recepción de guías en un almacén', () => {
       destinatario: 'Agro SAC',
       numero_pedido: '0181234567',
       recepcion_por: 'Almacen Viru',
-      recepcion_lugar: '-8.40000, -78.70000',
     });
     expect(nueva.recepcion_fecha).toBe(nueva.fecha_creacion);
   });
@@ -2674,11 +2667,9 @@ describe('recepción de guías en un almacén', () => {
     );
   });
 
-  it('exige número y GPS', async () => {
-    for (const falta of ['numeroGuia', 'geo']) {
-      const res = await almacen().post('/recepciones').send({ ...pedido, [falta]: undefined });
-      expect(res.status).toBe(400);
-    }
+  it('exige el número', async () => {
+    const res = await almacen().post('/recepciones').send({ ...pedido, numeroGuia: ' ' });
+    expect(res.status).toBe(400);
     expect(repo.crearGuias).not.toHaveBeenCalled();
   });
 

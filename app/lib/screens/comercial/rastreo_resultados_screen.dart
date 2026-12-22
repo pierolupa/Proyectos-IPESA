@@ -327,7 +327,7 @@ class _Evento {
         if (g.recepcionFecha case final f?)
           (
             Icons.move_to_inbox_outlined,
-            'Recepcionada en ${g.recepcionEn} · '
+            'Recepcionada en ${g.recepcionPor} · '
                 '${_diaHora.format(f.toLocal())}',
             colorRecepcion,
           ),

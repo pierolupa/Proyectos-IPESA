@@ -1841,22 +1841,14 @@ app.get('/recepciones/revisar', soloAlmaceneros, async (req, res, next) => {
 app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
   try {
     const {
-      geo, destinatario, origen, destino, numeroPedido, numeroEntrega,
+      destinatario, origen, destino, numeroPedido, numeroEntrega,
     } = req.body || {};
     const numero = String(req.body?.numeroGuia ?? '').trim();
     if (!numero) return res.status(400).json({ error: 'Falta el número de guía.' });
-    if (!geo || typeof geo.lat !== 'number' || typeof geo.lng !== 'number') {
-      return res.status(400).json({ error: 'GPS obligatorio para recepcionar una guía.' });
-    }
     const quien = req.usuario.nombre;
-    const aqui = sucursalEnPunto(await sucursalesParaRegistro(), geo.lat, geo.lng);
     const ahora = new Date().toISOString();
-    const recepcion = {
-      recepcion_fecha: ahora,
-      recepcion_por: quien,
-      // Fuera de una sucursal marcada en el mapa, el punto del GPS.
-      recepcion_lugar: aqui ? aqui.nombre : `${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`,
-    };
+    // El usuario dice dónde (cada almacén tiene el suyo): no usa el GPS.
+    const recepcion = { recepcion_fecha: ahora, recepcion_por: quien };
 
     const { situacion, guia, despacho } = await situacionDeRecepcion(numero, quien, { fresco: true });
     if (situacion === 'ya_recibida') return res.status(409).json(yaRecibida(guia));
@@ -1874,8 +1866,6 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
       destino: limpio(destino),
       transportista: '',
       destinatario: limpio(destinatario),
-      geo_lat: geo.lat,
-      geo_lng: geo.lng,
       corregido_por_admin: false,
       fecha_creacion: ahora,
       fecha_actualizacion: ahora,

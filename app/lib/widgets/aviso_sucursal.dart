@@ -3,10 +3,17 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 /// "Estás en (sucursal)": el GPS está dentro del perímetro de una sucursal.
+/// Con [titulo], otro aviso sobre el almacén.
 class AvisoSucursal extends StatelessWidget {
-  const AvisoSucursal({super.key, required this.nombre, required this.detalle});
+  const AvisoSucursal({
+    super.key,
+    this.nombre = '',
+    this.titulo,
+    required this.detalle,
+  });
 
   final String nombre;
+  final String? titulo;
   final String detalle;
 
   @override
@@ -27,7 +34,7 @@ class AvisoSucursal extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Estás en $nombre',
+                  titulo ?? 'Estás en $nombre',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Ipesa.petroleo,

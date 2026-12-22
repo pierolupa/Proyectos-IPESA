@@ -557,13 +557,15 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
                 ),
                 const SizedBox(width: 10),
               ],
-              Expanded(
-                child: _BotonBoleto(
-                  texto: 'Ubicación',
-                  icono: Icons.place_outlined,
-                  onPressed: _verUbicacion,
+              // La recepción no guarda el GPS: no hay nada que mostrar.
+              if (!guia.soloRecepcion)
+                Expanded(
+                  child: _BotonBoleto(
+                    texto: 'Ubicación',
+                    icono: Icons.place_outlined,
+                    onPressed: _verUbicacion,
+                  ),
                 ),
-              ),
             ],
           ),
           // Mota-Engil y SK Rental: su documento (MIGO, H.E.S).
@@ -708,11 +710,8 @@ class _LineaTiempo extends StatelessWidget {
         ),
       (
         g.recepcionFecha!,
-        'Recepcionada en ${g.recepcionEn}',
-        [
-          _fechaHora.format(g.recepcionFecha!.toLocal()),
-          if (g.recepcionEn != g.recepcionPor) 'por ${g.recepcionPor}',
-        ].join(' · '),
+        'Recepcionada en ${g.recepcionPor}',
+        _fechaHora.format(g.recepcionFecha!.toLocal()),
         colorRecepcion,
       ),
       if (g.estado.esFinal)

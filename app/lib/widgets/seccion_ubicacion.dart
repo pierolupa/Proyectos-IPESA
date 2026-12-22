@@ -129,8 +129,6 @@ class SeccionUbicacion extends StatelessWidget {
               ? 'Dónde se cerró la tarea'
               : rechazada
               ? 'Dónde se rechazó'
-              : guia.soloRecepcion
-              ? 'Dónde se recepcionó'
               : 'Última ubicación registrada',
           style: titulo,
         ),
@@ -144,9 +142,6 @@ class SeccionUbicacion extends StatelessWidget {
                     ? 'Última ubicación del transportista · '
                           '${_coordenadas(guia.ultimaLat!, guia.ultimaLng!)}'
                     : 'Sin ubicación registrada.')
-              : guia.soloRecepcion && tieneUltima
-              ? 'Recepcionada por ${guia.recepcionPor} · '
-                    '${_coordenadas(guia.ultimaLat!, guia.ultimaLng!)}'
               : tieneUltima
               ? 'Aún no se cierra. Último registro del transportista · '
                     '${_coordenadas(guia.ultimaLat!, guia.ultimaLng!)}'

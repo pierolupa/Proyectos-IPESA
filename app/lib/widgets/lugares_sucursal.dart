@@ -96,7 +96,7 @@ class LugaresSucursal extends StatelessWidget {
         _Fila(
           icono: Icons.move_to_inbox_outlined,
           texto:
-              'Recepcionada en ${guia.recepcionEn} · '
+              'Recepcionada en ${guia.recepcionPor} · '
               '${_fechaHora.format(f.toLocal())}',
           color: colorRecepcion,
         ),

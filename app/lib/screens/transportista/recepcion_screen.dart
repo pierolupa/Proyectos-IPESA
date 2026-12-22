@@ -6,12 +6,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/guia.dart';
-import '../../models/sucursal.dart';
 import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
-import '../../widgets/gps_transportista.dart';
 import 'capture_flow_screen.dart'
     show esperasIAOcupada, fotoDeCamara, fotosDeGaleria;
 
@@ -63,8 +61,9 @@ class _Llegada {
 /// le llega (una tras otra, o de la galería), la IA lee el número y al
 /// confirmar quedan como "Recepcionadas". Si la guía no estaba en la app
 /// (nadie la escaneó al salir), se registra en ese momento. No cambia las
-/// tareas de nadie ni guarda las fotos: es solo informativo. GPS
-/// obligatorio: dice en qué almacén se recibió.
+/// tareas de nadie ni guarda las fotos: es solo informativo.
+/// Dónde se recibió lo dice el usuario (cada almacén tiene el suyo), no el
+/// GPS.
 class RecepcionScreen extends StatefulWidget {
   const RecepcionScreen({super.key});
 
@@ -78,8 +77,7 @@ class RecepcionScreen extends StatefulWidget {
   State<RecepcionScreen> createState() => _RecepcionScreenState();
 }
 
-class _RecepcionScreenState extends State<RecepcionScreen>
-    with GpsTransportista {
+class _RecepcionScreenState extends State<RecepcionScreen> {
   final _llegadas = <_Llegada>[];
   final _cola = <_Llegada>[];
   int _leyendoAhora = 0;
@@ -99,11 +97,6 @@ class _RecepcionScreenState extends State<RecepcionScreen>
 
   int get _porConfirmar =>
       _llegadas.where((l) => !l.recibida && !l.yaRecibida).length;
-
-  Sucursal? _sucursalAqui(AppState appState) =>
-      gpsActivo && !gpsAproximado && lat != null && lng != null
-      ? appState.sucursalEnPunto(lat!, lng!)
-      : null;
 
   Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendoFotos = true);
@@ -131,7 +124,6 @@ class _RecepcionScreenState extends State<RecepcionScreen>
         }
       });
       _leerSiguientes();
-      refrescarGps();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -250,10 +242,9 @@ class _RecepcionScreenState extends State<RecepcionScreen>
 
   Future<void> _confirmar() async {
     final listas = _llegadas.where(_lista).toList();
-    if (listas.isEmpty || !gpsActivo) return;
+    if (listas.isEmpty) return;
     FocusScope.of(context).unfocus();
     final appState = context.read<AppState>();
-    final (aLat, aLng) = (lat!, lng!);
     setState(() {
       _confirmando = true;
       for (final l in listas) {
@@ -271,8 +262,6 @@ class _RecepcionScreenState extends State<RecepcionScreen>
         try {
           r = await appState.recepcionar(
             numeroGuia: l.numero.text.trim(),
-            lat: aLat,
-            lng: aLng,
             datos: l.datos,
           );
         } catch (e) {
@@ -317,11 +306,10 @@ class _RecepcionScreenState extends State<RecepcionScreen>
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final aqui = _sucursalAqui(appState);
     final listas = _llegadas.where(_lista).length;
     final recibidas = _llegadas.where((l) => l.recibida).length;
     final puedeFotografiar =
-        gpsActivo && !_abriendoFotos && _porConfirmar < maxGuiasPorCarga;
+        !_abriendoFotos && _porConfirmar < maxGuiasPorCarga;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Recepcionar guías')),
@@ -331,9 +319,7 @@ class _RecepcionScreenState extends State<RecepcionScreen>
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: FilledButton.icon(
-                  onPressed: listas > 0 && gpsActivo && !_confirmando
-                      ? _confirmar
-                      : null,
+                  onPressed: listas > 0 && !_confirmando ? _confirmar : null,
                   icon: _confirmando
                       ? const SizedBox.square(
                           dimension: 16,
@@ -356,17 +342,10 @@ class _RecepcionScreenState extends State<RecepcionScreen>
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          tarjetaGps(
-            textoActivo: 'Marca dónde las recibes.',
-            textoApagado: 'Obligatorio: sin GPS no se puede recepcionar.',
+          AvisoSucursal(
+            titulo: 'Recepcionas como ${appState.transportistaActual}',
+            detalle: 'Las guías quedan recepcionadas en este almacén.',
           ),
-          if (aqui != null) ...[
-            const SizedBox(height: 10),
-            AvisoSucursal(
-              nombre: aqui.nombre,
-              detalle: 'Las guías quedan recepcionadas aquí.',
-            ),
-          ],
           const SizedBox(height: 16),
           Row(
             children: [
@@ -394,9 +373,7 @@ class _RecepcionScreenState extends State<RecepcionScreen>
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              !gpsActivo
-                  ? 'Activa el GPS para habilitar la cámara.'
-                  : recibidas > 0
+              recibidas > 0
                   ? recibidas == 1
                         ? '1 guía recepcionada ahora.'
                         : '$recibidas guías recepcionadas ahora.'
@@ -405,11 +382,7 @@ class _RecepcionScreenState extends State<RecepcionScreen>
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: recibidas > 0 ? FontWeight.w700 : null,
-                color: !gpsActivo
-                    ? Colors.red
-                    : recibidas > 0
-                    ? _verde
-                    : Ipesa.textoSuave,
+                color: recibidas > 0 ? _verde : Ipesa.textoSuave,
               ),
             ),
           ),

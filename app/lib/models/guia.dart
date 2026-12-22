@@ -76,14 +76,11 @@ class Guia {
   /// Lo que el transportista anotó al entregar (opcional; vacío si nada).
   final String observacionEntrega;
 
-  /// Cuándo, quién y dónde recibió la guía un almacén (null y vacíos si no
-  /// la recepcionaron). No cambia el estado: es solo la constancia de que
+  /// Cuándo y qué almacén (el nombre de su usuario) recibió la guía (null y
+  /// vacío si no la recepcionaron). No cambia el estado: es solo la constancia de que
   /// llegó.
   final DateTime? recepcionFecha;
   final String recepcionPor;
-
-  /// La sucursal, o "lat, lng" si fue fuera de las marcadas en el mapa.
-  final String recepcionLugar;
 
   const Guia({
     required this.numeroGuia,
@@ -120,7 +117,6 @@ class Guia {
     this.observacionEntrega = '',
     this.recepcionFecha,
     this.recepcionPor = '',
-    this.recepcionLugar = '',
   }) : fechaCreacion = fechaCreacion ?? fechaActualizacion;
 
   /// En custodia mientras sigue en ruta: al entregarla, el dato queda solo
@@ -144,14 +140,6 @@ class Guia {
   /// [fechaCreacion] es la del despacho y [origen], su almacén.)
   bool get sinSalida =>
       soloRecepcion && !fechaCreacion.isBefore(recepcionFecha!);
-
-  /// Dónde se recibió: la sucursal o, si fue fuera de ellas, el almacén.
-  String get recepcionEn =>
-      recepcionLugar.isEmpty || _esCoordenada.hasMatch(recepcionLugar)
-      ? recepcionPor
-      : recepcionLugar;
-
-  static final _esCoordenada = RegExp(r'^-?\d+\.\d+, -?\d+\.\d+$');
 
   /// El documento del cliente no se dio en físico: lo envían por correo.
   bool get docClientePorCorreo => docCliente == 'correo';
@@ -254,7 +242,6 @@ class Guia {
       observacionEntrega: '${json['observacion_entrega'] ?? ''}'.trim(),
       recepcionFecha: DateTime.tryParse('${json['recepcion_fecha'] ?? ''}'),
       recepcionPor: '${json['recepcion_por'] ?? ''}'.trim(),
-      recepcionLugar: '${json['recepcion_lugar'] ?? ''}'.trim(),
     );
   }
 
@@ -315,7 +302,6 @@ class Guia {
       observacionEntrega: observacionEntrega ?? this.observacionEntrega,
       recepcionFecha: recepcionFecha,
       recepcionPor: recepcionPor,
-      recepcionLugar: recepcionLugar,
     );
   }
 }

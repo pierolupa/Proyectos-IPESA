@@ -1,7 +1,7 @@
 /**
  * Estructura de la hoja "Guias" en Google Sheets (ver ARCHITECTURE.md,
  * sección 3). Fila 1 = encabezados; los datos empiezan en la fila 2.
- * El orden de este arreglo es el orden real de las columnas A..AI.
+ * El orden de este arreglo es el orden real de las columnas A..AH.
  * geo_lat/geo_lng = ubicación del último evento mientras está abierta (al
  * registrarla, dónde se recogió); al entregarla no se toca, así el mapa
  * del admin muestra dónde se recogió. cierre_* = dónde y cuándo el
@@ -36,8 +36,8 @@
  * observacion_entrega = lo que el transportista anotó al entregar, si hubo
  * algo que comentar (opcional). En Rastrear sale "Entregado con
  * observación".
- * recepcion_fecha, recepcion_por, recepcion_lugar = cuándo, quién y dónde
- * un almacén recibió la guía (opcional e informativo: no cambia el estado
+ * recepcion_fecha, recepcion_por = cuándo y qué almacén (su usuario)
+ * recibió la guía (opcional e informativo: no cambia el estado
  * ni guarda foto, ver recepcion.js).
  */
 const COLUMNS = [
@@ -75,7 +75,6 @@ const COLUMNS = [
   'observacion_entrega',
   'recepcion_fecha',
   'recepcion_por',
-  'recepcion_lugar',
 ];
 
 // Solo las escribe la recepción (repo.anotarRecepcion): las demás rutas no

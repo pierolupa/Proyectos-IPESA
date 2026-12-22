@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -15,7 +14,6 @@ import 'package:ipesa_guias/screens/comercial/rastreo_resultados_screen.dart';
 import 'package:ipesa_guias/screens/transportista/recepcion_screen.dart';
 import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
-import 'package:ipesa_guias/services/ubicacion.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
 final _png = base64Decode(
@@ -42,7 +40,6 @@ Map<String, dynamic> _guia(
   if (recibida) ...{
     'recepcion_fecha': _ahora.toIso8601String(),
     'recepcion_por': 'Almacen Viru',
-    'recepcion_lugar': 'Almacen Viru',
   },
 };
 
@@ -59,20 +56,6 @@ void main() {
     respuestas = {};
     base = [];
     despachos = [];
-    Ubicacion.olvidarUltima();
-    Ubicacion.permisoConcedido = () async => true;
-    Ubicacion.leer = () async => Position(
-      latitude: -8.4,
-      longitude: -78.7,
-      timestamp: DateTime.now(),
-      accuracy: 5,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
     RecepcionScreen.elegirFotos = () async => [
       for (final _ in leidas) Uint8List.fromList(_png),
     ];
@@ -174,7 +157,9 @@ void main() {
     tester,
   ) async {
     await mostrar(tester, await entrar(), const RecepcionScreen());
-    expect(find.text('Estás en Almacen Viru'), findsOneWidget);
+    // El almacén es el del usuario: no pide GPS.
+    expect(find.text('Recepcionas como Almacen Viru'), findsOneWidget);
+    expect(find.textContaining('GPS'), findsNothing);
     await tester.tap(find.text('Galería'));
     await tester.pumpAndSettle();
 
@@ -189,7 +174,7 @@ void main() {
       'T-LISTA',
       'T-NUEVA',
     });
-    expect(recibidas.first['geo'], {'lat': -8.4, 'lng': -78.7});
+    expect(recibidas.first.containsKey('geo'), isFalse);
     // La foto solo sirve para leer el número: no se envía.
     expect(recibidas.first.containsKey('foto'), isFalse);
     expect(
