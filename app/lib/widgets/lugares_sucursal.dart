@@ -32,6 +32,13 @@ String? sucursalDeEntrega(BuildContext context, Guia g) => g.estado.esFinal
     ? context.read<AppState>().sucursalPorNombre(g.destino)?.nombre
     : null;
 
+/// ¿Se entregó en una agencia de transporte? (Si fue en una sucursal
+/// nuestra, no.)
+bool entregadaEnAgencia(BuildContext context, Guia g) =>
+    g.estado.esFinal &&
+    g.tipoEntrega == TipoEntrega.agencia &&
+    sucursalDeEntrega(context, g) == null;
+
 /// Dónde se entregó la guía: la sucursal si fue en una de las nuestras;
 /// si no, "Agencia" (con su nombre si se leyó el comprobante) o
 /// "Cliente". null si todavía no se entregó.

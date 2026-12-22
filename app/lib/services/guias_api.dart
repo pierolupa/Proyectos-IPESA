@@ -209,6 +209,9 @@ enum SituacionRecepcion {
 /// La situación de una guía y, si está en la app, su registro.
 typedef RevisionRecepcion = ({SituacionRecepcion situacion, Guia? guia});
 
+/// Las tareas y las salidas de una misma guía.
+typedef HistoriaGuia = ({List<Guia> guias, List<Despacho> despachos});
+
 class GuiasApi {
   GuiasApi({http.Client? client}) {
     _client = _ClienteConSesion(client ?? http.Client(), this);
@@ -388,7 +391,10 @@ class GuiasApi {
     );
     final res = await _client.get(uri);
     if (res.statusCode != 200) _lanzarError(res);
-    final lista = jsonDecode(res.body) as List<dynamic>;
+    return _despachosValidos(jsonDecode(res.body) as List<dynamic>);
+  }
+
+  List<Despacho> _despachosValidos(List<dynamic> lista) {
     final despachos = <Despacho>[];
     for (final e in lista) {
       try {
@@ -398,6 +404,22 @@ class GuiasApi {
       }
     }
     return despachos;
+  }
+
+  /// Todo lo que hay con ese número de guía, para su línea de tiempo: cada
+  /// tarea (también las archivadas) y sus salidas en las hojas de despachos.
+  /// [fecha]: la de la guía que se abrió.
+  Future<HistoriaGuia> historiaGuia(String numero, DateTime fecha) async {
+    final uri = Uri.parse(
+      '$apiBaseUrl/guias/${Uri.encodeComponent(numero)}/historia',
+    ).replace(queryParameters: {'fecha': fecha.toUtc().toIso8601String()});
+    final res = await _client.get(uri);
+    if (res.statusCode != 200) _lanzarError(res);
+    final cuerpo = jsonDecode(res.body) as Map<String, dynamic>;
+    return (
+      guias: _guiasValidas(cuerpo['guias'] as List<dynamic>),
+      despachos: _despachosValidos(cuerpo['despachos'] as List<dynamic>),
+    );
   }
 
   /// Simula el archivo por año: cuántas guías cerradas registradas antes de

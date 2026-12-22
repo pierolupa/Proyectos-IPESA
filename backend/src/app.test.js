@@ -1709,6 +1709,51 @@ describe('archivo automático (cron)', () => {
   });
 });
 
+describe('GET /guias/:numeroGuia/historia', () => {
+  const salida = (numero, fecha, origen = 'ate') => ({ numero_guia: numero, fecha, origen });
+
+  it('junta todas las tareas del número y sus salidas, también las de Ate', async () => {
+    repo.listarGuias.mockResolvedValue([
+      guia({ numero_guia: 'T001-1', estado: 'rechazado', motivo_rechazo: 'Cliente cerrado' }),
+      guia({ numero_guia: 'T001-1', estado: 'entregado' }),
+      guia({ numero_guia: 'T001-2' }),
+    ]);
+    repo.infoArchivo.mockResolvedValue({ pestanas: [], ultima: NaN });
+    repo.buscarDespachos.mockResolvedValue([salida('T001-1', '2026-10-10T15:00:00.000Z')]);
+    const res = await request(app).get('/guias/T001-1/historia');
+    expect(res.status).toBe(200);
+    expect(res.body.guias.map((g) => g.estado)).toEqual(['rechazado', 'entregado']);
+    expect(res.body.guias[0].motivo_rechazo).toBe('Cliente cerrado');
+    expect(res.body.despachos).toHaveLength(1);
+  });
+
+  it('una antigua se busca alrededor de su fecha, también en el archivo', async () => {
+    const fecha = '2026-01-15T15:00:00.000Z';
+    repo.listarGuias.mockResolvedValue([]);
+    repo.infoArchivo.mockResolvedValue({ pestanas: ['Guías 2026'], ultima: Date.now() });
+    repo.listarGuiasArchivadas.mockResolvedValue([guia({ numero_guia: 'T001-1' }), guia({ numero_guia: 'T001-9' })]);
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => {
+      if (fuente === 'santa_clara') throw new Error('sin permiso');
+      return [salida('T001-1', fecha), salida('T001-9', fecha)];
+    });
+    const res = await request(app).get('/guias/T001-1/historia').query({ fecha });
+    expect(res.status).toBe(200);
+    expect(res.body.guias).toHaveLength(1);
+    expect(res.body.despachos).toEqual([salida('T001-1', fecha)]);
+    expect(repo.listarGuiasArchivadas.mock.calls[0][1].hasta).toBeGreaterThan(Date.parse(fecha));
+  });
+
+  it('si las hojas de despachos fallan, sale lo de la app', async () => {
+    repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-1' })]);
+    repo.infoArchivo.mockResolvedValue({ pestanas: [], ultima: NaN });
+    repo.buscarDespachos.mockRejectedValue(new Error('sin permiso'));
+    const res = await request(app).get('/guias/T001-1/historia');
+    expect(res.status).toBe(200);
+    expect(res.body.guias).toHaveLength(1);
+    expect(res.body.despachos).toEqual([]);
+  });
+});
+
 describe('GET /despachos (hoja Despachos Ate)', () => {
   const despacho = (numero, fecha) => ({
     numero_guia: numero,

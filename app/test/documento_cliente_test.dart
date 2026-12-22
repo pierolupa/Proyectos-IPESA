@@ -278,7 +278,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Ver foto'), findsOneWidget);
     expect(find.text('Ubicación'), findsOneWidget);
     await tester.ensureVisible(find.text('MIGO'));
     await tester.tap(find.text('MIGO'));

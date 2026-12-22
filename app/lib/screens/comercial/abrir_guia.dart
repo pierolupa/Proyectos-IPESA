@@ -12,7 +12,7 @@ import 'rastreo_detalle_screen.dart';
 
 /// Abre una guía de Rastrear (la única que encontró la búsqueda o la que se
 /// tocó en la lista) con la ventana de los pasos. Mientras tanto deja la
-/// foto descargada: al tocar "Ver foto" sale al instante.
+/// foto descargada: en la línea de tiempo sale al instante.
 Future<void> abrirGuiaRastreo(BuildContext context, Guia guia) async {
   final app = context.read<AppState>();
   final abrir = await _mostrarPasos(

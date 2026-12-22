@@ -10,15 +10,20 @@ import '../../models/estado_guia.dart';
 import '../../models/guia.dart';
 import '../../models/linea_tiempo.dart';
 import '../../models/tipo_entrega.dart';
+import '../../services/guias_api.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/escena_ruta.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../widgets/aviso_observacion.dart';
 import '../../widgets/foto_entrega.dart';
+import '../../widgets/linea_tiempo.dart';
 import '../../widgets/lugares_sucursal.dart';
 import '../../widgets/volver_con_esc.dart';
 import '../../widgets/seccion_ubicacion.dart';
+
+/// Desde aquí la guía se abre a lo ancho, en grande y al centro.
+bool _enPc(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
 
 final _fechaHora = DateFormat('dd/MM/yyyy HH:mm');
 final _fechaSello = DateFormat('dd/MM/yyyy · HH:mm');
@@ -55,12 +60,36 @@ class RastreoDetalleScreen extends StatelessWidget {
             numeroGuia,
             fechaCreacion: fechaCreacion,
           );
-    final ancho = MediaQuery.sizeOf(context).width;
-    final altoEscena = ancho < 600 ? 170.0 : 220.0;
+    final pc = _enPc(context);
+    final altoEscena = MediaQuery.sizeOf(context).width < 600 ? 170.0 : 220.0;
 
-    // En la PC la guía se abre a lo ancho (datos a la izquierda,
-    // sello y botones a la derecha) para que todo entre en una sola vista.
-    final maximo = BoxConstraints(maxWidth: ancho >= 900 ? 920 : 480);
+    final contenido = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            numeroGuia,
+            style: Ipesa.titulo(pc ? 44 : 28, color: Colors.white),
+          ),
+        ),
+        Text(
+          'Guía de remisión',
+          style: TextStyle(
+            fontSize: pc ? 17 : 14,
+            color: Ipesa.suaveSobreNegro,
+          ),
+        ),
+        SizedBox(height: pc ? 24 : 16),
+        if (despacho != null)
+          _Boleto.despacho(despacho)
+        else if (guia == null)
+          const _NoEncontrada()
+        else
+          _Boleto(guia: guia),
+      ],
+    );
 
     return VolverConEsc(
       child: Scaffold(
@@ -88,64 +117,47 @@ class RastreoDetalleScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      Stack(
-                        children: [
-                          // La portada llega hasta un poco debajo del borde
-                          // de la hoja.
-                          const Positioned(
-                            left: 0,
-                            right: 0,
-                            top: 0,
-                            height: 126,
-                            child: ColoredBox(color: Ipesa.negro),
-                          ),
-                          Center(
-                            child: ConstrainedBox(
-                              constraints: maximo,
-                              child: Padding(
-                                // Solo se reserva el suelo del paisaje: el
-                                // camión queda siempre a la vista.
-                                padding: EdgeInsets.fromLTRB(
-                                  16,
-                                  12,
-                                  16,
-                                  altoEscena - 10,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        numeroGuia,
-                                        style: Ipesa.titulo(
-                                          28,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                      // En la PC la guía queda al centro del espacio entre la
+                      // barra y el paisaje, no pegada arriba.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: pc
+                              ? math.max(
+                                  0,
+                                  constraints.maxHeight -
+                                      MediaQuery.paddingOf(context).top -
+                                      BarraMarca.alto,
+                                )
+                              : 0,
+                        ),
+                        // Sin el recorte, el negro taparía la barra.
+                        child: ClipRect(
+                          child: Padding(
+                            // Solo se reserva el suelo del paisaje: el camión
+                            // queda siempre a la vista.
+                            padding: EdgeInsets.only(
+                              top: 12,
+                              bottom: altoEscena - 10,
+                            ),
+                            child: Center(
+                              heightFactor: pc ? null : 1,
+                              child: _Portada(
+                                alto: pc ? 190 : 114,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: pc ? 1180 : 480,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
                                     ),
-                                    const Text(
-                                      'Guía de remisión',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Ipesa.suaveSobreNegro,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    if (despacho != null)
-                                      _Boleto.despacho(despacho)
-                                    else if (guia == null)
-                                      const _NoEncontrada()
-                                    else
-                                      _Boleto(guia: guia),
-                                  ],
+                                    child: contenido,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -157,6 +169,35 @@ class RastreoDetalleScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El negro detrás del número: cubre todo el ancho desde la barra hasta
+/// [alto] px dentro de [child] (un poco debajo del borde de la hoja).
+class _Portada extends StatelessWidget {
+  const _Portada({required this.alto, required this.child});
+
+  final double alto;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _PintorPortada(alto), child: child);
+}
+
+class _PintorPortada extends CustomPainter {
+  const _PintorPortada(this.alto);
+
+  final double alto;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    // Sobra hacia arriba y a los lados: lo recorta la pantalla.
+    Rect.fromLTRB(-4000, -4000, size.width + 4000, alto),
+    Paint()..color = Ipesa.negro,
+  );
+
+  @override
+  bool shouldRepaint(_PintorPortada anterior) => anterior.alto != alto;
 }
 
 class _NoEncontrada extends StatelessWidget {
@@ -242,6 +283,23 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     curve: const Interval(0.55, 0.75),
   );
 
+  /// Lo que hubo antes con este número, aunque sea de otros días.
+  HistoriaGuia? _historia;
+
+  @override
+  void initState() {
+    super.initState();
+    _traerHistoria();
+  }
+
+  Future<void> _traerHistoria() async {
+    final historia = await context.read<AppState>().historiaGuia(
+      widget.guia?.numeroGuia ?? widget.despacho!.numeroGuia,
+      widget.guia?.fechaCreacion ?? widget.despacho!.fecha,
+    );
+    if (mounted && historia != null) setState(() => _historia = historia);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -259,7 +317,24 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _verFoto() => _hoja(FotoEntrega(guia: widget.guia!));
+  /// La foto de un paso, con dónde y cuándo se tomó.
+  void _verFoto(PasoGuia paso) => _hoja(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [
+            paso.titulo,
+            if (paso.resumen.isNotEmpty) paso.resumen,
+            if (paso.fecha case final f?) _fechaHora.format(f.toLocal()),
+          ].join(' · '),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        FotoEntrega(guia: paso.foto!),
+      ],
+    ),
+  );
 
   void _verDocumento(DocumentoCliente documento) =>
       _hoja(FotoDocumentoCliente(guia: widget.guia!, documento: documento));
@@ -292,7 +367,11 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   }
 
   /// El sello que cae sobre el talón, con su animación.
-  Widget _selloAnimado(String texto, String fecha, {String? detalle}) => Center(
+  Widget _selloAnimado(
+    String texto,
+    String fecha, {
+    List<String> detalles = const [],
+  }) => Center(
     child: FadeTransition(
       opacity: _opacidadSello,
       child: ScaleTransition(
@@ -306,7 +385,10 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             fit: BoxFit.scaleDown,
             child: Transform.rotate(
               angle: -9 * math.pi / 180,
-              child: _Sello(texto: texto, fecha: fecha, detalle: detalle),
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: _enPc(context) ? 1.45 : 1,
+                child: _Sello(texto: texto, fecha: fecha, detalles: detalles),
+              ),
             ),
           ),
         ),
@@ -314,25 +396,31 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     ),
   );
 
+  TextStyle get _estiloCliente => TextStyle(
+    fontSize: _enPc(context) ? 20 : 16,
+    fontWeight: FontWeight.w700,
+    color: Ipesa.texto,
+  );
+
+  /// Entre una fila de datos y la siguiente.
+  Widget get _hueco => _enPc(context)
+      ? const Divider(height: 29, color: Ipesa.segmento)
+      : const SizedBox(height: 10);
+
   /// Una guía de una hoja de despachos (Ate o Santa Clara): lo que se sabe
   /// (guía, cliente, pedido, entrega, salida) y el sello DESPACHADO, sin foto
   /// ni ubicación.
   Widget _boletoDespacho(Despacho d) {
     final datos = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: _enPc(context)
+          ? const EdgeInsets.all(32)
+          : const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _Etiqueta('Cliente'),
-          Text(
-            d.cliente.isEmpty ? '—' : d.cliente,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Ipesa.texto,
-            ),
-          ),
-          const SizedBox(height: 10),
+          Text(d.cliente.isEmpty ? '—' : d.cliente, style: _estiloCliente),
+          _hueco,
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -341,13 +429,15 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               Expanded(child: _Dato('N° entrega', d.numeroEntrega)),
             ],
           ),
-          const SizedBox(height: 10),
+          _hueco,
           ..._datosDespacho(d),
         ],
       ),
     );
     final talon = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+      padding: _enPc(context)
+          ? const EdgeInsets.all(32)
+          : const EdgeInsets.fromLTRB(20, 6, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -378,9 +468,9 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   /// Lo que dice la hoja de despachos de una guía.
   List<Widget> _datosDespacho(Despacho d) => [
     _Dato('Sucursal IPESA', d.sucursal),
-    const SizedBox(height: 10),
+    _hueco,
     _par(_Dato('Recogida en', d.almacen), _Dato('Entregada a', d.transporte)),
-    const SizedBox(height: 10),
+    _hueco,
     _Dato('Salió', _salida(d)),
   ];
 
@@ -396,10 +486,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     // Nadie la registró como tarea: no hay transportista ni entrega.
     if (g.soloRecepcion) {
       return [
-        if (recojo != null) ...[
-          _Dato('Recogida en', recojo),
-          const SizedBox(height: 10),
-        ],
+        if (recojo != null) ...[_Dato('Recogida en', recojo), _hueco],
         salio,
       ];
     }
@@ -422,7 +509,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
         _par(_Dato('Recogida en', recojo), entregada)
       else
         entregada,
-      const SizedBox(height: 10),
+      _hueco,
       _par(
         salio,
         _Dato(
@@ -445,42 +532,22 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     final salidas =
         unirDespachos(app.todasLasGuias, app.despachos).deGuia[guia.clave] ??
         const <Despacho>[];
-    // Solo si la hubo: la recepción en un almacén (y otros despachos).
-    final extras = <(IconData, String, String)>[
-      for (final d in guia.soloRecepcion ? salidas.skip(1) : salidas)
-        (
-          Icons.local_shipping_outlined,
-          'Despachada de ${d.almacen}',
-          [
-            _salida(d),
-            if (d.transporte.isNotEmpty) 'a ${d.transporte}',
-          ].join(' · '),
-        ),
-      if (guia.recepcionFecha case final f?)
-        (
-          Icons.move_to_inbox_outlined,
-          'Recepcionada en ${guia.recepcionPor}',
-          _fechaHora.format(f.toLocal()),
-        ),
-    ];
     // Lo que anotó el transportista al entregar: "Entregado con observación".
     final conObservacion = guia.estado.esFinal && guia.tieneObservacionEntrega;
 
     final datos = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: _enPc(context)
+          ? const EdgeInsets.all(32)
+          : const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _Etiqueta('Cliente'),
           Text(
             guia.destinatario.isEmpty ? '—' : guia.destinatario,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Ipesa.texto,
-            ),
+            style: _estiloCliente,
           ),
-          const SizedBox(height: 10),
+          _hueco,
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -490,31 +557,32 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             ],
           ),
           if (guia.tieneComprobanteAgencia) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: _enPc(context) ? 20 : 12),
             _BloqueAgencia(guia: guia),
           ],
-          const SizedBox(height: 10),
+          _hueco,
           if (guia.soloRecepcion && salidas.isNotEmpty)
             ..._datosDespacho(salidas.first)
           else
             ..._datosGuia(guia),
-          if (extras.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _Extras(extras: extras),
-          ],
         ],
       ),
     );
 
     final talon = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+      padding: _enPc(context)
+          ? const EdgeInsets.all(32)
+          : const EdgeInsets.fromLTRB(20, 6, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _selloAnimado(
             sello,
             fechaSello,
-            detalle: conObservacion ? 'CON OBSERVACIÓN' : null,
+            detalles: [
+              if (entregadaEnAgencia(context, guia)) 'EN AGENCIA',
+              if (conObservacion) 'CON OBSERVACIÓN',
+            ],
           ),
           if (conObservacion) ...[
             const SizedBox(height: 14),
@@ -537,19 +605,9 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               style: TextStyle(color: guia.estado.color),
             ),
           ],
-          const SizedBox(height: 14),
+          SizedBox(height: _enPc(context) ? 28 : 14),
           Row(
             children: [
-              if (guia.estado.esFinal) ...[
-                Expanded(
-                  child: _BotonBoleto(
-                    texto: 'Ver foto',
-                    icono: Icons.photo_camera_outlined,
-                    onPressed: _verFoto,
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
               // La recepción no guarda el GPS: no hay nada que mostrar.
               if (!guia.soloRecepcion)
                 Expanded(
@@ -577,7 +635,43 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     return _armar(datos, talon);
   }
 
-  /// La hoja: datos y sello; entra "imprimiéndose".
+  /// Todo lo que pasó con la guía, debajo de sus datos.
+  Widget _lineaTiempo() {
+    final app = context.watch<AppState>();
+    final guia = widget.guia;
+    final despacho = widget.despacho;
+    final historia = _historia;
+    final pasos = pasosDeGuia(
+      guia?.numeroGuia ?? despacho!.numeroGuia,
+      // Lo que está en pantalla manda: se actualiza solo.
+      {
+        for (final g in historia?.guias ?? const <Guia>[]) g.clave: g,
+        for (final g in app.todasLasGuias) g.clave: g,
+        ?guia?.clave: ?guia,
+      }.values,
+      {
+        for (final d in [...?historia?.despachos, ...app.despachos, ?despacho])
+          (d.numeroGuia, d.origen, d.fecha.toUtc()): d,
+      }.values,
+      lugarEntrega: (g) => lugarDeEntrega(context, g) ?? '',
+      enAgencia: (g) => entregadaEnAgencia(context, g),
+    );
+    return Padding(
+      padding: _enPc(context)
+          ? const EdgeInsets.fromLTRB(32, 0, 32, 28)
+          : const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Divider(height: _enPc(context) ? 1 : 24),
+          if (_enPc(context)) const SizedBox(height: 22),
+          LineaTiempo(pasos: pasos, alVerFoto: _verFoto),
+        ],
+      ),
+    );
+  }
+
+  /// La hoja: datos, sello y línea de tiempo; entra "imprimiéndose".
   Widget _armar(Widget datos, Widget talon) {
     final boleto = Material(
       color: Colors.white,
@@ -586,29 +680,53 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
         builder: (context, c) => c.maxWidth >= 700
             // Ancho: el sello va al costado y la guía entra en una sola
             // vista.
-            ? IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: datos),
-                    const VerticalDivider(width: 1, indent: 20, endIndent: 20),
-                    SizedBox(
-                      width: 330,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [talon],
-                      ),
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: datos),
+                        const VerticalDivider(
+                          width: 1,
+                          indent: 32,
+                          endIndent: 32,
+                        ),
+                        SizedBox(
+                          width: 420,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [talon],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  _lineaTiempo(),
+                ],
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [datos, const _Corte(), talon],
+                children: [datos, const _Corte(), talon, _lineaTiempo()],
               ),
       ),
     );
+
+    final hoja = _enPc(context)
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Ipesa.radio),
+              boxShadow: Ipesa.sombraSuave,
+            ),
+            // En la PC hay sitio: todo el texto de la hoja, más grande.
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: 1.2,
+              child: boleto,
+            ),
+          )
+        : boleto;
 
     // Se "imprime" de arriba hacia abajo mientras baja un poco.
     return AnimatedBuilder(
@@ -617,7 +735,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
         offset: Offset(0, -20 * (1 - _impresion.value)),
         child: ClipRect(clipper: _Revelado(_impresion.value), child: hijo),
       ),
-      child: boleto,
+      child: hoja,
     );
   }
 }
@@ -686,59 +804,6 @@ class _LineaPunteada extends CustomPainter {
   bool shouldRepaint(_LineaPunteada anterior) => false;
 }
 
-/// Lo que se agrega a la guía solo si pasó: qué almacén la recepcionó.
-class _Extras extends StatelessWidget {
-  const _Extras({required this.extras});
-
-  final List<(IconData, String, String)> extras;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Ipesa.verdeClaro,
-      border: Border.all(color: Ipesa.verdeBorde),
-      borderRadius: BorderRadius.circular(Ipesa.radio),
-    ),
-    child: Column(
-      children: [
-        for (final (i, (icono, titulo, detalle)) in extras.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-            child: Row(
-              children: [
-                Icon(icono, size: 22, color: Ipesa.verdeTexto),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Ipesa.texto,
-                        ),
-                      ),
-                      Text(
-                        detalle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Ipesa.etiqueta,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
 class _Etiqueta extends StatelessWidget {
   const _Etiqueta(this.texto);
 
@@ -783,6 +848,7 @@ class _BloqueAgencia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pc = _enPc(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
@@ -829,10 +895,16 @@ class _BloqueAgencia extends StatelessWidget {
                       : 'S/ ${guia.agenciaMonto!.toStringAsFixed(2)}',
                 ),
               ),
+              if (pc) ...[
+                const SizedBox(width: 12),
+                Expanded(child: _Dato('RUC', guia.agenciaRuc)),
+              ],
             ],
           ),
-          const SizedBox(height: 8),
-          _Dato('RUC', guia.agenciaRuc),
+          if (!pc) ...[
+            const SizedBox(height: 8),
+            _Dato('RUC', guia.agenciaRuc),
+          ],
         ],
       ),
     );
@@ -841,13 +913,17 @@ class _BloqueAgencia extends StatelessWidget {
 
 /// Sello de goma: solo el borde y el texto, sin fondo.
 class _Sello extends StatelessWidget {
-  const _Sello({required this.texto, required this.fecha, this.detalle});
+  const _Sello({
+    required this.texto,
+    required this.fecha,
+    required this.detalles,
+  });
 
   final String texto;
   final String fecha;
 
-  /// Una línea más bajo el estado ("CON OBSERVACIÓN").
-  final String? detalle;
+  /// Líneas bajo el estado ("EN AGENCIA", "CON OBSERVACIÓN").
+  final List<String> detalles;
 
   @override
   Widget build(BuildContext context) {
@@ -870,7 +946,7 @@ class _Sello extends StatelessWidget {
               color: Ipesa.negro,
             ),
           ),
-          if (detalle case final d?)
+          for (final d in detalles)
             Text(
               d,
               style: TextStyle(

@@ -242,6 +242,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// La historia completa de una guía (ver [GuiasApi.historiaGuia]); null si
+  /// no se pudo traer: la línea de tiempo sale con lo que ya hay.
+  Future<HistoriaGuia?> historiaGuia(String numero, DateTime fecha) async {
+    try {
+      return await _api.historiaGuia(numero, fecha);
+    } catch (e) {
+      debugPrint('Historia de $numero no disponible: $e');
+      return null;
+    }
+  }
+
   /// Transportista: lo que busca en Rastrear, de toda la base (sus tareas
   /// siguen siendo solo las suyas, en [_guias]).
   List<Guia> _guiasRastreo = [];

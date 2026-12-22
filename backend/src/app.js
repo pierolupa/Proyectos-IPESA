@@ -20,7 +20,7 @@ const {
 const fotos = require('./fotos');
 const { documentoCliente, DOC_POR_CORREO } = require('./documentoCliente');
 const { hacenFaltaArchivo, corteMaximo } = require('./archivo');
-const { despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = require('./despachos');
+const { claveGuia, despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = require('./despachos');
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
 const avisos = require('./avisos');
@@ -1726,6 +1726,74 @@ async function recuperarFotosPerdidas() {
 app.post('/fotos/recuperar', soloAdministrador, async (_req, res, next) => {
   try {
     res.json(await recuperarFotosPerdidas());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Línea de tiempo de una guía ────────────────────────────────────────
+// Todo lo que hay con ese número, sin importar las fechas que se buscaron:
+// cada tarea (tras un rechazo la misma guía se registra otra vez), también
+// las archivadas, y sus salidas en las hojas de despachos (GET /despachos
+// omite las de Ate que ya están en la app; aquí van todas).
+const DIA_MS = 24 * 60 * 60 * 1000;
+const HISTORIA_MS = 90 * DIA_MS;
+const TTL_HISTORIA_MS = 10 * 60 * 1000;
+let archivoReciente = null; // { vence, guias: Promise }
+
+function archivadasRecientes(info) {
+  if (archivoReciente && archivoReciente.vence > Date.now()) return archivoReciente.guias;
+  const guias = repo.listarGuiasArchivadas(info.pestanas, { desde: Date.now() - HISTORIA_MS });
+  const entrada = { vence: Date.now() + TTL_HISTORIA_MS, guias };
+  archivoReciente = entrada;
+  guias.catch(() => {
+    if (archivoReciente === entrada) archivoReciente = null;
+  });
+  return guias;
+}
+
+app.get('/guias/:numeroGuia/historia', async (req, res, next) => {
+  try {
+    const numero = String(req.params.numeroGuia).trim();
+    const clave = claveGuia(numero);
+    // `fecha`: la de la guía que se abrió. Si es antigua, se busca alrededor
+    // de ese día y no en lo reciente.
+    const pedida = Date.parse(req.query.fecha);
+    const antigua = Number.isFinite(pedida) && pedida < Date.now() - 25 * DIA_MS;
+
+    const deArchivo = async () => {
+      const info = await repo.infoArchivo();
+      const desde = (antigua ? pedida : Date.now()) - HISTORIA_MS;
+      if (!hacenFaltaArchivo(desde, info)) return [];
+      return antigua
+        ? repo.listarGuiasArchivadas(info.pestanas, { desde, hasta: pedida + HISTORIA_MS })
+        : archivadasRecientes(info);
+    };
+    const deHojas = async () => {
+      if (!antigua) return (await repo.buscarDespachos(numero)) || [];
+      const leidas = await Promise.allSettled(
+        FUENTES_DESPACHOS.map((f) => repo.listarDespachos({
+          desde: pedida - 30 * DIA_MS,
+          hasta: pedida + 30 * DIA_MS,
+          fuente: f.id,
+        })),
+      );
+      return leidas.flatMap((r) => (r.status === 'fulfilled' ? r.value || [] : []));
+    };
+    // Si el archivo o las hojas no se pueden leer, sale lo demás.
+    const oVacio = (promesa) => promesa.catch((err) => {
+      console.error(err);
+      return [];
+    });
+    const [activas, archivadas, despachos] = await Promise.all([
+      repo.listarGuias(), oVacio(deArchivo()), oVacio(deHojas()),
+    ]);
+    res.json({
+      guias: [...activas, ...archivadas]
+        .filter((g) => claveGuia(g.numero_guia) === clave)
+        .map(sinCamposInternos),
+      despachos: despachos.filter((d) => claveGuia(d.numero_guia) === clave),
+    });
   } catch (err) {
     next(err);
   }

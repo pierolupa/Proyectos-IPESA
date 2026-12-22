@@ -315,7 +315,28 @@ void main() {
     );
     expect(find.text('Guía no encontrada.'), findsNothing);
     expect(find.text('EN RUTA'), findsOneWidget);
-    expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
+    expect(find.text('Recepcionada'), findsOneWidget);
+    expect(find.text('Almacen Viru'), findsOneWidget);
+  });
+
+  testWidgets('en la lista, la entregada en agencia lo dice', (tester) async {
+    base = [
+      {..._guia('T-1', estado: 'finalizado'), 'tipo_entrega': 'agencia'},
+      _guia('T-2', estado: 'entregado'),
+    ];
+    final app = await entrar();
+    final hoy = DateTime.now();
+    await app.asegurarRangoTareas(hoy, hoy);
+    await mostrar(
+      tester,
+      app,
+      RastreoResultadosScreen(
+        filtros: FiltrosRastreo(cliente: 'Cliente', desde: hoy, hasta: hoy),
+      ),
+    );
+    expect(find.text('Entregado en agencia'), findsOneWidget);
+    expect(find.text('Entregado'), findsOneWidget);
+    expect(find.text('Finalizado'), findsNothing);
   });
 
   testWidgets('el despacho de otra hoja y su recepción son una sola guía', (
@@ -371,7 +392,10 @@ void main() {
     expect(find.text('Recogida en'), findsOneWidget);
     expect(find.text('Almacen Ate'), findsOneWidget);
     expect(find.text('Natale'), findsOneWidget);
-    expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
+    expect(find.text('Recepcionada'), findsOneWidget);
+    expect(find.text('Almacen Viru'), findsOneWidget);
     expect(find.text('No se escaneó al salir'), findsNothing);
+    // En la línea de tiempo, el despacho va una sola vez.
+    expect(find.text('Con Natale'), findsOneWidget);
   });
 }

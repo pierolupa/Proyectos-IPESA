@@ -207,7 +207,7 @@ void main() {
     // El camión sigue abajo.
     expect(find.byType(EscenaRuta), findsOneWidget);
     // En ruta no hay foto que ver todavía.
-    expect(find.text('Ver foto'), findsNothing);
+    expect(find.byTooltip('Ver foto'), findsNothing);
     expect(find.text('Ubicación'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -279,8 +279,8 @@ void main() {
     expect(fotosPedidas, 1);
 
     // ...y al verla no se vuelve a pedir.
-    await tester.ensureVisible(find.text('Ver foto'));
-    await tester.tap(find.text('Ver foto'));
+    await tester.ensureVisible(find.byTooltip('Ver foto'));
+    await tester.tap(find.byTooltip('Ver foto'));
     await tester.pumpAndSettle();
     expect(find.text('Foto de la entrega'), findsOneWidget);
     expect(fotosPedidas, 1);
@@ -327,7 +327,7 @@ void main() {
     expect(find.text('Almacen Ate'), findsOneWidget);
     expect(find.text('CERRO COLORADO - AREQUIPA - AREQUIPA'), findsOneWidget);
     expect(find.text('Amazon'), findsOneWidget);
-    expect(find.text('Ver foto'), findsNothing);
+    expect(find.byTooltip('Ver foto'), findsNothing);
     expect(find.text('Ubicación'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -437,7 +437,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ENTREGADO'), findsOneWidget);
-    expect(find.text('Ver foto'), findsOneWidget);
+    // La foto va en la línea de tiempo, no junto al sello.
+    expect(find.text('Entregada'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -482,7 +483,7 @@ void main() {
     expect(find.text('RECHAZADA'), findsOneWidget);
     expect(find.text('Motivo: Cliente cerrado'), findsOneWidget);
     expect(find.text('ENTREGADO'), findsNothing);
-    expect(find.text('Ver foto'), findsNothing);
+    expect(find.byTooltip('Ver foto'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

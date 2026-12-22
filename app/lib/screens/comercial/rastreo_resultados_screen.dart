@@ -235,6 +235,8 @@ class _Evento {
           ? 'Recepcionada'
           : g.enCustodia
           ? 'En custodia'
+          : entregadaEnAgencia(context, g)
+          ? 'Entregado en agencia'
           : g.estado.etiqueta,
       pasos = [
         // Si nadie la escaneó en la app, el despacho ya es el detalle.

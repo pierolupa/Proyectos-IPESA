@@ -103,9 +103,12 @@ class BarraMarca extends StatelessWidget {
   /// En la portada de Rastrear la marca RPA ya va en grande debajo.
   final bool conRpa;
 
+  /// Sin contar la barra de estado del celular.
+  static const alto = 64.0;
+
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 64 + MediaQuery.paddingOf(context).top,
+    height: alto + MediaQuery.paddingOf(context).top,
     child: Stack(
       children: [
         const Positioned.fill(child: FranjaIpesa()),
