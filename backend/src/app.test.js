@@ -2655,6 +2655,30 @@ describe('recepción de guías en un almacén', () => {
     expect(fotos.guardarFoto).not.toHaveBeenCalled();
   });
 
+  it('regularización: el mismo almacén sí puede recibirla otra vez', async () => {
+    repo.listarGuias.mockResolvedValue([guia({
+      numero_guia: 'T001-9', recepcion_por: 'Almacen Viru', recepcion_fecha: '2026-12-22T15:05:00.000Z',
+    })]);
+    const res = await almacen().post('/recepciones').send({ ...pedido, regularizacion: true });
+    expect(res.status).toBe(201);
+    expect(repo.crearGuias).toHaveBeenCalledTimes(1);
+  });
+
+  it('la que recibió otro almacén no se puede: dice quién la tiene', async () => {
+    repo.listarGuias.mockResolvedValue([guia({
+      numero_guia: 'T001-9', recepcion_por: 'Almacen Piura', recepcion_fecha: '2026-12-22T15:05:00.000Z',
+    })]);
+    for (const extra of [{}, { regularizacion: true }]) {
+      const res = await almacen().post('/recepciones').send({ ...pedido, ...extra });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe(
+        'La guía T001-9 ya la recepcionó Almacen Piura el 22/12/2026 a las 10:05.',
+      );
+    }
+    expect(repo.crearGuias).not.toHaveBeenCalled();
+    expect(repo.anotarRecepcion).not.toHaveBeenCalled();
+  });
+
   it('una guía ya archivada también se encuentra', async () => {
     repo.infoArchivo.mockResolvedValue({ pestanas: ['Guías 2026'], ultima: Date.now() });
     repo.listarGuiasArchivadas.mockResolvedValue([

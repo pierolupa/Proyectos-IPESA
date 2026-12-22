@@ -899,9 +899,14 @@ class AppState extends ChangeNotifier {
   /// Almacenero: recibe una guía (ver GuiasApi.recepcionar).
   Future<RevisionRecepcion> recepcionar({
     required String numeroGuia,
+    bool regularizacion = false,
     DatosGuiaLeida? datos,
   }) async {
-    final r = await _api.recepcionar(numeroGuia: numeroGuia, datos: datos);
+    final r = await _api.recepcionar(
+      numeroGuia: numeroGuia,
+      regularizacion: regularizacion,
+      datos: datos,
+    );
     // Que Rastrear la muestre recepcionada la próxima vez que busque.
     _rastreoLeido = null;
     if (r.guia case final g? when _guias.any((x) => x.clave == g.clave)) {

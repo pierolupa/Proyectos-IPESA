@@ -49,7 +49,19 @@ class _Llegada {
   bool recibida = false;
   String? error;
 
+  /// El almacenero dijo que llegó de nuevo con el mismo número: se
+  /// recepciona otra vez (solo si la primera vez también fue suya).
+  bool regularizacion = false;
+
   bool get yaRecibida => revision?.situacion == SituacionRecepcion.yaRecibida;
+
+  /// La recepcionó otro almacén: quién (null si no).
+  String? recibidaPorOtro(String yo) {
+    final por = revision?.guia?.recepcionPor ?? '';
+    return yaRecibida && por.toLowerCase() != yo.trim().toLowerCase()
+        ? por
+        : null;
+  }
 
   void dispose() {
     pausa?.cancel();
@@ -95,8 +107,9 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
 
   bool _sigue(_Llegada l) => mounted && _llegadas.contains(l);
 
-  int get _porConfirmar =>
-      _llegadas.where((l) => !l.recibida && !l.yaRecibida).length;
+  int get _porConfirmar => _llegadas
+      .where((l) => !l.recibida && (!l.yaRecibida || l.regularizacion))
+      .length;
 
   Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendoFotos = true);
@@ -190,6 +203,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
       l.error = null;
       l.aviso = null;
       l.revision = null;
+      l.regularizacion = false;
       l.revisado = null;
     });
     l.pausa = Timer(_pausaRevision, () => _revisar(l));
@@ -214,6 +228,58 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
       l.revisado = numero;
       l.revision = revision;
     });
+    _avisarSiEsDeOtro(l);
+  }
+
+  bool _avisando = false;
+
+  /// La alerta de que otro almacén ya recepcionó esa guía, con quién y
+  /// cuándo, para poder reclamarle. Si ya hay una abierta, la siguiente se
+  /// ve en su tarjeta.
+  Future<void> _avisarSiEsDeOtro(_Llegada l) async {
+    final quien = l.recibidaPorOtro(
+      context.read<AppState>().transportistaActual,
+    );
+    if (quien == null || _avisando) return;
+    _avisando = true;
+    final fecha = l.revision!.guia!.recepcionFecha;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: _rojo, size: 36),
+        title: const Text('Guía ya recepcionada'),
+        content: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'La guía ${l.numero.text.trim()} ya la recepcionó ',
+              ),
+              TextSpan(
+                text: quien,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (fecha != null)
+                TextSpan(
+                  text:
+                      ' el ${DateFormat("dd/MM/yyyy 'a las' HH:mm").format(fecha.toLocal())}',
+                ),
+              const TextSpan(
+                text:
+                    '.\n\nNo la puedes recepcionar tú: consúltalo con ese '
+                    'almacén.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+    _avisando = false;
   }
 
   void _quitar(_Llegada l) {
@@ -236,7 +302,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
       !l.revisando &&
       !l.enviando &&
       !l.recibida &&
-      !l.yaRecibida &&
+      (!l.yaRecibida || l.regularizacion) &&
       l.numero.text.trim().isNotEmpty &&
       !_repetida(l);
 
@@ -262,6 +328,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
         try {
           r = await appState.recepcionar(
             numeroGuia: l.numero.text.trim(),
+            regularizacion: l.regularizacion,
             datos: l.datos,
           );
         } catch (e) {
@@ -276,8 +343,10 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
           if (r != null) {
             l.revision = r;
             l.recibida = r.situacion != SituacionRecepcion.yaRecibida;
+            if (!l.recibida) l.regularizacion = false;
           }
         });
+        if (r != null) unawaited(_avisarSiEsDeOtro(l));
       }
     }
 
@@ -393,7 +462,9 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
               child: _TarjetaLlegada(
                 llegada: l,
                 repetida: l.numero.text.trim().isNotEmpty && _repetida(l),
+                yo: appState.transportistaActual,
                 onEscribir: () => _alEscribir(l),
+                onRegularizar: () => setState(() => l.regularizacion = true),
                 onQuitar: l.enviando || l.recibida ? null : () => _quitar(l),
               ),
             ),
@@ -408,13 +479,19 @@ class _TarjetaLlegada extends StatelessWidget {
   const _TarjetaLlegada({
     required this.llegada,
     required this.repetida,
+    required this.yo,
     required this.onEscribir,
+    required this.onRegularizar,
     required this.onQuitar,
   });
 
   final _Llegada llegada;
   final bool repetida;
+
+  /// El almacén que está recepcionando.
+  final String yo;
   final VoidCallback onEscribir;
+  final VoidCallback onRegularizar;
   final VoidCallback? onQuitar;
 
   static final _fechaHora = DateFormat('dd/MM HH:mm');
@@ -450,6 +527,10 @@ class _TarjetaLlegada extends StatelessWidget {
     }
     if (repetida) return ('Está en otra foto de esta lista', _ambar, cliente);
     if (l.revisando) return ('Buscando la guía…', Ipesa.petroleo, cliente);
+    if (l.regularizacion) {
+      return ('Lista: regularización', _verde, cliente);
+    }
+    final otro = l.recibidaPorOtro(yo);
     return switch (l.revision?.situacion) {
       SituacionRecepcion.existe => (
         'Lista',
@@ -462,8 +543,8 @@ class _TarjetaLlegada extends StatelessWidget {
         [cliente, 'Se registra ahora'].where((t) => t.isNotEmpty).join('\n'),
       ),
       SituacionRecepcion.yaRecibida => (
-        'Ya la recepcionaste',
-        _ambar,
+        otro == null ? 'Ya la recepcionaste' : 'Ya la recepcionó $otro',
+        otro == null ? _ambar : _rojo,
         [
           cliente,
           if (guia?.recepcionFecha case final f?)
@@ -563,6 +644,22 @@ class _TarjetaLlegada extends StatelessWidget {
                           color: Ipesa.textoSuave,
                         ),
                       ),
+                    ),
+                  // Llegó otra vez con el mismo número: solo si la primera
+                  // también la recibió este almacén.
+                  if (l.yaRecibida &&
+                      !l.regularizacion &&
+                      !girando &&
+                      !repetida &&
+                      l.recibidaPorOtro(yo) == null)
+                    TextButton.icon(
+                      onPressed: onRegularizar,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      icon: const Icon(Icons.replay, size: 18),
+                      label: const Text('Es una regularización'),
                     ),
                 ],
               ),

@@ -28,18 +28,23 @@ describe('revisarRecepcion', () => {
     expect(revisarRecepcion([guias[1]], 'T001-1', 'Almacen Viru').situacion).toBe('existe');
   });
 
-  it('el mismo almacén no la recibe dos veces', () => {
-    const r = revisarRecepcion([g('01', 'Luis', recibida('Almacen Viru'))], 'T001-1', 'almacen viru ');
-    expect(r.situacion).toBe('ya_recibida');
+  it('el mismo almacén no la recibe dos veces, salvo que la despachen de nuevo', () => {
+    const primera = g('01', 'Luis', recibida('Almacen Viru'));
+    expect(revisarRecepcion([primera], 'T001-1', 'almacen viru '))
+      .toEqual({ situacion: 'ya_recibida', guia: primera, deOtro: false });
+    // Un despacho anterior a esa recepción no cuenta; uno posterior, sí.
+    expect(revisarRecepcion([g('00', 'Ana'), primera], 'T001-1', 'Almacen Viru').situacion)
+      .toBe('ya_recibida');
+    expect(revisarRecepcion([primera, g('11', 'Rosa')], 'T001-1', 'Almacen Viru').guia.transportista)
+      .toBe('Rosa');
   });
 
-  it('si ya la recibió otro almacén: el tramo siguiente, o una nueva', () => {
-    const primero = g('01', 'Luis', recibida('Almacen Ate'));
-    expect(revisarRecepcion([primero], 'T001-1', 'Almacen Viru').situacion).toBe('nueva');
-    // Un tramo anterior a esa recepción no cuenta.
-    expect(revisarRecepcion([g('00', 'Ana'), primero], 'T001-1', 'Almacen Viru').situacion).toBe('nueva');
-    expect(revisarRecepcion([primero, g('11', 'Rosa')], 'T001-1', 'Almacen Viru').guia.transportista)
-      .toBe('Rosa');
+  it('la que recibió otro almacén no se puede, aunque la despachen de nuevo', () => {
+    const deAte = g('01', 'Luis', recibida('Almacen Ate'));
+    for (const guias of [[deAte], [deAte, g('11', 'Rosa')]]) {
+      expect(revisarRecepcion(guias, 'T001-1', 'Almacen Viru'))
+        .toEqual({ situacion: 'ya_recibida', guia: deAte, deOtro: true });
+    }
   });
 
   it('una rechazada no cuenta', () => {
@@ -77,7 +82,7 @@ describe('el despacho de otra hoja que continúa la recepción', () => {
     expect(elegir([])).toBeNull();
   });
 
-  it('uno que otro almacén ya recibió no se repite; uno posterior sí vale', () => {
+  it('uno que ya se recibió no se repite; uno posterior sí vale', () => {
     // Recibida el 10/12 a las 10:00.
     const antes = [g('08', '', { estado: 'recepcion_sucursal', ...recibida('Almacen Santa Clara') })];
     expect(elegir([d('08T10')], antes)).toBeNull();

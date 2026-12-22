@@ -86,13 +86,15 @@ void main() {
         return json({
           'situacion': n == 'T-LISTA'
               ? 'existe'
-              : n == 'T-YA'
+              : n == 'T-YA' || n == 'T-OTRO'
               ? 'ya_recibida'
               : 'nueva',
           'guia': n == 'T-LISTA'
               ? _guia(n)
               : n == 'T-YA'
               ? _guia(n, recibida: true)
+              : n == 'T-OTRO'
+              ? {..._guia(n, recibida: true), 'recepcion_por': 'Almacen Piura'}
               : null,
         });
       }
@@ -218,6 +220,39 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text('Nueva: nadie la escaneó al salir'), findsOneWidget);
     expect(find.text('Confirmar recepción (2)'), findsOneWidget);
+  });
+
+  testWidgets('la que recibió otro almacén: alerta con quién, y no se puede', (
+    tester,
+  ) async {
+    leidas = ['T-OTRO'];
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guía ya recepcionada'), findsOneWidget);
+    expect(find.textContaining('Almacen Piura el '), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ya la recepcionó Almacen Piura'), findsOneWidget);
+    expect(find.text('Es una regularización'), findsNothing);
+    expect(find.textContaining('Confirmar recepción'), findsNothing);
+  });
+
+  testWidgets('la propia se puede recepcionar de nuevo si es regularización', (
+    tester,
+  ) async {
+    leidas = ['T-YA'];
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guía ya recepcionada'), findsNothing);
+    expect(find.textContaining('Confirmar recepción'), findsNothing);
+    await tester.tap(find.text('Es una regularización'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar recepción (1)'));
+    await tester.pumpAndSettle();
+    expect(recibidas.single['regularizacion'], isTrue);
+    expect(find.text('Recepcionada'), findsOneWidget);
   });
 
   testWidgets('en Rastrear sale la recepción y se puede filtrar', (

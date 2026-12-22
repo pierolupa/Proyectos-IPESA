@@ -476,6 +476,7 @@ class GuiasApi {
   /// falla: vuelve como [SituacionRecepcion.yaRecibida].
   Future<RevisionRecepcion> recepcionar({
     required String numeroGuia,
+    bool regularizacion = false,
     DatosGuiaLeida? datos,
   }) async {
     final res = await _client.post(
@@ -483,6 +484,7 @@ class GuiasApi {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'numeroGuia': numeroGuia,
+        if (regularizacion) 'regularizacion': true,
         'destinatario': ?datos?.destinatario,
         'origen': ?datos?.origen,
         'destino': ?datos?.destino,

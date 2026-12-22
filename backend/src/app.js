@@ -1779,14 +1779,15 @@ const RECEPCION_ARCHIVO_MS = 90 * 24 * 60 * 60 * 1000;
 async function situacionDeRecepcion(numero, quien, opciones) {
   let guias = await repo.listarGuias(opciones);
   let r = revisarRecepcion(guias, numero, quien);
-  if (r.situacion !== 'nueva') return r;
-  const desde = Date.now() - RECEPCION_ARCHIVO_MS;
-  const info = await repo.infoArchivo();
-  if (hacenFaltaArchivo(desde, info)) {
-    guias = [...guias, ...(await repo.listarGuiasArchivadas(info.pestanas, { desde }))];
-    r = revisarRecepcion(guias, numero, quien);
-    if (r.situacion !== 'nueva') return r;
+  if (r.situacion === 'nueva') {
+    const desde = Date.now() - RECEPCION_ARCHIVO_MS;
+    const info = await repo.infoArchivo();
+    if (hacenFaltaArchivo(desde, info)) {
+      guias = [...guias, ...(await repo.listarGuiasArchivadas(info.pestanas, { desde }))];
+      r = revisarRecepcion(guias, numero, quien);
+    }
   }
+  if (r.situacion === 'existe' || r.deOtro) return r;
   const despacho = despachoQueLlega(
     (await repo.buscarDespachos(numero)) || [], guias, numero, quien,
   );
@@ -1810,14 +1811,16 @@ const guiaDeDespacho = (d) => ({
   numero_entrega: d.numero_entrega,
 });
 
-const yaRecibida = (guia) => {
+const yaRecibida = ({ guia, deOtro }) => {
   const cuando = Date.parse(guia.recepcion_fecha);
+  const fecha = Number.isFinite(cuando)
+    ? ` el ${diaPeru(cuando).split('-').reverse().join('/')} a las ${horaPeru(cuando)}`
+    : '';
   return {
     codigo: 'ya_recibida',
-    error: Number.isFinite(cuando)
-      ? `Ya recepcionaste la guía ${guia.numero_guia} el ${diaPeru(cuando).split('-').reverse().join('/')} `
-        + `a las ${horaPeru(cuando)}.`
-      : `Ya recepcionaste la guía ${guia.numero_guia}.`,
+    error: deOtro
+      ? `La guía ${guia.numero_guia} ya la recepcionó ${guia.recepcion_por}${fecha}.`
+      : `Ya recepcionaste la guía ${guia.numero_guia}${fecha}.`,
     guia: sinCamposInternos(guia),
   };
 };
@@ -1850,8 +1853,15 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
     // El usuario dice dónde (cada almacén tiene el suyo): no usa el GPS.
     const recepcion = { recepcion_fecha: ahora, recepcion_por: quien };
 
-    const { situacion, guia, despacho } = await situacionDeRecepcion(numero, quien, { fresco: true });
-    if (situacion === 'ya_recibida') return res.status(409).json(yaRecibida(guia));
+    const r = await situacionDeRecepcion(numero, quien, { fresco: true });
+    // El mismo almacén puede recibirla otra vez si dice que es una
+    // regularización; la de otro almacén, nunca.
+    const regularizacion = r.situacion === 'ya_recibida' && !r.deOtro
+      && req.body.regularizacion === true;
+    if (r.situacion === 'ya_recibida' && !regularizacion) {
+      return res.status(409).json(yaRecibida(r));
+    }
+    const { situacion, guia, despacho } = regularizacion ? { situacion: 'nueva' } : r;
     if (guia) {
       Object.assign(guia, recepcion);
       await repo.anotarRecepcion(guia);

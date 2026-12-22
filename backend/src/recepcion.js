@@ -27,12 +27,14 @@ function soloRecibida(g) {
 
 /**
  * Qué pasa si [quien] recibe la guía [numero]:
- * - { situacion: 'ya_recibida', guia }: ese almacén ya la recibió.
+ * - { situacion: 'ya_recibida', guia, deOtro }: ya se recepcionó. Una guía la
+ *   recibe un solo almacén: si fue otro (deOtro), no se puede, aunque la
+ *   hayan vuelto a despachar. El mismo almacén sí puede recibirla otra vez
+ *   si es una regularización (sale de nuevo con el mismo número).
  * - { situacion: 'existe', guia }: se anota en ese registro, el despacho más
- *   reciente que nadie ha recibido (si hay de otro, no en uno del propio
- *   almacén).
- * - { situacion: 'nueva' }: no está en la app, o ya la recibió otro almacén
- *   y este es el siguiente tramo.
+ *   reciente sin recibir (si hay de otro, no en uno del propio almacén);
+ *   después de una recepción propia, solo los despachos posteriores.
+ * - { situacion: 'nueva' }: no está en la app.
  * Las rechazadas no cuentan: ese despacho no se hizo.
  */
 function revisarRecepcion(guias, numero, quien) {
@@ -40,20 +42,26 @@ function revisarRecepcion(guias, numero, quien) {
   const registros = guias
     .filter((g) => claveGuia(g.numero_guia) === clave && g.estado !== ESTADOS.RECHAZADO)
     .sort((a, b) => (Date.parse(b.fecha_creacion) || 0) - (Date.parse(a.fecha_creacion) || 0));
-  const propia = registros.find((g) => recibida(g) && mismo(g.recepcion_por, quien));
-  if (propia) return { situacion: 'ya_recibida', guia: propia };
-  // Los despachos posteriores a la última recepción (de otro almacén).
-  const ultima = registros.findIndex(recibida);
-  const libres = ultima === -1 ? registros : registros.slice(0, ultima);
+  const recibidas = registros
+    .filter(recibida)
+    .sort((a, b) => (Date.parse(b.recepcion_fecha) || 0) - (Date.parse(a.recepcion_fecha) || 0));
+  const ajena = recibidas.find((g) => !mismo(g.recepcion_por, quien));
+  if (ajena) return { situacion: 'ya_recibida', guia: ajena, deOtro: true };
+  const [propia] = recibidas;
+  const desde = propia ? Date.parse(propia.recepcion_fecha) || 0 : -Infinity;
+  const libres = registros
+    .filter((g) => !recibida(g) && (Date.parse(g.fecha_creacion) || 0) > desde);
   const guia = libres.find((g) => !mismo(g.transportista, quien)) || libres[0];
-  return guia ? { situacion: 'existe', guia } : { situacion: 'nueva' };
+  if (guia) return { situacion: 'existe', guia };
+  return propia
+    ? { situacion: 'ya_recibida', guia: propia, deOtro: false }
+    : { situacion: 'nueva' };
 }
 
 /**
  * El despacho de una hoja externa que [numero] continúa al recibirse: el más
- * reciente (si hay de otro, no el del propio almacén), salvo que otro
- * almacén ya lo haya recibido: entonces este es otro tramo, y sin un
- * despacho posterior no se sabe cuándo salió.
+ * reciente (si hay de otro, no el del propio almacén). Si ya se recepcionó
+ * antes, solo uno posterior a esa recepción.
  */
 function despachoQueLlega(despachos, guias, numero, quien, ahoraMs = Date.now()) {
   const clave = claveGuia(numero);
