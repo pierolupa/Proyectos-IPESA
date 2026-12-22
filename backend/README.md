@@ -212,8 +212,12 @@ esta fila de encabezados (columnas A a F):
 nombre | rol | pin | activo | provincia | encargado
 ```
 
-- `rol`: `transportista`, `administrador`, `comercial` o
-  `Sub administrador`. El equipo comercial entra a la vista **Rastreo de
+- `rol`: `transportista`, `Almacenero`, `administrador`, `comercial` o
+  `Sub administrador`. El almacenero hace lo mismo que un transportista y
+  además puede **recepcionar guías** (menú ☰): fotografía cada guía que
+  llega y queda en las columnas `recepcion_*` de la hoja `Guias`, sin
+  cambiar el estado ni las tareas de nadie. Tras cambiar el rol, esa
+  persona tiene que cerrar sesión y volver a entrar. El equipo comercial entra a la vista **Rastreo de
   guías** (todas las guías, solo lectura, con filtros de fecha, número de
   guía, cliente, entrega y pedido). El sub administrador ve el panel del
   administrador (Guías, Transportistas, Dashboard, Sucursales y Rastrear),

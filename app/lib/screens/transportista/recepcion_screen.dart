@@ -1,0 +1,610 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/guia.dart';
+import '../../models/sucursal.dart';
+import '../../services/guias_api.dart';
+import '../../state/app_state.dart';
+import '../../theme.dart';
+import '../../widgets/aviso_sucursal.dart';
+import '../../widgets/gps_transportista.dart';
+import 'capture_flow_screen.dart'
+    show esperasIAOcupada, fotoDeCamara, fotosDeGaleria;
+
+/// Cuántas fotos se leen (o se envían) a la vez.
+const _aLaVez = 3;
+
+/// Lo que se espera desde que deja de escribir un número para revisarlo.
+const _pausaRevision = Duration(milliseconds: 700);
+
+const _verde = Color(0xFF1D6B41);
+const _azul = Color(0xFF2459A8);
+const _ambar = Color(0xFF8A4F00);
+const _rojo = Color(0xFFB42318);
+
+/// Una guía que llegó: su foto, el número leído y qué pasa con ella.
+class _Llegada {
+  _Llegada(this.foto, this.id);
+
+  final Uint8List foto;
+  final int id;
+  final numero = TextEditingController();
+
+  /// Lo que leyó la IA (cliente, destino…): se usa si la guía es nueva.
+  DatosGuiaLeida? datos;
+  bool enCola = true;
+  bool leyendo = false;
+  String? aviso;
+
+  /// El número que se revisó y el resultado (null si no se pudo revisar:
+  /// se decide al confirmar).
+  String? revisado;
+  bool revisando = false;
+  RevisionRecepcion? revision;
+  Timer? pausa;
+
+  bool enviando = false;
+  bool recibida = false;
+  String? error;
+
+  bool get yaRecibida => revision?.situacion == SituacionRecepcion.yaRecibida;
+
+  void dispose() {
+    pausa?.cancel();
+    numero.dispose();
+  }
+}
+
+/// Recepción de guías en un almacén: el almacenero fotografía cada guía que
+/// le llega (una tras otra, o de la galería), la IA lee el número y al
+/// confirmar quedan como "Recepcionadas". Si la guía no estaba en la app
+/// (nadie la escaneó al salir), se registra en ese momento. No cambia las
+/// tareas de nadie. GPS obligatorio: dice en qué almacén se recibió.
+class RecepcionScreen extends StatefulWidget {
+  const RecepcionScreen({super.key});
+
+  /// Los tests los reemplazan (no hay cámara ahí).
+  @visibleForTesting
+  static Future<List<Uint8List>> Function() tomarFoto = fotoDeCamara;
+  @visibleForTesting
+  static Future<List<Uint8List>> Function() elegirFotos = fotosDeGaleria;
+
+  @override
+  State<RecepcionScreen> createState() => _RecepcionScreenState();
+}
+
+class _RecepcionScreenState extends State<RecepcionScreen>
+    with GpsTransportista {
+  final _llegadas = <_Llegada>[];
+  final _cola = <_Llegada>[];
+  int _leyendoAhora = 0;
+  int _siguienteId = 0;
+  bool _abriendoFotos = false;
+  bool _confirmando = false;
+
+  @override
+  void dispose() {
+    for (final l in _llegadas) {
+      l.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _sigue(_Llegada l) => mounted && _llegadas.contains(l);
+
+  int get _porConfirmar =>
+      _llegadas.where((l) => !l.recibida && !l.yaRecibida).length;
+
+  Sucursal? _sucursalAqui(AppState appState) =>
+      gpsActivo && !gpsAproximado && lat != null && lng != null
+      ? appState.sucursalEnPunto(lat!, lng!)
+      : null;
+
+  Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
+    setState(() => _abriendoFotos = true);
+    try {
+      final elegidas = await origen();
+      if (!mounted || elegidas.isEmpty) return;
+      final espacio = maxGuiasPorCarga - _porConfirmar;
+      final fotos = elegidas.take(espacio < 0 ? 0 : espacio).toList();
+      if (fotos.length < elegidas.length) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Máximo $maxGuiasPorCarga guías a la vez: confirma estas y '
+              'luego carga el resto.',
+            ),
+          ),
+        );
+      }
+      setState(() {
+        for (final foto in fotos) {
+          final l = _Llegada(foto, _siguienteId++);
+          // La última foto, arriba.
+          _llegadas.insert(0, l);
+          _cola.add(l);
+        }
+      });
+      _leerSiguientes();
+      refrescarGps();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('No se pudo abrir la foto: $e')));
+    } finally {
+      if (mounted) setState(() => _abriendoFotos = false);
+    }
+  }
+
+  void _leerSiguientes() {
+    while (_leyendoAhora < _aLaVez && _cola.isNotEmpty) {
+      final l = _cola.removeAt(0);
+      if (!_llegadas.contains(l)) continue;
+      _leyendoAhora++;
+      _leer(l).whenComplete(() {
+        _leyendoAhora--;
+        if (mounted) _leerSiguientes();
+      });
+    }
+  }
+
+  Future<void> _leer(_Llegada l) async {
+    setState(() {
+      l.enCola = false;
+      l.leyendo = true;
+    });
+    final appState = context.read<AppState>();
+    try {
+      for (var intento = 0; ; intento++) {
+        try {
+          l.datos = await appState.leerGuiaConIA(l.foto);
+          break;
+        } on ApiException catch (e) {
+          if (!e.esLimiteTemporal || intento >= esperasIAOcupada.length) {
+            rethrow;
+          }
+        }
+        if (!_sigue(l)) return;
+        setState(() => l.aviso = 'La IA está ocupada: reintentando…');
+        await Future<void>.delayed(esperasIAOcupada[intento]);
+        if (!_sigue(l)) return;
+      }
+      l.aviso = l.datos?.numeroGuia == null
+          ? 'No se leyó el número: escríbelo.'
+          : null;
+      if (!_sigue(l)) return;
+      if (l.numero.text.trim().isEmpty) {
+        l.numero.text = l.datos?.numeroGuia ?? '';
+      }
+    } catch (_) {
+      l.aviso = 'No se pudo leer la foto: escribe el número.';
+    } finally {
+      if (_sigue(l)) {
+        setState(() => l.leyendo = false);
+        unawaited(_revisar(l));
+      }
+    }
+  }
+
+  void _alEscribir(_Llegada l) {
+    l.pausa?.cancel();
+    setState(() {
+      l.error = null;
+      l.aviso = null;
+      l.revision = null;
+      l.revisado = null;
+    });
+    l.pausa = Timer(_pausaRevision, () => _revisar(l));
+  }
+
+  /// Pregunta al servidor si la guía ya existe, es nueva o ya se recibió.
+  Future<void> _revisar(_Llegada l) async {
+    final numero = l.numero.text.trim();
+    if (!_sigue(l) || numero.isEmpty || l.revisado == numero) return;
+    setState(() => l.revisando = true);
+    RevisionRecepcion? revision;
+    try {
+      revision = await context.read<AppState>().revisarRecepcion(numero);
+    } catch (_) {
+      // Sin conexión: el servidor decide al confirmar.
+    }
+    // Si mientras tanto cambió el número, ya hay otra revisión en camino.
+    if (!_sigue(l)) return;
+    setState(() {
+      l.revisando = false;
+      if (l.numero.text.trim() != numero || l.recibida) return;
+      l.revisado = numero;
+      l.revision = revision;
+    });
+  }
+
+  void _quitar(_Llegada l) {
+    setState(() {
+      _llegadas.remove(l);
+      _cola.remove(l);
+    });
+    l.dispose();
+  }
+
+  /// ¿La misma guía está en otra foto tomada antes?
+  bool _repetida(_Llegada l) {
+    final numero = l.numero.text.trim();
+    return _llegadas.any((o) => o.id < l.id && o.numero.text.trim() == numero);
+  }
+
+  bool _lista(_Llegada l) =>
+      !l.enCola &&
+      !l.leyendo &&
+      !l.revisando &&
+      !l.enviando &&
+      !l.recibida &&
+      !l.yaRecibida &&
+      l.numero.text.trim().isNotEmpty &&
+      !_repetida(l);
+
+  Future<void> _confirmar() async {
+    final listas = _llegadas.where(_lista).toList();
+    if (listas.isEmpty || !gpsActivo) return;
+    FocusScope.of(context).unfocus();
+    final appState = context.read<AppState>();
+    final (aLat, aLng) = (lat!, lng!);
+    setState(() {
+      _confirmando = true;
+      for (final l in listas) {
+        l.enviando = true;
+        l.error = null;
+      }
+    });
+    // Cada guía va con su foto en su propio pedido, de a pocas.
+    final pendientes = [...listas];
+    Future<void> enviar() async {
+      while (pendientes.isNotEmpty) {
+        final l = pendientes.removeAt(0);
+        RevisionRecepcion? r;
+        String? error;
+        try {
+          r = await appState.recepcionar(
+            numeroGuia: l.numero.text.trim(),
+            foto: l.foto,
+            lat: aLat,
+            lng: aLng,
+            datos: l.datos,
+          );
+        } catch (e) {
+          error = e is ApiException
+              ? e.mensaje
+              : 'Sin conexión: vuelve a confirmar.';
+        }
+        if (!mounted) return;
+        setState(() {
+          l.enviando = false;
+          l.error = error;
+          if (r != null) {
+            l.revision = r;
+            l.recibida = r.situacion != SituacionRecepcion.yaRecibida;
+          }
+        });
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _aLaVez; i++) enviar()]);
+    if (!mounted) return;
+    setState(() => _confirmando = false);
+    final ok = listas.where((l) => l.recibida).length;
+    final fallidas = listas.where((l) => l.error != null).length;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            if (ok > 0)
+              ok == 1 ? '1 guía recepcionada' : '$ok guías recepcionadas',
+            if (fallidas > 0)
+              fallidas == 1
+                  ? '1 no se pudo recepcionar'
+                  : '$fallidas no se pudieron recepcionar',
+            if (ok == 0 && fallidas == 0) 'Ya estaban recepcionadas',
+          ].join(' · '),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = context.watch<AppState>();
+    final aqui = _sucursalAqui(appState);
+    final listas = _llegadas.where(_lista).length;
+    final recibidas = _llegadas.where((l) => l.recibida).length;
+    final puedeFotografiar =
+        gpsActivo && !_abriendoFotos && _porConfirmar < maxGuiasPorCarga;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Recepcionar guías')),
+      bottomNavigationBar: _porConfirmar == 0
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  onPressed: listas > 0 && gpsActivo && !_confirmando
+                      ? _confirmar
+                      : null,
+                  icon: _confirmando
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_circle),
+                  label: Text(
+                    _confirmando
+                        ? 'Confirmando…'
+                        : listas == 0
+                        ? 'Confirmar recepción'
+                        : 'Confirmar recepción ($listas)',
+                  ),
+                ),
+              ),
+            ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          tarjetaGps(
+            textoActivo: 'Marca dónde las recibes.',
+            textoApagado: 'Obligatorio: sin GPS no se puede recepcionar.',
+          ),
+          if (aqui != null) ...[
+            const SizedBox(height: 10),
+            AvisoSucursal(
+              nombre: aqui.nombre,
+              detalle: 'Las guías quedan recepcionadas aquí.',
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: puedeFotografiar
+                      ? () => _agregarFotos(RecepcionScreen.tomarFoto)
+                      : null,
+                  icon: const Icon(Icons.camera_alt),
+                  label: Text(_llegadas.isEmpty ? 'Tomar foto' : 'Otra foto'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: puedeFotografiar
+                      ? () => _agregarFotos(RecepcionScreen.elegirFotos)
+                      : null,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Galería'),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              !gpsActivo
+                  ? 'Activa el GPS para habilitar la cámara.'
+                  : recibidas > 0
+                  ? recibidas == 1
+                        ? '1 guía recepcionada ahora.'
+                        : '$recibidas guías recepcionadas ahora.'
+                  : 'Una foto por guía (no por bulto). La IA lee el número '
+                        'mientras sigues.',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: recibidas > 0 ? FontWeight.w700 : null,
+                color: !gpsActivo
+                    ? Colors.red
+                    : recibidas > 0
+                    ? _verde
+                    : Ipesa.textoSuave,
+              ),
+            ),
+          ),
+          for (final l in _llegadas)
+            Padding(
+              key: ValueKey(l.id),
+              padding: const EdgeInsets.only(top: 12),
+              child: _TarjetaLlegada(
+                llegada: l,
+                repetida: l.numero.text.trim().isNotEmpty && _repetida(l),
+                onEscribir: () => _alEscribir(l),
+                onQuitar: l.enviando || l.recibida ? null : () => _quitar(l),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una guía de la lista: la foto, el número (editable) y su situación.
+class _TarjetaLlegada extends StatelessWidget {
+  const _TarjetaLlegada({
+    required this.llegada,
+    required this.repetida,
+    required this.onEscribir,
+    required this.onQuitar,
+  });
+
+  final _Llegada llegada;
+  final bool repetida;
+  final VoidCallback onEscribir;
+  final VoidCallback? onQuitar;
+
+  static final _fechaHora = DateFormat('dd/MM HH:mm');
+
+  void _verFoto(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        clipBehavior: Clip.antiAlias,
+        child: InteractiveViewer(
+          maxScale: 5,
+          child: Image.memory(llegada.foto, fit: BoxFit.contain),
+        ),
+      ),
+    );
+  }
+
+  /// El estado en pocas palabras, su color y el detalle de abajo.
+  (String, Color, String) _estado() {
+    final l = llegada;
+    final guia = l.revision?.guia;
+    final cliente = guia?.destinatario ?? l.datos?.destinatario ?? '';
+    if (l.enCola) return ('En espera…', Ipesa.textoSuave, '');
+    if (l.leyendo) {
+      return (l.aviso ?? 'Leyendo con IA…', Ipesa.petroleo, '');
+    }
+    if (l.enviando) return ('Recepcionando…', Ipesa.petroleo, cliente);
+    if (l.recibida) return ('Recepcionada', _verde, cliente);
+    if (l.error != null) return (l.error!, _rojo, cliente);
+    if (l.numero.text.trim().isEmpty) {
+      return (l.aviso ?? 'Escribe el número de guía.', _ambar, '');
+    }
+    if (repetida) return ('Está en otra foto de esta lista', _ambar, cliente);
+    if (l.revisando) return ('Buscando la guía…', Ipesa.petroleo, cliente);
+    return switch (l.revision?.situacion) {
+      SituacionRecepcion.existe => (
+        'Lista',
+        _verde,
+        [cliente, _despacho(guia!)].where((t) => t.isNotEmpty).join('\n'),
+      ),
+      SituacionRecepcion.nueva => (
+        'Nueva: nadie la escaneó al salir',
+        _azul,
+        [cliente, 'Se registra ahora'].where((t) => t.isNotEmpty).join('\n'),
+      ),
+      SituacionRecepcion.yaRecibida => (
+        'Ya la recepcionaste',
+        _ambar,
+        [
+          cliente,
+          if (guia?.recepcionFecha case final f?)
+            'El ${_fechaHora.format(f.toLocal())}',
+        ].where((t) => t.isNotEmpty).join('\n'),
+      ),
+      null => ('Lista', _verde, cliente),
+    };
+  }
+
+  static String _despacho(Guia g) =>
+      'Despachada ${_fechaHora.format(g.fechaCreacion.toLocal())}'
+      '${g.transportista.isEmpty ? '' : ' · ${g.transportista}'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = llegada;
+    final (estado, color, detalle) = _estado();
+    final girando = l.enCola || l.leyendo || l.revisando || l.enviando;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => _verFoto(context),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  l.foto,
+                  width: 66,
+                  height: 88,
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Foto de la guía',
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (girando)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 6),
+                          child: SizedBox.square(
+                            dimension: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      else if (l.recibida)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 4),
+                          child: Icon(
+                            Icons.check_circle,
+                            size: 16,
+                            color: _verde,
+                          ),
+                        ),
+                      Expanded(
+                        child: Text(
+                          estado,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: l.recibida ? 4 : 12),
+                  if (l.recibida)
+                    Text(l.numero.text.trim(), style: Ipesa.titulo(17))
+                  else
+                    TextField(
+                      controller: l.numero,
+                      enabled: !l.enCola && !l.leyendo && !l.enviando,
+                      onChanged: (_) => onEscribir(),
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'Número de guía',
+                        isDense: true,
+                      ),
+                    ),
+                  if (detalle.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        detalle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Ipesa.textoSuave,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (onQuitar == null)
+              const SizedBox(width: 12)
+            else
+              IconButton(
+                tooltip: 'Quitar esta foto',
+                onPressed: onQuitar,
+                icon: const Icon(Icons.close),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

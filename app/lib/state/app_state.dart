@@ -55,6 +55,7 @@ class CambioGuia {
 
 const _prefRol = 'sesion_rol';
 const _prefToken = 'sesion_token';
+const _prefAlmacenero = 'sesion_almacenero';
 
 // La última cuenta usada en este equipo: queda guardada aunque se cierre
 // sesión, para no tener que escribir nombre y PIN cada vez.
@@ -109,6 +110,7 @@ class AppState extends ChangeNotifier {
   String? error;
   RolUsuario? _rolActual;
   String? _nombreUsuario;
+  bool _almacenero = false;
 
   /// Solo para el equipo comercial: días de la fecha de tarea que se piden
   /// al servidor (así no se descarga toda la hoja). Por defecto, los
@@ -282,8 +284,10 @@ class AppState extends ChangeNotifier {
       !esSubAdministrador ||
       _equipo.contains(g.transportista.trim().toLowerCase());
 
+  /// Las del panel. Una que solo tiene la recepción no es tarea de nadie:
+  /// no cuenta aquí, solo se ve en Rastrear.
   List<Guia> get guias => List.unmodifiable(
-    esSubAdministrador ? _guias.where(_esDeSuZona) : _guias,
+    _guias.where((g) => !g.soloRecepcion && _esDeSuZona(g)),
   );
 
   /// Todas las cargadas, también las que no son de su zona: Rastrear busca
@@ -296,6 +300,10 @@ class AppState extends ChangeNotifier {
   );
   List<Sucursal> get sucursales => List.unmodifiable(_sucursales);
   RolUsuario? get rolActual => _rolActual;
+
+  /// Transportista de un almacén: además puede recepcionar guías.
+  bool get esAlmacenero =>
+      _almacenero && _rolActual == RolUsuario.transportista;
 
   /// Nombre del usuario con sesión iniciada (vacío si no hay sesión).
   String get transportistaActual => _nombreUsuario ?? '';
@@ -374,6 +382,7 @@ class AppState extends ChangeNotifier {
   Future<void> _establecerSesion(SesionUsuario sesion) async {
     _nombreUsuario = sesion.nombre;
     _rolActual = sesion.rol;
+    _almacenero = sesion.almacenero;
     _api.token = sesion.token;
     avisoSesion = null;
     _rangoPorDefecto();
@@ -381,6 +390,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefNombre, sesion.nombre);
     await prefs.setString(_prefRol, sesion.rol.name);
+    await prefs.setBool(_prefAlmacenero, sesion.almacenero);
     await _guardarToken(sesion.token);
     _renovarRecordatorio();
     _recuperarFotos();
@@ -493,6 +503,13 @@ class AppState extends ChangeNotifier {
         if (sesion.token != null) {
           _api.token = sesion.token;
           await _guardarToken(sesion.token);
+          // Si en la hoja lo pasaron a Almacenero (o al revés).
+          if (_almacenero != sesion.almacenero) {
+            _almacenero = sesion.almacenero;
+            notifyListeners();
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool(_prefAlmacenero, sesion.almacenero);
+          }
           return sesion.token;
         }
       } on ApiException catch (e) {
@@ -524,6 +541,7 @@ class AppState extends ChangeNotifier {
 
     _nombreUsuario = nombre;
     _rolActual = rol;
+    _almacenero = prefs.getBool(_prefAlmacenero) ?? false;
     // Una sesión guardada antes de que hubiera tokens no trae ninguno: el
     // primer pedido recibe 401 y se renueva solo (ver _renovarSesion).
     _api.token = prefs.getString(_prefToken);
@@ -553,6 +571,7 @@ class AppState extends ChangeNotifier {
       }
     }
     _rolActual = null;
+    _almacenero = false;
     _nombreUsuario = null;
     _api.token = null;
     _guias = [];
@@ -566,6 +585,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_prefNombre);
     await prefs.remove(_prefRol);
     await prefs.remove(_prefToken);
+    await prefs.remove(_prefAlmacenero);
   }
 
   Future<void> cargarGuias() {
@@ -638,7 +658,10 @@ class AppState extends ChangeNotifier {
       nuevas = _conEntregasEnviando(
         _unir([
           for (final g in _guias)
-            if (g.estado.esCerrada || llegaron.contains(g.clave)) g,
+            if (g.estado.esCerrada ||
+                g.soloRecepcion ||
+                llegaron.contains(g.clave))
+              g,
         ], recibidas),
       );
     } else {
@@ -666,6 +689,7 @@ class AppState extends ChangeNotifier {
   }
 
   static String? _describirCambio(Guia? antes, Guia ahora) {
+    if (ahora.soloRecepcion) return null;
     final quien = ahora.transportista;
     final n = ahora.numeroGuia;
     if (antes == null) {
@@ -834,6 +858,20 @@ class AppState extends ChangeNotifier {
     return i == -1 ? null : _guias[i];
   }
 
+  /// Una guía abierta desde Rastrear: el transportista puede abrir las de
+  /// otros, que no están entre sus tareas.
+  Guia? buscarEnRastreo(String numeroGuia, {DateTime? fechaCreacion}) {
+    if (fechaCreacion != null) {
+      for (final g in todasLasGuias) {
+        if (g.numeroGuia == numeroGuia &&
+            g.fechaCreacion.isAtSameMomentAs(fechaCreacion)) {
+          return g;
+        }
+      }
+    }
+    return buscarPorNumero(numeroGuia, fechaCreacion: fechaCreacion);
+  }
+
   /// El registro exacto (por fecha de creación) o, sin ella, el más
   /// reciente con ese número.
   int _indiceDeRegistro(String numeroGuia, DateTime? fechaCreacion) {
@@ -853,6 +891,35 @@ class AppState extends ChangeNotifier {
   /// para pre-llenar el formulario de asignación.
   Future<DatosGuiaLeida> leerGuiaConIA(Uint8List fotoBytes) =>
       _api.leerGuiaConIA(fotoBytes);
+
+  /// Almacenero: si la guía ya está en la app, es nueva o ya la recibió.
+  Future<RevisionRecepcion> revisarRecepcion(String numero) =>
+      _api.revisarRecepcion(numero);
+
+  /// Almacenero: recibe una guía (ver GuiasApi.recepcionar).
+  Future<RevisionRecepcion> recepcionar({
+    required String numeroGuia,
+    required Uint8List foto,
+    required double lat,
+    required double lng,
+    DatosGuiaLeida? datos,
+  }) async {
+    final r = await _api.recepcionar(
+      numeroGuia: numeroGuia,
+      foto: foto,
+      lat: lat,
+      lng: lng,
+      datos: datos,
+    );
+    // Que Rastrear la muestre recepcionada la próxima vez que busque.
+    _rastreoLeido = null;
+    if (r.guia case final g? when _guias.any((x) => x.clave == g.clave)) {
+      _reemplazar(g, g);
+    }
+    return r;
+  }
+
+  Future<Uint8List> fotoRecepcion(Guia guia) => _api.fotoRecepcion(guia);
 
   /// Regularización (solo administrador). Ver GuiasApi.regularizarGuia.
   Future<(Guia, String?)> regularizarGuia({

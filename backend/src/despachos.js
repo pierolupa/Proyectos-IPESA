@@ -221,5 +221,6 @@ module.exports = {
   filasADespachos,
   filasDelRango,
   despachosNuevos,
+  claveGuia,
   instanteDe,
 };

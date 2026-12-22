@@ -11,6 +11,7 @@
  *   (anteriores a la última guía archivada).
  */
 const { ESTADOS_CERRADOS } = require('./columns');
+const { soloRecibida } = require('./recepcion');
 
 /** "Guías 2026": el nombre de la pestaña de un año. */
 function pestanaDeAnio(anio) {
@@ -80,14 +81,14 @@ function rangoDeFilas(fechas, desdeMs, hastaMs) {
 
 /**
  * Las guías que se pueden archivar: cerradas (entregadas, finalizadas o
- * rechazadas), registradas antes de `hasta`, y sin nada pendiente (ni una
+ * rechazadas) o que solo tienen la recepción, registradas antes de `hasta`, y sin nada pendiente (ni una
  * eliminación ni un transbordo esperando respuesta).
  */
 function seleccionarParaArchivar(guias, hasta) {
   const corte = Date.parse(hasta);
   if (!Number.isFinite(corte)) throw new Error('Fecha de corte inválida (usa AAAA-MM-DD).');
   return guias
-    .filter((g) => ESTADOS_CERRADOS.has(g.estado))
+    .filter((g) => ESTADOS_CERRADOS.has(g.estado) || soloRecibida(g))
     .filter((g) => !g.eliminacion && !g.transbordo_estado)
     .filter((g) => {
       const t = Date.parse(g.fecha_creacion);

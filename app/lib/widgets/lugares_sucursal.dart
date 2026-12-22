@@ -92,6 +92,14 @@ class LugaresSucursal extends StatelessWidget {
               : 'Entregada al cliente · $fecha',
           color: guia.estado.color,
         ),
+      if (guia.recepcionFecha case final f?)
+        _Fila(
+          icono: Icons.move_to_inbox_outlined,
+          texto:
+              'Recepcionada en ${guia.recepcionEn} · '
+              '${_fechaHora.format(f.toLocal())}',
+          color: colorRecepcion,
+        ),
     ];
     if (filas.isEmpty) return const SizedBox.shrink();
     return Padding(

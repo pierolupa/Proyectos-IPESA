@@ -1,7 +1,7 @@
 /**
  * Estructura de la hoja "Guias" en Google Sheets (ver ARCHITECTURE.md,
  * sección 3). Fila 1 = encabezados; los datos empiezan en la fila 2.
- * El orden de este arreglo es el orden real de las columnas A..AF.
+ * El orden de este arreglo es el orden real de las columnas A..AJ.
  * geo_lat/geo_lng = ubicación del último evento mientras está abierta (al
  * registrarla, dónde se recogió); al entregarla no se toca, así el mapa
  * del admin muestra dónde se recogió. cierre_* = dónde y cuándo el
@@ -36,6 +36,9 @@
  * observacion_entrega = lo que el transportista anotó al entregar, si hubo
  * algo que comentar (opcional). En Rastrear sale "Entregado con
  * observación".
+ * recepcion_fecha, recepcion_por, recepcion_lugar, recepcion_foto = cuándo,
+ * quién, dónde y la foto con que un almacén recibió la guía (opcional; no
+ * cambia el estado, ver recepcion.js).
  */
 const COLUMNS = [
   'numero_guia',
@@ -70,7 +73,15 @@ const COLUMNS = [
   'custodia_desde',
   'doc_cliente',
   'observacion_entrega',
+  'recepcion_fecha',
+  'recepcion_por',
+  'recepcion_lugar',
+  'recepcion_foto',
 ];
+
+// Solo las escribe la recepción (repo.anotarRecepcion): las demás rutas no
+// las tocan, para no borrar una recepción que se anotó mientras tanto.
+const COLUMNS_RECEPCION = COLUMNS.filter((c) => c.startsWith('recepcion_'));
 
 const ELIMINACION = Object.freeze({
   PENDIENTE: 'pendiente',
@@ -168,8 +179,13 @@ const ROLES = Object.freeze({
   SUB_ADMINISTRADOR: 'sub_administrador',
 });
 
+// En la hoja "Usuarios" el rol puede ser "Almacenero": es un transportista
+// que además puede recepcionar guías (ver rowToUsuario y recepcion.js).
+const ROL_ALMACENERO = 'almacenero';
+
 module.exports = {
   COLUMNS,
+  COLUMNS_RECEPCION,
   letraColumna,
   SHEET_NAME,
   DATA_RANGE,
@@ -189,5 +205,6 @@ module.exports = {
   COMUNICADOS_SHEET_NAME,
   COMUNICADOS_DATA_RANGE,
   ROLES,
+  ROL_ALMACENERO,
   TRANSBORDO,
 };

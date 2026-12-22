@@ -21,7 +21,7 @@ const _lecturasSimultaneas = 3;
 
 /// Esperas antes de reintentar una foto si la IA está ocupada (límite por
 /// minuto, por ejemplo con varios transportistas cargando a la vez).
-const _esperasIAOcupada = [
+const esperasIAOcupada = [
   Duration(seconds: 5),
   Duration(seconds: 10),
   Duration(seconds: 20),
@@ -34,7 +34,8 @@ const _pausaRegistrada = Duration(milliseconds: 1200);
 
 final _picker = ImagePicker();
 
-Future<List<Uint8List>> _fotoDeCamara() async {
+/// Una foto con la cámara (vacío si canceló).
+Future<List<Uint8List>> fotoDeCamara() async {
   final archivo = await _picker.pickImage(
     source: ImageSource.camera,
     maxWidth: 1600,
@@ -43,7 +44,8 @@ Future<List<Uint8List>> _fotoDeCamara() async {
   return archivo == null ? const [] : [await archivo.readAsBytes()];
 }
 
-Future<List<Uint8List>> _fotosDeGaleria() async {
+/// Varias fotos de la galería.
+Future<List<Uint8List>> fotosDeGaleria() async {
   final archivos = await _picker.pickMultiImage(
     maxWidth: 1600,
     imageQuality: 90,
@@ -125,9 +127,9 @@ class CaptureFlowScreen extends StatefulWidget {
   /// Los tests los reemplazan (no hay cámara ahí). El GPS, en
   /// `Ubicacion.leer`.
   @visibleForTesting
-  static Future<List<Uint8List>> Function() tomarFoto = _fotoDeCamara;
+  static Future<List<Uint8List>> Function() tomarFoto = fotoDeCamara;
   @visibleForTesting
-  static Future<List<Uint8List>> Function() elegirFotos = _fotosDeGaleria;
+  static Future<List<Uint8List>> Function() elegirFotos = fotosDeGaleria;
 
   @override
   State<CaptureFlowScreen> createState() => _CaptureFlowScreenState();
@@ -286,7 +288,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
   }
 
   /// Lee la foto; si la IA está ocupada, espera y lo vuelve a intentar
-  /// (ver [_esperasIAOcupada]). null si quitaron la foto mientras tanto.
+  /// (ver [esperasIAOcupada]). null si quitaron la foto mientras tanto.
   Future<DatosGuiaLeida?> _leerConReintentos(
     AppState appState,
     _Borrador b,
@@ -295,13 +297,13 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       try {
         return await appState.leerGuiaConIA(b.foto);
       } on ApiException catch (e) {
-        if (!e.esLimiteTemporal || intento >= _esperasIAOcupada.length) {
+        if (!e.esLimiteTemporal || intento >= esperasIAOcupada.length) {
           rethrow;
         }
       }
       if (!mounted || !_borradores.contains(b)) return null;
       setState(() => b.avisoLectura = 'La IA está ocupada: reintentando…');
-      await Future<void>.delayed(_esperasIAOcupada[intento]);
+      await Future<void>.delayed(esperasIAOcupada[intento]);
       if (!mounted || !_borradores.contains(b)) return null;
     }
   }

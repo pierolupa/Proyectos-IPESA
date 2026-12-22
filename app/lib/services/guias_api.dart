@@ -72,7 +72,12 @@ class ApiException implements Exception {
 /// Resultado de POST /auth/login. Login simple, sin token — ver la nota de
 /// seguridad en backend/src/app.js y backend/README.md.
 class SesionUsuario {
-  const SesionUsuario({required this.nombre, required this.rol, this.token});
+  const SesionUsuario({
+    required this.nombre,
+    required this.rol,
+    this.token,
+    this.almacenero = false,
+  });
 
   final String nombre;
   final RolUsuario rol;
@@ -80,11 +85,15 @@ class SesionUsuario {
   /// Lo que el backend pide en cada pedido (vence a las 12 horas).
   final String? token;
 
+  /// Transportista de un almacén: además puede recepcionar guías.
+  final bool almacenero;
+
   factory SesionUsuario.fromJson(Map<String, dynamic> json) {
     return SesionUsuario(
       nombre: json['nombre'] as String,
       rol: rolUsuarioDesdeApi(json['rol'] as String),
       token: json['token'] as String?,
+      almacenero: json['almacenero'] == true,
     );
   }
 }
@@ -184,6 +193,21 @@ class DatosGuiaLeida {
     );
   }
 }
+
+/// Qué pasa con una guía al recepcionarla (GET /recepciones/revisar).
+enum SituacionRecepcion {
+  /// Ya está en la app: se le agrega la recepción.
+  existe,
+
+  /// Nadie la escaneó al salir: se registra ahora.
+  nueva,
+
+  /// Este almacén ya la recibió.
+  yaRecibida,
+}
+
+/// La situación de una guía y, si está en la app, su registro.
+typedef RevisionRecepcion = ({SituacionRecepcion situacion, Guia? guia});
 
 class GuiasApi {
   GuiasApi({http.Client? client}) {
@@ -422,6 +446,73 @@ class GuiasApi {
   /// copiarla o compartirla sin bajarla dos veces).
   Future<Uint8List> fotoEntrega(Guia guia) async {
     final res = await _client.get(Uri.parse(urlFotoEntrega(guia)));
+    if (res.statusCode != 200) _lanzarError(res);
+    return res.bodyBytes;
+  }
+
+  RevisionRecepcion _revision(Map<String, dynamic> json) => (
+    situacion: switch (json['situacion'] ?? json['codigo']) {
+      'existe' => SituacionRecepcion.existe,
+      'ya_recibida' => SituacionRecepcion.yaRecibida,
+      _ => SituacionRecepcion.nueva,
+    },
+    guia: json['guia'] is Map<String, dynamic>
+        ? Guia.fromJson(json['guia'] as Map<String, dynamic>)
+        : null,
+  );
+
+  /// Almacenero: si la guía [numero] ya está en la app, es nueva o ya la
+  /// recibió. No escribe nada.
+  Future<RevisionRecepcion> revisarRecepcion(String numero) async {
+    final res = await _client.get(
+      Uri.parse('$apiBaseUrl/recepciones/revisar')
+          .replace(queryParameters: {'numero': numero}),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
+    return _revision(_decodeBody(res));
+  }
+
+  /// Almacenero: recibe una guía con su foto. Si ya la había recibido no
+  /// falla: vuelve como [SituacionRecepcion.yaRecibida].
+  Future<RevisionRecepcion> recepcionar({
+    required String numeroGuia,
+    required Uint8List foto,
+    required double lat,
+    required double lng,
+    DatosGuiaLeida? datos,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$apiBaseUrl/recepciones'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'numeroGuia': numeroGuia,
+        'foto': _fotoJson(foto),
+        'geo': {'lat': lat, 'lng': lng},
+        'destinatario': ?datos?.destinatario,
+        'origen': ?datos?.origen,
+        'destino': ?datos?.destino,
+        'numeroPedido': ?datos?.numeroPedido,
+        'numeroEntrega': ?datos?.numeroEntrega,
+      }),
+    );
+    final repetida =
+        res.statusCode == 409 && _decodeBody(res)['codigo'] == 'ya_recibida';
+    if (res.statusCode != 200 && res.statusCode != 201 && !repetida) {
+      _lanzarError(res);
+    }
+    return _revision(_decodeBody(res));
+  }
+
+  /// Los bytes de la foto con que el almacén recibió la guía.
+  Future<Uint8List> fotoRecepcion(Guia guia) async {
+    final res = await _client.get(
+      Uri.parse(_rutaGuia(guia, '/foto-recepcion')).replace(
+        queryParameters: {
+          'fechaCreacion': _fechaCreacion(guia),
+          'v': '${guia.recepcionFoto.hashCode.toUnsigned(32)}',
+        },
+      ),
+    );
     if (res.statusCode != 200) _lanzarError(res);
     return res.bodyBytes;
   }

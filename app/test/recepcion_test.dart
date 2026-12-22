@@ -1,0 +1,297 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:ipesa_guias/models/filtros_rastreo.dart';
+import 'package:ipesa_guias/screens/comercial/rastreo_detalle_screen.dart';
+import 'package:ipesa_guias/screens/comercial/rastreo_resultados_screen.dart';
+import 'package:ipesa_guias/screens/transportista/recepcion_screen.dart';
+import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
+import 'package:ipesa_guias/services/guias_api.dart';
+import 'package:ipesa_guias/services/ubicacion.dart';
+import 'package:ipesa_guias/state/app_state.dart';
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+final _ahora = DateTime.now().toUtc();
+
+Map<String, dynamic> _guia(
+  String numero, {
+  String transportista = 'Luis',
+  String estado = 'en_ruta',
+  bool recibida = false,
+}) => {
+  'numero_guia': numero,
+  'estado': estado,
+  'tipo_entrega': 'cliente_final',
+  'origen': 'Almacen Ate',
+  'destino': 'Viru',
+  'transportista': transportista,
+  'destinatario': 'Cliente $numero',
+  'fecha_creacion': _ahora.toIso8601String(),
+  'fecha_actualizacion': _ahora.toIso8601String(),
+  'corregido_por_admin': false,
+  if (recibida) ...{
+    'recepcion_fecha': _ahora.toIso8601String(),
+    'recepcion_por': 'Almacen Viru',
+    'recepcion_lugar': 'Almacen Viru',
+    'recepcion_foto': 'drive:r',
+  },
+};
+
+void main() {
+  late List<String> leidas;
+  late List<Map<String, dynamic>> recibidas;
+  late Map<String, http.Response> respuestas;
+  late List<Map<String, dynamic>> base;
+
+  setUp(() {
+    leidas = ['T-LISTA', 'T-NUEVA', 'T-YA'];
+    recibidas = [];
+    respuestas = {};
+    base = [];
+    Ubicacion.olvidarUltima();
+    Ubicacion.permisoConcedido = () async => true;
+    Ubicacion.leer = () async => Position(
+      latitude: -8.4,
+      longitude: -78.7,
+      timestamp: DateTime.now(),
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+    RecepcionScreen.elegirFotos = () async => [
+      for (final _ in leidas) Uint8List.fromList(_png),
+    ];
+  });
+
+  Future<AppState> entrar({bool almacenero = true}) async {
+    SharedPreferences.setMockInitialValues({
+      'sesion_nombre': almacenero ? 'Almacen Viru' : 'Luis',
+      'sesion_rol': 'transportista',
+      'sesion_almacenero': almacenero,
+    });
+    var foto = 0;
+    final client = MockClient((r) async {
+      final ruta = r.url.path;
+      http.Response json(Object o, [int codigo = 200]) =>
+          http.Response(jsonEncode(o), codigo);
+      if (ruta.endsWith('/sucursales')) {
+        return json([
+          {'nombre': 'Almacen Viru', 'lat': -8.4, 'lng': -78.7, 'radio_m': 100},
+        ]);
+      }
+      if (ruta.endsWith('/ocr/leer-guia')) {
+        final numero = leidas[foto++];
+        return json({'numero_guia': numero, 'destinatario': 'Cliente $numero'});
+      }
+      if (ruta.endsWith('/recepciones/revisar')) {
+        final n = r.url.queryParameters['numero']!;
+        return json({
+          'situacion': n == 'T-LISTA'
+              ? 'existe'
+              : n == 'T-YA'
+              ? 'ya_recibida'
+              : 'nueva',
+          'guia': n == 'T-LISTA'
+              ? _guia(n)
+              : n == 'T-YA'
+              ? _guia(n, recibida: true)
+              : null,
+        });
+      }
+      if (ruta.endsWith('/recepciones')) {
+        final cuerpo = jsonDecode(r.body) as Map<String, dynamic>;
+        final n = cuerpo['numeroGuia'] as String;
+        recibidas.add(cuerpo);
+        return respuestas.remove(n) ??
+            json({
+              'situacion': n == 'T-LISTA' ? 'existe' : 'nueva',
+              'guia': _guia(n, recibida: true),
+            });
+      }
+      if (r.url.queryParameters['rastreo'] == '1') return json(base);
+      return json([]);
+    });
+    final app = AppState(api: GuiasApi(client: client));
+    await app.restaurarSesion();
+    return app;
+  }
+
+  Future<void> mostrar(WidgetTester tester, AppState app, Widget vista) async {
+    tester.view.physicalSize = const Size(420, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: app,
+        child: MaterialApp(home: vista),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('"Recepcionar guías" está en el menú solo del almacenero', (
+    tester,
+  ) async {
+    await mostrar(tester, await entrar(), const TaskListScreen());
+    expect(find.text('Recepcionar guías'), findsNothing);
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    expect(find.text('Almacenero'), findsOneWidget);
+    // Despacho Corte ya no está.
+    expect(find.text('Despacho Corte'), findsNothing);
+    await tester.tap(find.text('Recepcionar guías'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecepcionScreen), findsOneWidget);
+  });
+
+  testWidgets('un transportista no la ve', (tester) async {
+    final app = await entrar(almacenero: false);
+    await mostrar(tester, app, const TaskListScreen());
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    expect(find.text('Transportista'), findsOneWidget);
+    expect(find.text('Entrega inteligente'), findsOneWidget);
+    expect(find.text('Recepcionar guías'), findsNothing);
+  });
+
+  testWidgets('lee, dice qué pasa con cada una y recepciona las que tocan', (
+    tester,
+  ) async {
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    expect(find.text('Estás en Almacen Viru'), findsOneWidget);
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lista'), findsOneWidget);
+    expect(find.textContaining('Despachada'), findsOneWidget);
+    expect(find.text('Nueva: nadie la escaneó al salir'), findsOneWidget);
+    expect(find.text('Ya la recepcionaste'), findsOneWidget);
+
+    await tester.tap(find.text('Confirmar recepción (2)'));
+    await tester.pumpAndSettle();
+    expect(recibidas.map((r) => r['numeroGuia']).toSet(), {
+      'T-LISTA',
+      'T-NUEVA',
+    });
+    expect(recibidas.first['geo'], {'lat': -8.4, 'lng': -78.7});
+    expect(recibidas.first['foto'], isNotNull);
+    expect(
+      recibidas.firstWhere((r) => r['numeroGuia'] == 'T-NUEVA')['destinatario'],
+      'Cliente T-NUEVA',
+    );
+    expect(find.text('Recepcionada'), findsNWidgets(2));
+    expect(find.text('2 guías recepcionadas ahora.'), findsOneWidget);
+  });
+
+  testWidgets('si una falla se queda en la lista y se puede reintentar', (
+    tester,
+  ) async {
+    leidas = ['T-LISTA'];
+    respuestas['T-LISTA'] = http.Response(
+      jsonEncode({'error': 'No se pudo guardar la foto.'}),
+      503,
+    );
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar recepción (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo guardar la foto.'), findsOneWidget);
+    await tester.tap(find.text('Confirmar recepción (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recepcionada'), findsOneWidget);
+    expect(find.textContaining('Confirmar recepción'), findsNothing);
+  });
+
+  testWidgets('la misma guía en dos fotos se recepciona una vez; y al '
+      'corregir el número se vuelve a revisar', (tester) async {
+    leidas = ['T-LISTA', 'T-LISTA'];
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    await tester.tap(find.text('Galería'));
+    await tester.pumpAndSettle();
+    expect(find.text('Está en otra foto de esta lista'), findsOneWidget);
+    expect(find.text('Confirmar recepción (1)'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'T-OTRA');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('Nueva: nadie la escaneó al salir'), findsOneWidget);
+    expect(find.text('Confirmar recepción (2)'), findsOneWidget);
+  });
+
+  testWidgets('en Rastrear sale la recepción y se puede filtrar', (
+    tester,
+  ) async {
+    base = [
+      _guia('T-1', recibida: true),
+      _guia(
+        'T-2',
+        transportista: '',
+        estado: 'recepcion_sucursal',
+        recibida: true,
+      ),
+      _guia('T-3'),
+    ];
+    final app = await entrar();
+    final hoy = DateTime.now();
+    await app.asegurarRangoTareas(hoy, hoy);
+    // Ninguna es tarea suya ni del panel.
+    expect(app.guias, isEmpty);
+    await mostrar(
+      tester,
+      app,
+      RastreoResultadosScreen(
+        filtros: FiltrosRastreo(cliente: 'Cliente', desde: hoy, hasta: hoy),
+      ),
+    );
+    expect(
+      find.textContaining('Recepcionada en Almacen Viru'),
+      findsNWidgets(2),
+    );
+    // La que nadie escaneó al salir solo tiene la recepción.
+    expect(find.text('Recepcionada'), findsOneWidget);
+    expect(find.text('No se escaneó al salir'), findsOneWidget);
+
+    await tester.tap(find.text('Sin recepcionar · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('T-3'), findsOneWidget);
+    expect(find.text('T-1'), findsNothing);
+    await tester.tap(find.text('Recepcionadas · 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('T-3'), findsNothing);
+    expect(find.text('T-1'), findsOneWidget);
+  });
+
+  testWidgets('el detalle de una guía ajena abre y muestra la recepción', (
+    tester,
+  ) async {
+    base = [_guia('T-1', recibida: true)];
+    final app = await entrar();
+    final hoy = DateTime.now();
+    await app.asegurarRangoTareas(hoy, hoy);
+    await mostrar(
+      tester,
+      app,
+      RastreoDetalleScreen(
+        numeroGuia: 'T-1',
+        fechaCreacion: app.todasLasGuias.single.fechaCreacion,
+      ),
+    );
+    expect(find.text('Guía no encontrada.'), findsNothing);
+    expect(find.text('EN RUTA'), findsOneWidget);
+    expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
+  });
+}

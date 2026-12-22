@@ -15,6 +15,9 @@ const {
   COMUNICADOS_COLUMNS,
   COMUNICADOS_SHEET_NAME,
   COMUNICADOS_DATA_RANGE,
+  COLUMNS_RECEPCION,
+  ROLES,
+  ROL_ALMACENERO,
   letraColumna,
 } = require('./columns');
 
@@ -71,8 +74,8 @@ function requireSheetId() {
  * Columnas de la hoja de guías: posición fija, la del arreglo COLUMNS.
  * A..S son las columnas de siempre y se leen por posición, se llame como se
  * llame su encabezado ("Nro Pedido", "Foto"...): esos encabezados nunca se
- * tocan. Las que se agregaron después van a continuación de la S (T..AF), y
- * el servidor solo escribe esos encabezados. Lo que haya después de la AF
+ * tocan. Las que se agregaron después van a continuación de la S (T..AJ), y
+ * el servidor solo escribe esos encabezados. Lo que haya después de la AJ
  * se reescribe tal cual estaba.
  */
 const ULTIMA_COLUMNA = 'ZZ';
@@ -221,6 +224,10 @@ function esDeSuColumna(fila, i) {
     case 'custodia_desde':
     case 'doc_cliente':
     case 'observacion_entrega':
+    case 'recepcion_fecha':
+    case 'recepcion_por':
+    case 'recepcion_lugar':
+    case 'recepcion_foto':
       return false;
     default:
       return true;
@@ -407,6 +414,8 @@ async function leerGuiasDeHoja() {
   }
   if (data.length > 0) {
     try {
+      // Columnas recién agregadas al sistema: puede que la hoja no las tenga.
+      if (orden.encabezados) await asegurarAncho(sheets, spreadsheetId, SHEET_NAME);
       await sheets.spreadsheets.values.batchUpdate({
         spreadsheetId,
         requestBody: { valueInputOption: 'RAW', data },
@@ -501,6 +510,27 @@ function celdaNueva(valor) {
   return { userEnteredValue: { stringValue: String(valor ?? '') } };
 }
 
+/** La fila de una guía nueva: sin las celdas de recepción si no la tiene. */
+function filaNueva(guia) {
+  const fila = guiaToRow(guia);
+  return COLUMNS_RECEPCION.every((c) => vacia(guia[c]))
+    ? fila.slice(0, POSICION.recepcion_fecha)
+    : fila;
+}
+
+/**
+ * La fila de una guía que se actualiza. Las celdas de recepción van en null
+ * (Sheets las deja como están): solo las escribe anotarRecepcion, y así una
+ * entrega que tarda en guardarse no borra la recepción que se anotó
+ * mientras tanto.
+ */
+function filaActualizada(guia) {
+  const fila = guiaToRow(guia);
+  for (const col of COLUMNS_RECEPCION) fila[POSICION[col]] = null;
+  while (fila.length > 0 && fila[fila.length - 1] === null) fila.pop();
+  return fila;
+}
+
 // El id (gid) de la pestaña de guías, que no cambia.
 let idPestanaGuias = null;
 
@@ -528,7 +558,7 @@ async function crearGuias(guias) {
         {
           appendCells: {
             sheetId: idPestanaGuias,
-            rows: guias.map((guia) => ({ values: guiaToRow(guia).map(celdaNueva) })),
+            rows: guias.map((guia) => ({ values: filaNueva(guia).map(celdaNueva) })),
             fields: 'userEnteredValue',
           },
         },
@@ -550,7 +580,7 @@ async function actualizarGuias(guias) {
   const sheets = await getSheetsClient();
   const spreadsheetId = requireSheetId();
   const data = guias.map((guia) => {
-    const fila = guiaToRow(guia);
+    const fila = filaActualizada(guia);
     return {
       range: `${SHEET_NAME}!A${guia._row}:${letraColumna(fila.length)}${guia._row}`,
       values: [fila],
@@ -569,7 +599,7 @@ async function actualizarGuias(guias) {
 async function actualizarGuia(rowNumber, guia) {
   const sheets = await getSheetsClient();
   const spreadsheetId = requireSheetId();
-  const fila = guiaToRow(guia);
+  const fila = filaActualizada(guia);
   // Una guía archivada se corrige en su pestaña de año, no en la hoja activa.
   const pestana = guia._archivo || SHEET_NAME;
   await sheets.spreadsheets.values.update({
@@ -577,6 +607,27 @@ async function actualizarGuia(rowNumber, guia) {
     range: `'${pestana}'!A${rowNumber}:${letraColumna(fila.length)}${rowNumber}`,
     valueInputOption: 'RAW',
     requestBody: { values: [fila] },
+  }).finally(invalidarCacheGuias);
+}
+
+/**
+ * Anota en la hoja que un almacén recibió la guía (columnas recepcion_*),
+ * sin tocar el resto de la fila: el transportista puede estar entregándola
+ * en ese mismo momento.
+ */
+async function anotarRecepcion(guia) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const pestana = guia._archivo || SHEET_NAME;
+  // Una pestaña de año creada antes de que hubiera recepciones es más angosta.
+  if (guia._archivo) await asegurarAncho(sheets, spreadsheetId, pestana);
+  const desde = letraColumna(POSICION.recepcion_fecha + 1);
+  const hasta = letraColumna(POSICION.recepcion_fecha + COLUMNS_RECEPCION.length);
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `'${pestana}'!${desde}${guia._row}:${hasta}${guia._row}`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [COLUMNS_RECEPCION.map((c) => guia[c] ?? '')] },
   }).finally(invalidarCacheGuias);
 }
 
@@ -594,6 +645,9 @@ function rowToUsuario(row) {
     String(usuario.activo).trim().toLowerCase() === 'true';
   // "Sub administrador" → "sub_administrador".
   usuario.rol = String(usuario.rol).trim().toLowerCase().replace(/\s+/g, '_');
+  // "Almacenero": hace lo mismo que un transportista y además recepciona.
+  usuario.almacenero = usuario.rol === ROL_ALMACENERO;
+  if (usuario.almacenero) usuario.rol = ROLES.TRANSPORTISTA;
   return usuario;
 }
 
@@ -1038,6 +1092,16 @@ async function agrandarSiHaceFalta(sheets, spreadsheetId, props, filas, columnas
   }
 }
 
+/** Que la pestaña tenga todas las columnas del sistema (Sheets no la agranda sola). */
+async function asegurarAncho(sheets, spreadsheetId, titulo) {
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: 'sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))',
+  });
+  const props = (res.data.sheets || []).find((s) => s.properties?.title === titulo)?.properties;
+  await agrandarSiHaceFalta(sheets, spreadsheetId, props, 0, ANCHO);
+}
+
 const claveGuia = (numero, fecha) => `${numero}|${fecha}`;
 
 /** Filas a borrar → rangos de filas seguidas, de abajo hacia arriba. */
@@ -1111,7 +1175,7 @@ async function archivarGuias(hasta, { ejecutar = false } = {}) {
     );
     const filas = lista
       .filter((g) => !yaCopiadas.has(claveGuia(g.numero_guia, g.fecha_creacion)))
-      .map((g) => guiaToRow(g));
+      .map((g) => filaNueva(g));
     const datos = [];
     if (usadas.length === 0) datos.push(encabezado);
     datos.push(...filas);
@@ -1244,6 +1308,7 @@ module.exports = {
   crearGuias,
   actualizarGuia,
   actualizarGuias,
+  anotarRecepcion,
   eliminarGuia,
   listarUsuarios,
   listarSuscripciones,

@@ -103,6 +103,16 @@ describe('orden de la hoja de guías', () => {
   beforeEach(() => {
     jest.resetModules();
     process.env.SHEET_ID = 'hoja-de-prueba';
+    mockHojas.get.mockReset().mockResolvedValue({
+      data: {
+        sheets: [{
+          properties: {
+            sheetId: 77, title: 'Guias', gridProperties: { rowCount: 3000, columnCount: 32 },
+          },
+        }],
+      },
+    });
+    mockHojas.batchUpdate.mockReset().mockResolvedValue({});
     mockValores.update.mockReset().mockResolvedValue({});
     mockValores.batchUpdate.mockReset().mockResolvedValue({});
     repo = require('./sheetsRepository');
@@ -116,7 +126,7 @@ describe('orden de la hoja de guías', () => {
     });
     await repo.listarGuias({ fresco: true });
     expect(escrito()).toEqual([
-      { range: 'Guias!T1:AF1', values: [COLUMNS.slice(19)] },
+      { range: 'Guias!T1:AJ1', values: [COLUMNS.slice(19)] },
     ]);
   });
 
@@ -128,7 +138,7 @@ describe('orden de la hoja de guías', () => {
     await repo.listarGuias({ fresco: true });
     expect(escrito()).toEqual([
       {
-        range: 'Guias!V1:AF1',
+        range: 'Guias!V1:AJ1',
         values: [COLUMNS.slice(21)],
       },
     ]);
@@ -154,11 +164,11 @@ describe('orden de la hoja de guías', () => {
     expect(guia.foto_entrega_url).toBe('drive:foto');
     expect(guia.numero_pedido).toBe('P-2');
     const [datos, encabezados] = escrito();
-    expect(datos.range).toBe('Guias!A2:AF2');
+    expect(datos.range).toBe('Guias!A2:AJ2');
     expect(datos.values[0][17]).toBe('drive:foto'); // R
     expect(datos.values[0].slice(19)).toEqual(Array(COLUMNS.length - 19).fill(''));
     expect(encabezados).toEqual({
-      range: 'Guias!T1:AF1',
+      range: 'Guias!T1:AJ1',
       values: [COLUMNS.slice(19)],
     });
   });
@@ -189,7 +199,8 @@ describe('orden de la hoja de guías', () => {
     expect(pedido.appendCells.sheetId).toBe(77);
     expect(pedido.appendCells.fields).toBe('userEnteredValue');
     const [fila] = pedido.appendCells.rows;
-    expect(fila.values).toHaveLength(COLUMNS.length);
+    // Hasta la AF: las columnas de recepción solo se escriben si la tiene.
+    expect(fila.values).toHaveLength(COLUMNS.indexOf('recepcion_fecha'));
     expect(fila.values[0]).toEqual({ userEnteredValue: { stringValue: 'T9' } });
     expect(fila.values[7]).toEqual({ userEnteredValue: { numberValue: -12.1 } });
     expect(fila.values[9]).toEqual({ userEnteredValue: { boolValue: false } });
@@ -209,6 +220,38 @@ describe('orden de la hoja de guías', () => {
       (c) => c[0].requestBody.requests[0].appendCells.rows[0].values[0].userEnteredValue.stringValue,
     );
     expect(numeros.sort()).toEqual(['T1', 'T2', 'T3', 'T4', 'T5']);
+  });
+
+  it('agranda la hoja antes de escribir encabezados que no entran', async () => {
+    mockValores.get.mockReset().mockResolvedValue({
+      data: { values: [COLUMNS.slice(0, 32), ['T1', 'en_ruta']] },
+    });
+    await repo.listarGuias({ fresco: true });
+    expect(mockHojas.batchUpdate.mock.calls[0][0].requestBody.requests).toEqual([
+      { appendDimension: { sheetId: 77, dimension: 'COLUMNS', length: 4 } },
+    ]);
+    expect(escrito()).toEqual([{ range: 'Guias!AG1:AJ1', values: [COLUMNS.slice(32)] }]);
+  });
+
+  it('actualizar una guía no toca las celdas de su recepción', async () => {
+    await repo.actualizarGuia(5, { numero_guia: 'T1', recepcion_fecha: '', recepcion_por: '' });
+    expect(mockValores.update.mock.calls[0][0].range).toBe("'Guias'!A5:AF5");
+    // Con datos después de la AJ, las de recepción van en null (Sheets no las cambia).
+    await repo.actualizarGuias([{ numero_guia: 'T1', _row: 6, _fila: [...Array(36).fill(''), 'propio'] }]);
+    const [{ range, values: [fila] }] = escrito();
+    expect(range).toBe('Guias!A6:AK6');
+    expect(fila.slice(32)).toEqual([null, null, null, null, 'propio']);
+  });
+
+  it('anotar la recepción solo escribe sus cuatro celdas', async () => {
+    const datos = {
+      recepcion_fecha: 'f', recepcion_por: 'p', recepcion_lugar: 'l', recepcion_foto: 'drive:x',
+    };
+    await repo.anotarRecepcion({ numero_guia: 'T1', _row: 9, ...datos });
+    expect(mockValores.update.mock.calls[0][0]).toMatchObject({
+      range: "'Guias'!AG9:AJ9", requestBody: { values: [['f', 'p', 'l', 'drive:x']] },
+    });
+    expect(mockHojas.batchUpdate).not.toHaveBeenCalled();
   });
 
   it('salta las filas sin número de guía', async () => {

@@ -22,10 +22,26 @@ final _fecha = DateFormat('dd/MM/yyyy');
 /// guía: tarjetas flotantes sobre el mismo paisaje del buscador (con el
 /// camión abajo); el estado va como texto de color, sin fondo. Tocar una
 /// abre la guía. Se actualiza con la pantalla de búsqueda de abajo.
-class RastreoResultadosScreen extends StatelessWidget {
+class RastreoResultadosScreen extends StatefulWidget {
   const RastreoResultadosScreen({super.key, required this.filtros});
 
   final FiltrosRastreo filtros;
+
+  @override
+  State<RastreoResultadosScreen> createState() =>
+      _RastreoResultadosScreenState();
+}
+
+/// Ver todas, las que un almacén ya recibió o las que todavía no.
+enum _Recepcion { todas, recepcionadas, sinRecepcionar }
+
+class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
+  _Recepcion _ver = _Recepcion.todas;
+
+  FiltrosRastreo get filtros => widget.filtros;
+
+  static String _clave(String numero) =>
+      numero.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
   /// Qué se buscó, en palabras, para mostrarlo arriba de la lista.
   String get _resumen {
@@ -52,10 +68,32 @@ class RastreoResultadosScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final guias = filtros.conGrupo(null).aplicar(appState.todasLasGuias);
-    final despachos = filtros
-        .conGrupo(null)
-        .aplicarDespachos(appState.despachos);
+    var guias = filtros.conGrupo(null).aplicar(appState.todasLasGuias);
+    var despachos = filtros.conGrupo(null).aplicarDespachos(appState.despachos);
+    // Un despacho de otra hoja también cuenta como recepcionado si esa guía
+    // la recibió un almacén.
+    final recibidas = {
+      for (final g in guias)
+        if (g.recepcionada) _clave(g.numeroGuia),
+    };
+    bool llego(String numero) => recibidas.contains(_clave(numero));
+    final cuentas = {
+      _Recepcion.todas: guias.length + despachos.length,
+      _Recepcion.recepcionadas:
+          guias.where((g) => llego(g.numeroGuia)).length +
+          despachos.where((d) => llego(d.numeroGuia)).length,
+    };
+    cuentas[_Recepcion.sinRecepcionar] =
+        cuentas[_Recepcion.todas]! - cuentas[_Recepcion.recepcionadas]!;
+    // Sin ninguna recepcionada no hay nada que filtrar.
+    final ver = recibidas.isEmpty ? _Recepcion.todas : _ver;
+    if (ver != _Recepcion.todas) {
+      final quiere = ver == _Recepcion.recepcionadas;
+      guias = guias.where((g) => llego(g.numeroGuia) == quiere).toList();
+      despachos = despachos
+          .where((d) => llego(d.numeroGuia) == quiere)
+          .toList();
+    }
     final ancho = MediaQuery.sizeOf(context).width;
     final altoEscena = ancho < 600 ? 170.0 : 220.0;
     final n = guias.length + despachos.length;
@@ -157,6 +195,37 @@ class RastreoResultadosScreen extends StatelessWidget {
                                           color: cielo.textoSuave,
                                         ),
                                       ),
+                                    if (recibidas.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          children: [
+                                            for (final (opcion, texto)
+                                                in const [
+                                                  (_Recepcion.todas, 'Todas'),
+                                                  (
+                                                    _Recepcion.recepcionadas,
+                                                    'Recepcionadas',
+                                                  ),
+                                                  (
+                                                    _Recepcion.sinRecepcionar,
+                                                    'Sin recepcionar',
+                                                  ),
+                                                ])
+                                              _Opcion(
+                                                texto:
+                                                    '$texto · '
+                                                    '${cuentas[opcion]}',
+                                                elegida: ver == opcion,
+                                                onTap: () => setState(
+                                                  () => _ver = opcion,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -188,6 +257,44 @@ class RastreoResultadosScreen extends StatelessWidget {
   }
 }
 
+/// Un filtro de la lista, sobre el paisaje.
+class _Opcion extends StatelessWidget {
+  const _Opcion({
+    required this.texto,
+    required this.elegida,
+    required this.onTap,
+  });
+
+  final String texto;
+  final bool elegida;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: elegida,
+    child: Material(
+      color: elegida ? Ipesa.petroleo : Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(
+            texto,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: elegida ? Colors.white : Ipesa.petroleo,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Las guías de las hojas de despachos: "Despachado" (Ate) o "Despacho
 /// Santa Clara", sin seguimiento.
 const _colorDespacho = colorDespachado;
@@ -208,8 +315,17 @@ class _Evento {
     : fecha = g.fechaCreacion.toLocal(),
       numero = g.numeroGuia,
       cliente = g.destinatario,
-      estado = g.enCustodia ? 'En custodia' : g.estado.etiqueta,
-      color = g.enCustodia ? colorCustodia : g.estado.color,
+      estado = g.soloRecepcion
+          ? 'Recepcionada'
+          : g.enCustodia
+          ? 'En custodia'
+          : g.estado.etiqueta,
+      color = g.soloRecepcion
+          ? colorRecepcion
+          : g.enCustodia
+          ? colorCustodia
+          : g.estado.color,
+      recepcion = _recepcion(g),
       detalle = _detalleGuia(context, g),
       numeros = _numeros(g.numeroPedido, g.numeroEntrega),
       abrir = ((c) => _abrirGuia(c, g));
@@ -220,6 +336,7 @@ class _Evento {
       cliente = d.cliente,
       estado = d.esSantaClara ? d.hoja : 'Despachado',
       color = _colorDespacho,
+      recepcion = '',
       detalle = [
         d.tieneHora
             ? 'Salió ${_hora.format(d.fecha.toLocal())} de ${d.almacen}'
@@ -237,6 +354,9 @@ class _Evento {
   final Color color;
   final String detalle;
 
+  /// "Recepcionada en … · 22/12 10:05" (vacío si no la recibió un almacén).
+  final String recepcion;
+
   /// "Pedido … · Entrega …" (lo que se tenga).
   final String numeros;
   final void Function(BuildContext) abrir;
@@ -246,7 +366,15 @@ class _Evento {
     if (entrega.isNotEmpty) 'Entrega $entrega',
   ].join(' · ');
 
+  static String _recepcion(Guia g) => switch (g.recepcionFecha) {
+    null => '',
+    final f =>
+      'Recepcionada en ${g.recepcionEn} · '
+          '${DateFormat('dd/MM HH:mm').format(f.toLocal())}',
+  };
+
   static String _detalleGuia(BuildContext context, Guia g) {
+    if (g.soloRecepcion) return 'No se escaneó al salir';
     final recojo = sucursalDeRecojo(context, g);
     final salida = [
       'Salió ${_hora.format(g.fechaCreacion.toLocal())}',
@@ -435,7 +563,7 @@ class _FilaEvento extends StatelessWidget {
     final e = evento;
     // Uno largo ("Despacho Santa Clara") baja a dos líneas sin empujar.
     final estado = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 96),
+      constraints: const BoxConstraints(maxWidth: 116),
       child: Text(
         e.estado,
         textAlign: TextAlign.end,
@@ -511,6 +639,30 @@ class _FilaEvento extends StatelessWidget {
                             color: Ipesa.textoSuave,
                           ),
                         ),
+                        if (e.recepcion.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.move_to_inbox_outlined,
+                                  size: 15,
+                                  color: colorRecepcion,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    e.recepcion,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: colorRecepcion,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (e.numeros.isNotEmpty)
                           Text(
                             e.numeros,

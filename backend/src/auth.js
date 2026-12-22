@@ -50,14 +50,16 @@ function firmar(cuerpo) {
   return crypto.createHmac('sha256', claveFirma()).update(cuerpo).digest('base64url');
 }
 
-/** Token para { nombre, rol }; `expira` en ISO. */
-function crearToken({ nombre, rol }, ahora = Date.now()) {
+/** Token para { nombre, rol, almacenero }; `expira` en ISO. */
+function crearToken({ nombre, rol, almacenero = false }, ahora = Date.now()) {
   const exp = ahora + DURACION_SESION_MS;
-  const cuerpo = Buffer.from(JSON.stringify({ n: nombre, r: rol, exp })).toString('base64url');
+  const cuerpo = Buffer.from(JSON.stringify({
+    n: nombre, r: rol, ...(almacenero && { a: true }), exp,
+  })).toString('base64url');
   return { token: `${cuerpo}.${firmar(cuerpo)}`, expira: new Date(exp).toISOString() };
 }
 
-/** { nombre, rol } si el token es auténtico y no venció; si no, null. */
+/** { nombre, rol, almacenero? } si el token es auténtico y no venció; si no, null. */
 function leerToken(token, ahora = Date.now()) {
   if (typeof token !== 'string') return null;
   const partes = token.split('.');
@@ -83,7 +85,7 @@ function leerToken(token, ahora = Date.now()) {
   ) {
     return null;
   }
-  return { nombre: datos.n, rol: datos.r };
+  return { nombre: datos.n, rol: datos.r, ...(datos.a === true && { almacenero: true }) };
 }
 
 const fallos = new Map();

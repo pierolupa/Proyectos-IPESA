@@ -145,14 +145,21 @@ void main() {
     await tester.tap(find.byTooltip('Menú'));
     await tester.pumpAndSettle();
     expect(find.text('Entrega inteligente'), findsOneWidget);
-    expect(find.text('Varias guías que salen y llegan juntas'), findsOneWidget);
+    // Despacho Corte ya no se ofrece en el menú.
+    expect(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.text('Despacho Corte'),
+      ),
+      findsNothing,
+    );
     expect(find.text('Cerrar sesión'), findsOneWidget);
 
     await tester.tap(find.text('Entrega inteligente'));
     await tester.pumpAndSettle();
     // Se cerró el menú y se abrió la pantalla.
     expect(find.text('Entrega inteligente'), findsOneWidget);
-    expect(find.text('Varias guías que salen y llegan juntas'), findsNothing);
+    expect(find.text('Cerrar sesión'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

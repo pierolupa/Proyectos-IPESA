@@ -50,7 +50,7 @@ class RastreoDetalleScreen extends StatelessWidget {
     final despacho = this.despacho;
     final guia = despacho != null
         ? null
-        : context.watch<AppState>().buscarPorNumero(
+        : context.watch<AppState>().buscarEnRastreo(
             numeroGuia,
             fechaCreacion: fechaCreacion,
           );
@@ -203,6 +203,9 @@ String _salida(Despacho d) =>
 /// Lo que dice el sello según el estado de la guía.
 (String, String) _textoSello(Guia guia) {
   String fecha(DateTime f) => _fechaSello.format(f.toLocal());
+  if (guia.soloRecepcion) {
+    return ('RECEPCIONADA', fecha(guia.recepcionFecha!));
+  }
   if (guia.enCustodia) {
     return ('EN CUSTODIA', 'Desde ${fecha(guia.custodiaDesde!)}');
   }
@@ -274,6 +277,8 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   }
 
   void _verFoto() => _hoja(FotoEntrega(guia: widget.guia!));
+
+  void _verRecepcion() => _hoja(FotoRecepcion(guia: widget.guia!));
 
   void _verDocumento(DocumentoCliente documento) =>
       _hoja(FotoDocumentoCliente(guia: widget.guia!, documento: documento));
@@ -417,7 +422,11 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             guia.estado.esFinal
         ? 'Agencia'
         : lugarDeEntrega(context, guia);
-    final color = guia.enCustodia ? colorCustodia : guia.estado.color;
+    final color = guia.soloRecepcion
+        ? colorRecepcion
+        : guia.enCustodia
+        ? colorCustodia
+        : guia.estado.color;
     // Lo que anotó el transportista al entregar: "Entregado con observación".
     final conObservacion = guia.estado.esFinal && guia.tieneObservacionEntrega;
 
@@ -451,7 +460,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             const SizedBox(height: 12),
             _BloqueAgencia(guia: guia),
           ],
-          if (recojo != null || entrega != null) ...[
+          if (!guia.soloRecepcion && (recojo != null || entrega != null)) ...[
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,7 +489,9 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               Expanded(
                 child: _Dato(
                   'Salió',
-                  _fechaHora.format(guia.fechaCreacion.toLocal()),
+                  guia.soloRecepcion
+                      ? 'No se escaneó al salir'
+                      : _fechaHora.format(guia.fechaCreacion.toLocal()),
                 ),
               ),
               const SizedBox(width: 16),
@@ -495,6 +506,10 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               ),
             ],
           ),
+          if (guia.recepcionada) ...[
+            const SizedBox(height: 12),
+            _BloqueRecepcion(guia: guia, onVerFoto: _verRecepcion),
+          ],
         ],
       ),
     );
@@ -649,6 +664,64 @@ class _Revelado extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(_Revelado anterior) => anterior.avance != avance;
+}
+
+/// "Recepcionada en …": un almacén confirmó que la guía llegó.
+class _BloqueRecepcion extends StatelessWidget {
+  const _BloqueRecepcion({required this.guia, required this.onVerFoto});
+
+  final Guia guia;
+  final VoidCallback onVerFoto;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Ipesa.menta,
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      onTap: onVerFoto,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
+          children: [
+            const Icon(Icons.move_to_inbox_outlined, color: colorRecepcion),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Recepcionada en ${guia.recepcionEn}',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Ipesa.petroleo,
+                    ),
+                  ),
+                  Text(
+                    [
+                      _fechaHora.format(guia.recepcionFecha!.toLocal()),
+                      if (guia.recepcionEn != guia.recepcionPor)
+                        'por ${guia.recepcionPor}',
+                    ].join(' · '),
+                    style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
+                  ),
+                ],
+              ),
+            ),
+            const Text(
+              'Ver foto',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Ipesa.turquesa,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Etiqueta extends StatelessWidget {

@@ -2546,3 +2546,136 @@ describe('comunicados', () => {
     expect((await comercial().get('/comunicados/b2/imagen')).status).toBe(404);
   });
 });
+
+describe('recepción de guías en un almacén', () => {
+  const almacen = () => como({
+    nombre: 'Almacen Viru', rol: ROLES.TRANSPORTISTA, almacenero: true,
+  });
+  const pedido = {
+    numeroGuia: 'T001-9',
+    geo: { lat: -8.4, lng: -78.7 },
+    foto: FOTO_PRUEBA,
+    destinatario: 'Agro SAC',
+    destino: 'Viru',
+    origen: 'Almacen Ate',
+    numeroPedido: '0181234567',
+  };
+
+  it('el login dice que es almacenero y su token lo lleva', async () => {
+    repo.listarUsuarios.mockResolvedValue([
+      { nombre: 'Almacen Viru', rol: 'transportista', almacenero: true, pin: '1', activo: true },
+      { nombre: 'Luis', rol: 'transportista', almacenero: false, pin: '1', activo: true },
+    ]);
+    const viru = await sinSesion().post('/auth/login').send({ nombre: 'Almacen Viru', pin: '1' });
+    expect(viru.body).toMatchObject({ rol: 'transportista', almacenero: true });
+    expect(auth.leerToken(viru.body.token).almacenero).toBe(true);
+    const luis = await sinSesion().post('/auth/login').send({ nombre: 'Luis', pin: '1' });
+    expect(luis.body.almacenero).toBeUndefined();
+    expect(auth.leerToken(luis.body.token)).toEqual({ nombre: 'Luis', rol: 'transportista' });
+  });
+
+  it('un transportista o un administrador no puede recepcionar', async () => {
+    const chofer = como({ nombre: 'Luis', rol: ROLES.TRANSPORTISTA });
+    expect((await chofer.post('/recepciones').send(pedido)).status).toBe(403);
+    expect((await chofer.get('/recepciones/revisar?numero=T001-9')).status).toBe(403);
+    expect((await request().post('/recepciones').send(pedido)).status).toBe(403);
+    expect(fotos.guardarFoto).not.toHaveBeenCalled();
+  });
+
+  it('si ya existía, solo anota la recepción: la tarea sigue igual', async () => {
+    repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-9', _row: 7 })]);
+    repo.listarSucursales.mockResolvedValue([
+      { nombre: 'Almacen Viru', lat: -8.4, lng: -78.7, radio_m: 100 },
+    ]);
+    const res = await almacen().post('/recepciones').send(pedido);
+    expect(res.status).toBe(200);
+    expect(res.body.situacion).toBe('existe');
+    expect(res.body.guia).toMatchObject({
+      estado: 'en_ruta',
+      transportista: 'Juan Pérez',
+      fecha_actualizacion: '2026-01-01T00:00:00.000Z',
+      recepcion_por: 'Almacen Viru',
+      recepcion_lugar: 'Almacen Viru',
+      recepcion_foto: 'drive:foto',
+    });
+    expect(repo.anotarRecepcion).toHaveBeenCalledWith(expect.objectContaining({ _row: 7 }));
+    expect(repo.crearGuias).not.toHaveBeenCalled();
+    expect(repo.actualizarGuia).not.toHaveBeenCalled();
+    expect(fotos.guardarFoto).toHaveBeenCalledWith('RECEPCION_T001-9', FOTO_PRUEBA);
+  });
+
+  it('si no existía, la crea sin transportista (no es tarea de nadie)', async () => {
+    const res = await almacen().post('/recepciones').send(pedido);
+    expect(res.status).toBe(201);
+    const [[nueva]] = repo.crearGuias.mock.calls[0];
+    expect(nueva).toMatchObject({
+      numero_guia: 'T001-9',
+      estado: 'recepcion_sucursal',
+      transportista: '',
+      destinatario: 'Agro SAC',
+      numero_pedido: '0181234567',
+      recepcion_por: 'Almacen Viru',
+      recepcion_lugar: '-8.40000, -78.70000',
+    });
+    expect(nueva.recepcion_fecha).toBe(nueva.fecha_creacion);
+  });
+
+  it('la misma guía dos veces: avisa y no guarda otra foto', async () => {
+    repo.listarGuias.mockResolvedValue([guia({
+      numero_guia: 'T001-9', recepcion_por: 'Almacen Viru', recepcion_fecha: '2026-12-22T15:05:00.000Z',
+    })]);
+    const res = await almacen().post('/recepciones').send(pedido);
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      codigo: 'ya_recibida', error: 'Ya recepcionaste la guía T001-9 el 22/12/2026 a las 10:05.',
+    });
+    expect(fotos.guardarFoto).not.toHaveBeenCalled();
+  });
+
+  it('una guía ya archivada también se encuentra', async () => {
+    repo.infoArchivo.mockResolvedValue({ pestanas: ['Guías 2026'], ultima: Date.now() });
+    repo.listarGuiasArchivadas.mockResolvedValue([
+      guia({ numero_guia: 'T001-9', estado: 'finalizado', _archivo: 'Guías 2026', _row: 50 }),
+    ]);
+    expect((await almacen().get('/recepciones/revisar?numero=T001-9')).body.situacion).toBe('existe');
+    await almacen().post('/recepciones').send(pedido);
+    expect(repo.anotarRecepcion).toHaveBeenCalledWith(
+      expect.objectContaining({ _archivo: 'Guías 2026', _row: 50 }),
+    );
+  });
+
+  it('exige número, GPS y foto; si la foto no se guarda, no se recepciona', async () => {
+    for (const falta of ['numeroGuia', 'geo', 'foto']) {
+      const res = await almacen().post('/recepciones').send({ ...pedido, [falta]: undefined });
+      expect(res.status).toBe(400);
+    }
+    fotos.guardarFoto.mockRejectedValue(new Error('timeout'));
+    expect((await almacen().post('/recepciones').send(pedido)).status).toBe(503);
+    expect(repo.crearGuias).not.toHaveBeenCalled();
+  });
+
+  it('GET /guias?vigentes trae una cerrada recién recepcionada, no las antiguas', async () => {
+    const sola = {
+      estado: 'recepcion_sucursal', transportista: '', recepcion_por: 'Almacen Viru',
+    };
+    repo.listarGuias.mockResolvedValue([
+      guia({ numero_guia: 'A', estado: 'entregado', recepcion_fecha: '2026-12-22T10:00:00.000Z' }),
+      guia({ numero_guia: 'B', ...sola, recepcion_fecha: '2026-01-01T00:00:00.000Z' }),
+      guia({ numero_guia: 'C', ...sola, recepcion_fecha: '2026-12-22T10:00:00.000Z' }),
+    ]);
+    const res = await request().get('/guias?vigentes=2026-12-22T00:00:00.000Z');
+    expect(res.body.map((g) => g.numero_guia)).toEqual(['A', 'C']);
+  });
+
+  it('la foto de recepción se ve pasando por la API', async () => {
+    fotos.enviarFoto.mockImplementation(async (_url, res) => res.send('img'));
+    const g = guia({ recepcion_foto: 'drive:r1' });
+    repo.listarGuias.mockResolvedValue([g]);
+    repo.buscarPorNumero.mockResolvedValue(g);
+    const url = `/guias/${g.numero_guia}/foto-recepcion`;
+    expect((await request().get(url)).status).toBe(200);
+    expect(fotos.enviarFoto).toHaveBeenCalledWith('drive:r1', expect.anything());
+    repo.buscarPorNumero.mockResolvedValue(guia());
+    expect((await request().get(url)).status).toBe(404);
+  });
+});

@@ -20,6 +20,7 @@ import '../../widgets/transbordo.dart';
 import 'capture_flow_screen.dart';
 import 'entrega_flow_screen.dart';
 import 'entrega_ia_screen.dart';
+import 'recepcion_screen.dart';
 import 'guia_detail_screen.dart';
 import 'rechazo_sheet.dart';
 
@@ -126,11 +127,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const EntregaIAScreen()));
 
-  void _despachoCorte() => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => const CaptureFlowScreen(despachoCorte: true),
-    ),
-  );
+  void _recepcionar() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const RecepcionScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +167,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         backgroundColor: Ipesa.fondo,
         drawer: _MenuTransportista(
           nombre: nombre,
-          onDespachoCorte: _despachoCorte,
+          onRecepcionar: appState.esAlmacenero ? _recepcionar : null,
           onEntregaConIA: _entregaConIA,
           onRastrear: _rastrear,
           onCerrarSesion: _cerrarSesion,
@@ -401,14 +400,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
 class _MenuTransportista extends StatelessWidget {
   const _MenuTransportista({
     required this.nombre,
-    required this.onDespachoCorte,
+    required this.onRecepcionar,
     required this.onEntregaConIA,
     required this.onRastrear,
     required this.onCerrarSesion,
   });
 
   final String nombre;
-  final VoidCallback onDespachoCorte;
+
+  /// Recepcionar guías: solo los almaceneros (null para los demás).
+  final VoidCallback? onRecepcionar;
   final VoidCallback onEntregaConIA;
   final VoidCallback onRastrear;
   final VoidCallback onCerrarSesion;
@@ -500,9 +501,11 @@ class _MenuTransportista extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Ipesa.titulo(18, color: Colors.white),
                           ),
-                          const Text(
-                            'Transportista',
-                            style: TextStyle(
+                          Text(
+                            onRecepcionar == null
+                                ? 'Transportista'
+                                : 'Almacenero',
+                            style: const TextStyle(
                               fontSize: 13,
                               color: Ipesa.suaveSobrePetroleo,
                             ),
@@ -520,12 +523,13 @@ class _MenuTransportista extends StatelessWidget {
             child: MarcaRpa(tamano: 40, conEslogan: true),
           ),
           const SizedBox(height: 8),
-          opcion(
-            Icons.inventory_2_outlined,
-            'Despacho Corte',
-            'Varias guías que salen y llegan juntas',
-            onDespachoCorte,
-          ),
+          if (onRecepcionar case final recepcionar?)
+            opcion(
+              Icons.move_to_inbox_outlined,
+              'Recepcionar guías',
+              'Fotografía las guías que llegan a tu almacén',
+              recepcionar,
+            ),
           opcion(
             Icons.smart_toy_outlined,
             'Entrega inteligente',

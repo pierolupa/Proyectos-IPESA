@@ -31,6 +31,12 @@ describe('rowToUsuario', () => {
   });
 });
 
+it('"Almacenero" es un transportista que además recepciona', () => {
+  expect(rowToUsuario(['Almacen Viru', ' Almacenero ', '1', 'TRUE']))
+    .toMatchObject({ rol: 'transportista', almacenero: true });
+  expect(rowToUsuario(['Juan', 'transportista', '1', 'TRUE']).almacenero).toBe(false);
+});
+
 describe('rowToGuia', () => {
   it('interpreta "TRUE" en corregido_por_admin sin importar mayúsculas', () => {
     const guia = rowToGuia(
