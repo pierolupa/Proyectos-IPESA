@@ -73,4 +73,22 @@ describe('listarDespachos', () => {
     expect(lista).toMatchObject([{ numero_guia: 'T001-7', origen: 'santa_clara', fecha: '2026-12-10T19:30:00.000Z', transporte: 'Natale' }]);
     expect(mockValores.get.mock.calls[0][0].range).toBe("'Escaneos'!1:1");
   });
+
+  it('para la recepción lee cada hoja una sola vez, y si una falla usa la otra', async () => {
+    jest.resetModules();
+    const silencio = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const hoy = new Date(Date.now() - 24 * 3600e3).toISOString().slice(0, 10);
+    mockLibro.mockReset().mockRejectedValue(new Error('sin permiso')); // Santa Clara
+    mockValores.get.mockReset().mockImplementation(async ({ range }) => {
+      if (range.endsWith('!1:1')) return { data: { values: [['Fecha', 'Hora', 'Guía', 'Cliente']] } };
+      if (range.endsWith('!A2:A')) return { data: { values: [[hoy], [hoy]] } };
+      return { data: { values: [[hoy, '08:00', 'T001-1', 'Uno'], [hoy, '09:00', 'T001-2', 'Dos']] } };
+    });
+    const repo = require('./sheetsRepository');
+    expect(await repo.buscarDespachos('t001-1 ')).toMatchObject([{ cliente: 'Uno', origen: 'ate' }]);
+    expect(await repo.buscarDespachos('T001-2')).toMatchObject([{ cliente: 'Dos' }]);
+    expect(await repo.buscarDespachos('T001-3')).toEqual([]);
+    expect(mockValores.get).toHaveBeenCalledTimes(3);
+    silencio.mockRestore();
+  });
 });

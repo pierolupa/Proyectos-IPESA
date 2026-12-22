@@ -51,12 +51,14 @@ void main() {
   late List<Map<String, dynamic>> recibidas;
   late Map<String, http.Response> respuestas;
   late List<Map<String, dynamic>> base;
+  late List<Map<String, dynamic>> despachos;
 
   setUp(() {
     leidas = ['T-LISTA', 'T-NUEVA', 'T-YA'];
     recibidas = [];
     respuestas = {};
     base = [];
+    despachos = [];
     Ubicacion.olvidarUltima();
     Ubicacion.permisoConcedido = () async => true;
     Ubicacion.leer = () async => Position(
@@ -121,6 +123,7 @@ void main() {
               'guia': _guia(n, recibida: true),
             });
       }
+      if (ruta.endsWith('/despachos')) return json(despachos);
       if (r.url.queryParameters['rastreo'] == '1') return json(base);
       return json([]);
     });
@@ -293,5 +296,61 @@ void main() {
     expect(find.text('Guía no encontrada.'), findsNothing);
     expect(find.text('EN RUTA'), findsOneWidget);
     expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
+  });
+
+  testWidgets('el despacho de otra hoja y su recepción son una sola guía', (
+    tester,
+  ) async {
+    final salio = _ahora.subtract(const Duration(hours: 2)).toIso8601String();
+    Map<String, dynamic> despacho(String numero, String origen) => {
+      'numero_guia': numero,
+      'cliente': 'Cliente $numero',
+      'fecha': salio,
+      'numero_pedido': '',
+      'numero_entrega': '',
+      'transporte': 'Natale',
+      'origen': origen,
+    };
+    base = [
+      {
+        ..._guia(
+          'T-1',
+          transportista: '',
+          estado: 'recepcion_sucursal',
+          recibida: true,
+        ),
+        'fecha_creacion': salio,
+      },
+    ];
+    despachos = [despacho('T-1', 'ate'), despacho('T-5', 'santa_clara')];
+    final app = await entrar();
+    final hoy = DateTime.now();
+    final ayer = hoy.subtract(const Duration(days: 1));
+    await app.asegurarRangoTareas(ayer, hoy);
+    await app.asegurarDespachos(ayer, hoy);
+    await mostrar(
+      tester,
+      app,
+      RastreoResultadosScreen(
+        filtros: FiltrosRastreo(cliente: 'Cliente', desde: ayer, hasta: hoy),
+      ),
+    );
+    expect(find.text('2 guías encontradas'), findsOneWidget);
+    expect(find.text('T-1'), findsOneWidget);
+    expect(find.textContaining('Entregada a Natale'), findsNWidgets(2));
+    expect(find.text('Sin recepcionar · 1'), findsOneWidget);
+
+    await mostrar(
+      tester,
+      app,
+      RastreoDetalleScreen(
+        numeroGuia: 'T-1',
+        fechaCreacion: app.todasLasGuias.single.fechaCreacion,
+      ),
+    );
+    expect(find.text('Salió de Almacen Ate'), findsOneWidget);
+    expect(find.textContaining('entregada a Natale'), findsOneWidget);
+    expect(find.text('Recepcionada en Almacen Viru'), findsOneWidget);
+    expect(find.text('No se escaneó al salir'), findsNothing);
   });
 }

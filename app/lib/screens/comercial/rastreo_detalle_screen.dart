@@ -8,6 +8,7 @@ import '../../models/despacho.dart';
 import '../../models/documento_cliente.dart';
 import '../../models/estado_guia.dart';
 import '../../models/guia.dart';
+import '../../models/linea_tiempo.dart';
 import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -458,55 +459,54 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             const SizedBox(height: 12),
             _BloqueAgencia(guia: guia),
           ],
-          if (!guia.soloRecepcion && (recojo != null || entrega != null)) ...[
+          if (guia.recepcionada) ...[
+            const SizedBox(height: 12),
+            _LineaTiempo(guia: guia),
+          ] else ...[
+            if (recojo != null || entrega != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // El recojo solo cuando fue en una de las nuestras.
+                  if (recojo != null) ...[
+                    Expanded(child: _Dato('Recogida en', recojo)),
+                    const SizedBox(width: 16),
+                  ],
+                  Expanded(
+                    child: _Dato(
+                      'Entregada en',
+                      entrega ??
+                          (guia.estado == EstadoGuia.rechazado
+                              ? 'No se entregó'
+                              : 'Aún en ruta'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // El recojo solo cuando fue en una de las nuestras.
-                if (recojo != null) ...[
-                  Expanded(child: _Dato('Recogida en', recojo)),
-                  const SizedBox(width: 16),
-                ],
                 Expanded(
                   child: _Dato(
-                    'Entregada en',
-                    entrega ??
-                        (guia.estado == EstadoGuia.rechazado
-                            ? 'No se entregó'
-                            : 'Aún en ruta'),
+                    'Salió',
+                    _fechaHora.format(guia.fechaCreacion.toLocal()),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _Dato(
+                    'Transportista',
+                    guia.transbordoAceptado && guia.transbordoDe.isNotEmpty
+                        ? '${guia.transportista} (transbordo de '
+                              '${guia.transbordoDe})'
+                        : guia.transportista,
                   ),
                 ),
               ],
             ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Dato(
-                  'Salió',
-                  guia.soloRecepcion
-                      ? 'No se escaneó al salir'
-                      : _fechaHora.format(guia.fechaCreacion.toLocal()),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _Dato(
-                  'Transportista',
-                  guia.transbordoAceptado && guia.transbordoDe.isNotEmpty
-                      ? '${guia.transportista} (transbordo de '
-                            '${guia.transbordoDe})'
-                      : guia.transportista,
-                ),
-              ),
-            ],
-          ),
-          if (guia.recepcionada) ...[
-            const SizedBox(height: 12),
-            _BloqueRecepcion(guia: guia),
           ],
         ],
       ),
@@ -664,44 +664,144 @@ class _Revelado extends CustomClipper<Rect> {
   bool shouldReclip(_Revelado anterior) => anterior.avance != avance;
 }
 
-/// "Recepcionada en …": un almacén confirmó que la guía llegó.
-class _BloqueRecepcion extends StatelessWidget {
-  const _BloqueRecepcion({required this.guia});
+/// El recorrido de una guía que recibió un almacén, de arriba abajo: de
+/// dónde salió (en la app o en las hojas de despachos), dónde se recepcionó
+/// y, si ya terminó, dónde se entregó.
+class _LineaTiempo extends StatelessWidget {
+  const _LineaTiempo({required this.guia});
 
   final Guia guia;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-    decoration: BoxDecoration(
-      color: Ipesa.menta,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final salidas =
+        unirDespachos(app.todasLasGuias, app.despachos).deGuia[guia.clave] ??
+        const [];
+    final g = guia;
+    final recojo = sucursalDeRecojo(context, g) ?? g.origen;
+    final pasos = <(DateTime, String, String, Color)>[
+      for (final d in salidas)
+        (
+          d.fecha,
+          'Salió de ${d.almacen}',
+          [
+            _salida(d),
+            if (d.transporte.isNotEmpty) 'entregada a ${d.transporte}',
+          ].join(' · '),
+          colorDespachado,
+        ),
+      // De la hoja de despachos, si Rastrear no la tiene cargada, queda
+      // lo que se anotó al recepcionar.
+      if (!g.soloRecepcion || (salidas.isEmpty && !g.sinSalida))
+        (
+          g.fechaCreacion,
+          recojo.isEmpty ? 'Salió' : 'Salió de $recojo',
+          [
+            _fechaHora.format(g.fechaCreacion.toLocal()),
+            if (g.transbordoAceptado && g.transbordoDe.isNotEmpty)
+              '${g.transportista} (transbordo de ${g.transbordoDe})'
+            else if (g.transportista.isNotEmpty)
+              g.transportista,
+          ].join(' · '),
+          Ipesa.petroleo,
+        ),
+      (
+        g.recepcionFecha!,
+        'Recepcionada en ${g.recepcionEn}',
+        [
+          _fechaHora.format(g.recepcionFecha!.toLocal()),
+          if (g.recepcionEn != g.recepcionPor) 'por ${g.recepcionPor}',
+        ].join(' · '),
+        colorRecepcion,
+      ),
+      if (g.estado.esFinal)
+        (
+          g.fechaCierre ?? g.fechaActualizacion,
+          'Entregada en ${lugarDeEntrega(context, g)}',
+          textoFechaCierre(g),
+          g.estado.color,
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.move_to_inbox_outlined, color: colorRecepcion),
-        const SizedBox(width: 10),
+        const _Etiqueta('Recorrido'),
+        const SizedBox(height: 4),
+        if (g.sinSalida && salidas.isEmpty)
+          const _Paso(
+            titulo: 'No se escaneó al salir',
+            detalle: '',
+            color: Ipesa.textoSuave,
+          ),
+        for (final (i, (_, titulo, detalle, color)) in pasos.indexed)
+          _Paso(
+            titulo: titulo,
+            detalle: detalle,
+            color: color,
+            ultimo: i == pasos.length - 1,
+          ),
+      ],
+    );
+  }
+}
+
+/// Un paso del recorrido: el punto, la línea hacia el siguiente y el texto.
+class _Paso extends StatelessWidget {
+  const _Paso({
+    required this.titulo,
+    required this.detalle,
+    required this.color,
+    this.ultimo = false,
+  });
+
+  final String titulo;
+  final String detalle;
+  final Color color;
+  final bool ultimo;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Column(
+          children: [
+            const SizedBox(height: 4),
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            if (!ultimo)
+              Expanded(
+                child: Container(width: 2, color: const Color(0xFFCFE0DD)),
+              ),
+          ],
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Recepcionada en ${guia.recepcionEn}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Ipesa.petroleo,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: ultimo ? 0 : 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                 ),
-              ),
-              Text(
-                [
-                  _fechaHora.format(guia.recepcionFecha!.toLocal()),
-                  if (guia.recepcionEn != guia.recepcionPor)
-                    'por ${guia.recepcionPor}',
-                ].join(' · '),
-                style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
-              ),
-            ],
+                if (detalle.isNotEmpty)
+                  Text(
+                    detalle,
+                    style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
+                  ),
+              ],
+            ),
           ),
         ),
       ],

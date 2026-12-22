@@ -1,4 +1,4 @@
-const { revisarRecepcion, soloRecibida } = require('./recepcion');
+const { revisarRecepcion, soloRecibida, despachoQueLlega } = require('./recepcion');
 const { pendientesPorTransportista } = require('./avisos');
 const { seleccionarParaArchivar } = require('./archivo');
 
@@ -60,5 +60,28 @@ describe('una guía que solo tiene la recepción', () => {
   it('no es pendiente de nadie y se archiva como las cerradas', () => {
     expect(pendientesPorTransportista([sola]).size).toBe(0);
     expect(seleccionarParaArchivar([sola, g('01', 'Luis')], '2027-01-01')).toEqual([sola]);
+  });
+});
+
+describe('el despacho de otra hoja que continúa la recepción', () => {
+  const d = (fecha, origen = 'ate') => ({ numero_guia: 'T001-1', fecha: `2026-12-${fecha}:00:00.000Z`, origen });
+  const ahora = Date.parse('2026-12-20T00:00:00Z');
+  const elegir = (lista, guias = [], quien = 'Almacen Viru') =>
+    despachoQueLlega(lista, guias, 'T001-1', quien, ahora);
+
+  it('el más reciente; de preferencia no el del propio almacén', () => {
+    const ate = d('08T10');
+    const sc = d('09T10', 'santa_clara');
+    expect(elegir([ate, sc])).toBe(sc);
+    expect(elegir([ate, sc], [], 'Almacen Santa Clara')).toBe(ate);
+    expect(elegir([])).toBeNull();
+  });
+
+  it('uno que otro almacén ya recibió no se repite; uno posterior sí vale', () => {
+    // Recibida el 10/12 a las 10:00.
+    const antes = [g('08', '', { estado: 'recepcion_sucursal', ...recibida('Almacen Santa Clara') })];
+    expect(elegir([d('08T10')], antes)).toBeNull();
+    const sigue = d('11T10', 'santa_clara');
+    expect(elegir([d('08T10'), sigue], antes)).toBe(sigue);
   });
 });

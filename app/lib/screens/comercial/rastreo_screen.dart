@@ -159,8 +159,10 @@ class _RastreoScreenState extends State<RastreoScreen> {
     }
     if (!mounted) return;
     final sinDatos = appState.todasLasGuias.isEmpty && appState.error != null;
-    final encontradas = filtros.aplicar(appState.todasLasGuias);
-    final despachos = filtros.aplicarDespachos(appState.despachos);
+    final (guias: encontradas, :despachos) = filtros.buscar(
+      appState.todasLasGuias,
+      appState.despachos,
+    );
     if (!sinDatos && encontradas.isEmpty && despachos.isEmpty) {
       setState(
         () => _error = _esPorDefecto

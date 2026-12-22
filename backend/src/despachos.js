@@ -25,6 +25,7 @@ const FUENTES_DESPACHOS = Object.freeze([
   Object.freeze({
     id: 'ate',
     nombre: 'Despachos Ate',
+    almacen: 'Almacen Ate',
     sheetId: () => despachosSheetId(),
     pestana: DESPACHOS_PESTANA,
     todos: false,
@@ -32,6 +33,7 @@ const FUENTES_DESPACHOS = Object.freeze([
   Object.freeze({
     id: 'santa_clara',
     nombre: 'Despacho Santa Clara',
+    almacen: 'Almacen Santa Clara',
     sheetId: () => process.env.DESPACHOS_SC_SHEET_ID || '1EuyAXTnmmGdL5G9Gs-2kZNBGDexyBtCn9TMqbHRmPHk',
     gid: () => Number(process.env.DESPACHOS_SC_GID || 2110343510),
     todos: true,

@@ -139,6 +139,12 @@ class Guia {
       estado == EstadoGuia.recepcionSucursal &&
       transportista.trim().isEmpty;
 
+  /// Nadie la escaneó al salir ni está en las hojas de despachos: la
+  /// primera noticia es la recepción. (Si salió por una de esas hojas,
+  /// [fechaCreacion] es la del despacho y [origen], su almacén.)
+  bool get sinSalida =>
+      soloRecepcion && !fechaCreacion.isBefore(recepcionFecha!);
+
   /// Dónde se recibió: la sucursal o, si fue fuera de ellas, el almacén.
   String get recepcionEn =>
       recepcionLugar.isEmpty || _esCoordenada.hasMatch(recepcionLugar)

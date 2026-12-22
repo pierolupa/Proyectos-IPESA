@@ -503,7 +503,7 @@ class _TarjetaLlegada extends StatelessWidget {
 
   static String _despacho(Guia g) =>
       'Despachada ${_fechaHora.format(g.fechaCreacion.toLocal())}'
-      '${g.transportista.isEmpty ? '' : ' · ${g.transportista}'}';
+      ' · ${g.transportista.isEmpty ? g.origen : g.transportista}';
 
   @override
   Widget build(BuildContext context) {

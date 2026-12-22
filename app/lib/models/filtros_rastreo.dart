@@ -1,6 +1,7 @@
 import 'despacho.dart';
 import 'estado_guia.dart';
 import 'guia.dart';
+import 'linea_tiempo.dart';
 
 /// Sobre qué fecha se aplica el rango del rastreo.
 enum CampoFecha {
@@ -105,6 +106,25 @@ class FiltrosRastreo {
   List<Despacho> aplicarDespachos(Iterable<Despacho> despachos) =>
       despachos.where(aceptaDespacho).toList()
         ..sort((a, b) => b.fecha.compareTo(a.fecha));
+
+  /// Lo que encuentra la búsqueda: las guías y los despachos sueltos. Un
+  /// despacho que ya tiene su recepción cuenta como esa guía, no aparte.
+  ({List<Guia> guias, List<Despacho> despachos}) buscar(
+    Iterable<Guia> guias,
+    Iterable<Despacho> despachos,
+  ) {
+    final union = unirDespachos(guias, despachos);
+    final encontradas = aplicar(guias);
+    final claves = {for (final g in encontradas) g.clave};
+    // También la guía cuyo despacho es el que coincide.
+    for (final g in guias) {
+      if (!claves.contains(g.clave) &&
+          (union.deGuia[g.clave]?.any(aceptaDespacho) ?? false)) {
+        encontradas.add(g);
+      }
+    }
+    return (guias: encontradas, despachos: aplicarDespachos(union.sueltos));
+  }
 
   /// Guías que pasan los filtros, de la más reciente a la más antigua.
   List<Guia> aplicar(Iterable<Guia> guias) {

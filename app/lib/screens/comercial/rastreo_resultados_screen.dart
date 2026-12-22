@@ -8,6 +8,7 @@ import '../../models/despacho.dart';
 import '../../models/estado_guia.dart';
 import '../../models/filtros_rastreo.dart';
 import '../../models/guia.dart';
+import '../../models/linea_tiempo.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/escena_ruta.dart';
@@ -40,9 +41,6 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
 
   FiltrosRastreo get filtros => widget.filtros;
 
-  static String _clave(String numero) =>
-      numero.replaceAll(RegExp(r'\s+'), '').toUpperCase();
-
   /// Qué se buscó, en palabras, para mostrarlo arriba de la lista.
   String get _resumen {
     final f = filtros;
@@ -68,32 +66,27 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    var guias = filtros.conGrupo(null).aplicar(appState.todasLasGuias);
-    var despachos = filtros.conGrupo(null).aplicarDespachos(appState.despachos);
-    // Un despacho de otra hoja también cuenta como recepcionado si esa guía
-    // la recibió un almacén.
-    final recibidas = {
-      for (final g in guias)
-        if (g.recepcionada) _clave(g.numeroGuia),
-    };
-    bool llego(String numero) => recibidas.contains(_clave(numero));
+    var (:guias, :despachos) = filtros
+        .conGrupo(null)
+        .buscar(appState.todasLasGuias, appState.despachos);
+    final total = guias.length + despachos.length;
+    final recibidas = guias.where((g) => g.recepcionada).toList();
     final cuentas = {
-      _Recepcion.todas: guias.length + despachos.length,
-      _Recepcion.recepcionadas:
-          guias.where((g) => llego(g.numeroGuia)).length +
-          despachos.where((d) => llego(d.numeroGuia)).length,
+      _Recepcion.todas: total,
+      _Recepcion.recepcionadas: recibidas.length,
+      _Recepcion.sinRecepcionar: total - recibidas.length,
     };
-    cuentas[_Recepcion.sinRecepcionar] =
-        cuentas[_Recepcion.todas]! - cuentas[_Recepcion.recepcionadas]!;
     // Sin ninguna recepcionada no hay nada que filtrar.
-    final ver = recibidas.isEmpty ? _Recepcion.todas : _ver;
-    if (ver != _Recepcion.todas) {
-      final quiere = ver == _Recepcion.recepcionadas;
-      guias = guias.where((g) => llego(g.numeroGuia) == quiere).toList();
-      despachos = despachos
-          .where((d) => llego(d.numeroGuia) == quiere)
-          .toList();
+    switch (recibidas.isEmpty ? _Recepcion.todas : _ver) {
+      case _Recepcion.todas:
+        break;
+      case _Recepcion.recepcionadas:
+        guias = recibidas;
+        despachos = const [];
+      case _Recepcion.sinRecepcionar:
+        guias = guias.where((g) => !g.recepcionada).toList();
     }
+    final ver = recibidas.isEmpty ? _Recepcion.todas : _ver;
     final ancho = MediaQuery.sizeOf(context).width;
     final altoEscena = ancho < 600 ? 170.0 : 220.0;
     final n = guias.length + despachos.length;
@@ -306,12 +299,14 @@ void _abrirGuia(BuildContext context, Guia guia) =>
     abrirGuiaRastreo(context, guia);
 
 final _hora = DateFormat('HH:mm');
+final _dia = DateFormat('dd/MM');
+final _diaHora = DateFormat('dd/MM HH:mm');
 const _dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 /// Un resultado de la línea de tiempo: una guía de la app o un despacho de
 /// una hoja de despachos, con lo que se muestra de cada uno.
 class _Evento {
-  _Evento.guia(BuildContext context, Guia g)
+  _Evento.guia(BuildContext context, Guia g, List<Despacho> salidas)
     : fecha = g.fechaCreacion.toLocal(),
       numero = g.numeroGuia,
       cliente = g.destinatario,
@@ -325,8 +320,21 @@ class _Evento {
           : g.enCustodia
           ? colorCustodia
           : g.estado.color,
-      recepcion = _recepcion(g),
-      detalle = _detalleGuia(context, g),
+      pasos = [
+        // Si nadie la escaneó en la app, el despacho ya es el detalle.
+        for (final d in g.soloRecepcion ? salidas.skip(1) : salidas)
+          (Icons.local_shipping_outlined, _despacho(d), _colorDespacho),
+        if (g.recepcionFecha case final f?)
+          (
+            Icons.move_to_inbox_outlined,
+            'Recepcionada en ${g.recepcionEn} · '
+                '${_diaHora.format(f.toLocal())}',
+            colorRecepcion,
+          ),
+      ],
+      detalle = g.soloRecepcion && salidas.isNotEmpty
+          ? _salida(salidas.first)
+          : _detalleGuia(context, g),
       numeros = _numeros(g.numeroPedido, g.numeroEntrega),
       abrir = ((c) => _abrirGuia(c, g));
 
@@ -336,14 +344,8 @@ class _Evento {
       cliente = d.cliente,
       estado = d.esSantaClara ? d.hoja : 'Despachado',
       color = _colorDespacho,
-      recepcion = '',
-      detalle = [
-        d.tieneHora
-            ? 'Salió ${_hora.format(d.fecha.toLocal())} de ${d.almacen}'
-            : 'Salió de ${d.almacen}',
-        if (d.transporte.isNotEmpty) 'Entregada a ${d.transporte}',
-        if (d.sucursal.isNotEmpty) d.sucursal,
-      ].join(' · '),
+      pasos = const [],
+      detalle = _salida(d),
       numeros = _numeros(d.numeroPedido, d.numeroEntrega),
       abrir = ((c) => _abrirDespacho(c, d));
 
@@ -354,8 +356,9 @@ class _Evento {
   final Color color;
   final String detalle;
 
-  /// "Recepcionada en … · 22/12 10:05" (vacío si no la recibió un almacén).
-  final String recepcion;
+  /// Lo que siguió, en orden: otros despachos y "Recepcionada en … · 22/12
+  /// 10:05" (vacío si no la recibió un almacén).
+  final List<(IconData, String, Color)> pasos;
 
   /// "Pedido … · Entrega …" (lo que se tenga).
   final String numeros;
@@ -366,15 +369,20 @@ class _Evento {
     if (entrega.isNotEmpty) 'Entrega $entrega',
   ].join(' · ');
 
-  static String _recepcion(Guia g) => switch (g.recepcionFecha) {
-    null => '',
-    final f =>
-      'Recepcionada en ${g.recepcionEn} · '
-          '${DateFormat('dd/MM HH:mm').format(f.toLocal())}',
-  };
+  static String _salida(Despacho d) => [
+    d.tieneHora
+        ? 'Salió ${_hora.format(d.fecha.toLocal())} de ${d.almacen}'
+        : 'Salió de ${d.almacen}',
+    if (d.transporte.isNotEmpty) 'Entregada a ${d.transporte}',
+    if (d.sucursal.isNotEmpty) d.sucursal,
+  ].join(' · ');
+
+  static String _despacho(Despacho d) =>
+      'Salió de ${d.almacen} · '
+      '${(d.tieneHora ? _diaHora : _dia).format(d.fecha.toLocal())}';
 
   static String _detalleGuia(BuildContext context, Guia g) {
-    if (g.soloRecepcion) return 'No se escaneó al salir';
+    if (g.sinSalida) return 'No se escaneó al salir';
     final recojo = sucursalDeRecojo(context, g);
     final salida = [
       'Salió ${_hora.format(g.fechaCreacion.toLocal())}',
@@ -456,9 +464,13 @@ class _Resultados extends StatelessWidget {
       );
     }
 
+    // Los despachos de otras hojas que cada guía continúa.
+    final app = context.read<AppState>();
+    final salidas = unirDespachos(app.todasLasGuias, app.despachos).deGuia;
     // Por día de salida, del más reciente al más antiguo.
     final eventos = [
-      for (final g in guias) _Evento.guia(context, g),
+      for (final g in guias)
+        _Evento.guia(context, g, salidas[g.clave] ?? const []),
       for (final d in despachos) _Evento.despacho(d),
     ]..sort((a, b) => b.fecha.compareTo(a.fecha));
     final dias = <DateTime, List<_Evento>>{};
@@ -639,24 +651,20 @@ class _FilaEvento extends StatelessWidget {
                             color: Ipesa.textoSuave,
                           ),
                         ),
-                        if (e.recepcion.isNotEmpty)
+                        for (final (icono, texto, color) in e.pasos)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Row(
                               children: [
-                                const Icon(
-                                  Icons.move_to_inbox_outlined,
-                                  size: 15,
-                                  color: colorRecepcion,
-                                ),
+                                Icon(icono, size: 15, color: color),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    e.recepcion,
-                                    style: const TextStyle(
+                                    texto,
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: colorRecepcion,
+                                      color: color,
                                     ),
                                   ),
                                 ),

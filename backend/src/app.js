@@ -20,8 +20,8 @@ const {
 const fotos = require('./fotos');
 const { documentoCliente, DOC_POR_CORREO } = require('./documentoCliente');
 const { hacenFaltaArchivo, corteMaximo } = require('./archivo');
-const { despachosNuevos, FUENTES_DESPACHOS } = require('./despachos');
-const { soloRecibida, revisarRecepcion } = require('./recepcion');
+const { despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = require('./despachos');
+const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
 const avisos = require('./avisos');
 
@@ -1771,17 +1771,44 @@ function soloAlmaceneros(req, res, next) {
 // de mes puede llegar al almacén cuando ya está archivada.
 const RECEPCION_ARCHIVO_MS = 90 * 24 * 60 * 60 * 1000;
 
-/** revisarRecepcion con la hoja activa y, si ahí no está, con el archivo. */
+/**
+ * revisarRecepcion con la hoja activa; si ahí no está, con el archivo; y si
+ * tampoco, con las hojas de despachos (Ate y Santa Clara): entonces es
+ * { situacion: 'existe', despacho }.
+ */
 async function situacionDeRecepcion(numero, quien, opciones) {
-  const guias = await repo.listarGuias(opciones);
-  const enHoja = revisarRecepcion(guias, numero, quien);
-  if (enHoja.situacion !== 'nueva') return enHoja;
+  let guias = await repo.listarGuias(opciones);
+  let r = revisarRecepcion(guias, numero, quien);
+  if (r.situacion !== 'nueva') return r;
   const desde = Date.now() - RECEPCION_ARCHIVO_MS;
   const info = await repo.infoArchivo();
-  if (!hacenFaltaArchivo(desde, info)) return enHoja;
-  const archivadas = await repo.listarGuiasArchivadas(info.pestanas, { desde });
-  return revisarRecepcion([...guias, ...archivadas], numero, quien);
+  if (hacenFaltaArchivo(desde, info)) {
+    guias = [...guias, ...(await repo.listarGuiasArchivadas(info.pestanas, { desde }))];
+    r = revisarRecepcion(guias, numero, quien);
+    if (r.situacion !== 'nueva') return r;
+  }
+  const despacho = despachoQueLlega(
+    (await repo.buscarDespachos(numero)) || [], guias, numero, quien,
+  );
+  return despacho ? { situacion: 'existe', despacho } : r;
 }
+
+/** El registro de una guía que salió por una hoja de despachos. */
+const guiaDeDespacho = (d) => ({
+  numero_guia: d.numero_guia,
+  estado: ESTADOS.RECEPCION_SUCURSAL,
+  tipo_entrega: TIPOS_ENTREGA.CLIENTE_FINAL,
+  origen: fuenteDespachos(d.origen).almacen,
+  destino: d.sucursal,
+  transportista: '',
+  destinatario: d.cliente,
+  corregido_por_admin: false,
+  // La fecha en que salió: así continúa el despacho en Rastrear.
+  fecha_creacion: d.fecha,
+  fecha_actualizacion: d.fecha,
+  numero_pedido: d.numero_pedido,
+  numero_entrega: d.numero_entrega,
+});
 
 const yaRecibida = (guia) => {
   const cuando = Date.parse(guia.recepcion_fecha);
@@ -1801,8 +1828,9 @@ app.get('/recepciones/revisar', soloAlmaceneros, async (req, res, next) => {
   try {
     const numero = String(req.query.numero ?? '').trim();
     if (!numero) return res.status(400).json({ error: 'Falta el número de guía.' });
-    const { situacion, guia } = await situacionDeRecepcion(numero, req.usuario.nombre);
-    res.json({ situacion, guia: guia ? sinCamposInternos(guia) : null });
+    const { situacion, guia, despacho } = await situacionDeRecepcion(numero, req.usuario.nombre);
+    const conocida = guia || (despacho && guiaDeDespacho(despacho));
+    res.json({ situacion, guia: conocida ? sinCamposInternos(conocida) : null });
   } catch (err) {
     next(err);
   }
@@ -1830,9 +1858,9 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
       recepcion_lugar: aqui ? aqui.nombre : `${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`,
     };
 
-    const { situacion, guia } = await situacionDeRecepcion(numero, quien, { fresco: true });
+    const { situacion, guia, despacho } = await situacionDeRecepcion(numero, quien, { fresco: true });
     if (situacion === 'ya_recibida') return res.status(409).json(yaRecibida(guia));
-    if (situacion === 'existe') {
+    if (guia) {
       Object.assign(guia, recepcion);
       await repo.anotarRecepcion(guia);
       return res.json({ situacion, guia: sinCamposInternos(guia) });
@@ -1855,6 +1883,11 @@ app.post('/recepciones', soloAlmaceneros, async (req, res, next) => {
       numero_entrega: limpio(numeroEntrega),
       ...recepcion,
     };
+    if (despacho) {
+      // Lo que dice la hoja manda; lo que no trae queda como lo leyó la IA.
+      const datos = Object.entries(guiaDeDespacho(despacho)).filter(([, v]) => v !== '');
+      Object.assign(nueva, Object.fromEntries(datos), { fecha_actualizacion: ahora });
+    }
     await repo.crearGuias([nueva]);
     res.status(201).json({ situacion, guia: nueva });
   } catch (err) {

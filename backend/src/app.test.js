@@ -2620,6 +2620,36 @@ describe('recepción de guías en un almacén', () => {
     expect(nueva.recepcion_fecha).toBe(nueva.fecha_creacion);
   });
 
+  it('si salió por una hoja de despachos, continúa ese despacho', async () => {
+    const salio = new Date(Date.now() - 3 * 3600e3).toISOString();
+    repo.buscarDespachos.mockResolvedValueOnce([{
+      numero_guia: 'T001-9', cliente: 'AGRO DE LA HOJA', fecha: salio, numero_pedido: '',
+      numero_entrega: '0080000001', sucursal: '', transporte: 'Natale', origen: 'santa_clara',
+    }]);
+    const antes = await almacen().get('/recepciones/revisar?numero=T001-9');
+    expect(antes.body).toMatchObject({
+      situacion: 'existe', guia: { fecha_creacion: salio, origen: 'Almacen Santa Clara' },
+    });
+    repo.buscarDespachos.mockResolvedValueOnce([{
+      numero_guia: 'T001-9', cliente: 'AGRO DE LA HOJA', fecha: salio, numero_pedido: '',
+      numero_entrega: '0080000001', sucursal: '', transporte: 'Natale', origen: 'santa_clara',
+    }]);
+    const res = await almacen().post('/recepciones').send(pedido);
+    expect(res.status).toBe(201);
+    expect(res.body.situacion).toBe('existe');
+    expect(repo.crearGuias.mock.calls[0][0]).toMatchObject([{
+      transportista: '',
+      origen: 'Almacen Santa Clara',
+      destinatario: 'AGRO DE LA HOJA',
+      numero_entrega: '0080000001',
+      // La hoja no trae el pedido ni el destino: los que leyó la IA.
+      numero_pedido: '0181234567',
+      destino: 'Viru',
+      fecha_creacion: salio,
+      recepcion_por: 'Almacen Viru',
+    }]);
+  });
+
   it('la misma guía dos veces: avisa y no la repite', async () => {
     repo.listarGuias.mockResolvedValue([guia({
       numero_guia: 'T001-9', recepcion_por: 'Almacen Viru', recepcion_fecha: '2026-12-22T15:05:00.000Z',

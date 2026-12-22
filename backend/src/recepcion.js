@@ -6,10 +6,12 @@
  *
  * Si la guía no estaba en la app (nadie la escaneó al salir), se crea un
  * registro solo con la recepción: sin transportista, así no es tarea de
- * nadie ni cuenta como pendiente.
+ * nadie ni cuenta como pendiente. Si salió por una de las hojas externas de
+ * despachos (Ate, Santa Clara), ese registro continúa el despacho: lleva su
+ * fecha y sus datos, y Rastrear los muestra como una sola guía.
  */
 const { ESTADOS } = require('./columns');
-const { claveGuia } = require('./despachos');
+const { claveGuia, fuenteDespachos } = require('./despachos');
 
 const texto = (v) => String(v ?? '').trim();
 const mismo = (a, b) => texto(a).toLowerCase() === texto(b).toLowerCase();
@@ -47,4 +49,28 @@ function revisarRecepcion(guias, numero, quien) {
   return guia ? { situacion: 'existe', guia } : { situacion: 'nueva' };
 }
 
-module.exports = { soloRecibida, revisarRecepcion };
+/**
+ * El despacho de una hoja externa que [numero] continúa al recibirse: el más
+ * reciente (si hay de otro, no el del propio almacén), salvo que otro
+ * almacén ya lo haya recibido: entonces este es otro tramo, y sin un
+ * despacho posterior no se sabe cuándo salió.
+ */
+function despachoQueLlega(despachos, guias, numero, quien, ahoraMs = Date.now()) {
+  const clave = claveGuia(numero);
+  const recibido = Math.max(
+    -Infinity,
+    ...guias
+      .filter((g) => claveGuia(g.numero_guia) === clave && recibida(g))
+      .map((g) => Date.parse(g.recepcion_fecha) || 0),
+  );
+  const posibles = despachos
+    .filter((d) => {
+      const t = Date.parse(d.fecha);
+      return t <= ahoraMs && t > recibido;
+    })
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return posibles.find((d) => !mismo(fuenteDespachos(d.origen).almacen, quien))
+    || posibles[0] || null;
+}
+
+module.exports = { soloRecibida, revisarRecepcion, despachoQueLlega };

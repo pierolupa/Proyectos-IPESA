@@ -99,6 +99,8 @@ const {
   rangoDeFilas,
 } = require('./archivo');
 const {
+  FUENTES_DESPACHOS,
+  claveGuia: claveNumero,
   fuenteDespachos,
   columnasDespachos,
   filasADespachos,
@@ -1286,7 +1288,51 @@ async function listarDespachos({ desde = null, hasta = null, fuente = 'ate' } = 
   });
 }
 
+// Los despachos recientes por número de guía, para la recepción: una lista
+// por hoja, que se lee una sola vez para todas las guías que se recepcionan
+// en ese rato.
+const DESPACHOS_RECIENTES_MS = 30 * 24 * 60 * 60 * 1000;
+const TTL_INDICE_DESPACHOS_MS = 5 * 60 * 1000;
+const indiceDespachos = new Map(); // id → { vence, porNumero: Promise<Map> }
+
+function despachosPorNumero(fuente) {
+  const guardado = indiceDespachos.get(fuente);
+  if (guardado && guardado.vence > Date.now()) return guardado.porNumero;
+  const porNumero = listarDespachos({ desde: Date.now() - DESPACHOS_RECIENTES_MS, fuente })
+    .then((lista) => {
+      const mapa = new Map();
+      for (const d of lista) {
+        const clave = claveNumero(d.numero_guia);
+        if (mapa.has(clave)) mapa.get(clave).push(d);
+        else mapa.set(clave, [d]);
+      }
+      return mapa;
+    });
+  const entrada = { vence: Date.now() + TTL_INDICE_DESPACHOS_MS, porNumero };
+  indiceDespachos.set(fuente, entrada);
+  // Si falló, la próxima vez se intenta de nuevo.
+  porNumero.catch(() => {
+    if (indiceDespachos.get(fuente) === entrada) indiceDespachos.delete(fuente);
+  });
+  return porNumero;
+}
+
+/**
+ * Los despachos de una guía en las hojas externas (Ate y Santa Clara) de los
+ * últimos 30 días. Si una hoja no se puede leer, salen los de la otra.
+ */
+async function buscarDespachos(numero) {
+  const clave = claveNumero(numero);
+  const leidas = await Promise.allSettled(FUENTES_DESPACHOS.map((f) => despachosPorNumero(f.id)));
+  return leidas.flatMap((r) => {
+    if (r.status === 'fulfilled') return r.value.get(clave) || [];
+    console.error(r.reason);
+    return [];
+  });
+}
+
 module.exports = {
+  buscarDespachos,
   listarDespachos,
   listarGuiasArchivadas,
   infoArchivo,
