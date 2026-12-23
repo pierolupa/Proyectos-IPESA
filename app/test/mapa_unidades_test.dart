@@ -96,6 +96,20 @@ void main() {
     expect(mensajes.single, contains('T2'));
   });
 
+  testWidgets('Los que están en el mismo sitio van juntos', (tester) async {
+    await _mapa(tester, [
+      _guia('T1', 'Oscar Aspur', 0, -12.00),
+      _guia('T2', 'Jaime Bravo', 5, -12.00),
+      _guia('T3', 'Oscar Aspur', -20, -12.10),
+    ]);
+    // Un solo camión con los dos nombres y las guías de ese sitio.
+    expect(find.byIcon(Icons.local_shipping_rounded), findsOneWidget);
+    expect(find.text('Oscar Aspur'), findsOneWidget);
+    expect(find.text('Jaime Bravo'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('En el recorrido de un transportista no se repite su nombre', (
     tester,
   ) async {

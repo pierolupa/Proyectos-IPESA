@@ -855,7 +855,15 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
                       children: [
                         SizedBox(width: 400, child: lista),
                         const SizedBox(width: 18),
-                        Expanded(child: MapaGuias(guias: guias)),
+                        Expanded(
+                          child: MapaGuias(
+                            guias: guias,
+                            // Al buscar a un transportista, su ruta.
+                            recorrido:
+                                _busqueda.trim().isNotEmpty &&
+                                _deUnSoloTransportista(guias),
+                          ),
+                        ),
                       ],
                     ),
                   )
@@ -865,6 +873,9 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
       ),
     );
   }
+
+  static bool _deUnSoloTransportista(List<Guia> guias) =>
+      {for (final g in guias) g.transportista.trim()}.length == 1;
 
   static EstadoGuia _estadoDeGrupo(GrupoEstado g) => switch (g) {
     GrupoEstado.enRuta => EstadoGuia.enRuta,
@@ -1173,7 +1184,7 @@ class MapaGuias extends StatelessWidget {
               // la leyenda.
               padding: recorrido
                   ? const EdgeInsets.fromLTRB(36, 86, 36, 62)
-                  : const EdgeInsets.fromLTRB(56, 100, 56, 56),
+                  : const EdgeInsets.fromLTRB(56, 100, 56, 84),
               maxZoom: 15,
             ),
             backgroundColor: fondoMapa,
@@ -1191,10 +1202,10 @@ class MapaGuias extends StatelessWidget {
       child: Stack(
         children: [
           FlutterMap(
-            key: ValueKey(puntos.length),
+            key: ValueKey((puntos.length, recorrido)),
             options: opciones,
             children: [
-              ...capasBaseMapa(gris: recorrido),
+              ...capasBaseMapa(gris: true),
               for (final s in sucursales) capaPerimetro(s),
               if (camino.length >= 2)
                 PolylineLayer(
@@ -1216,81 +1227,33 @@ class MapaGuias extends StatelessWidget {
                       camino.lastOrNull,
                     )
                   else
-                    for (final lugar in lugares) _marcadorLugar(context, lugar),
-                  for (final MapEntry(key: nombre, value: (g, p))
-                      in unidades.entries)
-                    Marker(
-                      point: p,
-                      width: 170,
-                      height: 82,
-                      alignment: Alignment.topCenter,
-                      child: Tooltip(
-                        message:
-                            '$nombre · última posición '
-                            '${haceCuanto(g.fechaActualizacion)} · '
-                            '${g.numeroGuia}',
-                        // Tapa el pin de esa guía: tocarla la abre.
-                        child: GestureDetector(
-                          onTap: () => abrirGuiaAdmin(context, g),
-                          child: _Unidad(
-                            nombre: nombre,
-                            cuando: g.fechaActualizacion,
-                          ),
-                        ),
-                      ),
-                    ),
+                    ..._marcadoresGenerales(context, lugares, unidades),
                 ],
               ),
               atribucionMapa,
             ],
           ),
-          if (recorrido)
-            Positioned(
-              left: 12,
-              bottom: 12,
-              child: _LeyendaRuta(conRecojo: lugares.isNotEmpty),
-            )
-          else
-            Positioned(
-              left: 16,
-              bottom: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+          Positioned(
+            left: 12,
+            // Que no tape los créditos del mapa.
+            right: 84,
+            bottom: 12,
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: _LeyendaMapa([
+                if (!recorrido) ...const [
+                  (_Circulo(claro: true, tamano: 14), 'En ruta'),
+                  (_Circulo(tamano: 14), 'Entregado'),
+                ],
+                if (recojos.isNotEmpty || (recorrido && lugares.isNotEmpty))
+                  const (_PuntoAlmacen(tamano: 16), 'Recogida'),
+                (
+                  const CircleAvatar(radius: 6, backgroundColor: Ipesa.verde),
+                  recorrido ? 'Última posición' : 'Unidad (última posición)',
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(Ipesa.radio),
-                ),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    const _Leyenda(color: Color(0xFF2459A8), texto: 'En ruta'),
-                    const _Leyenda(
-                      color: Color(0xFF1D6B41),
-                      texto: 'Entregado',
-                    ),
-                    if (recojos.isNotEmpty)
-                      const _Leyenda(
-                        color: _colorRecojo,
-                        texto: 'Recogida',
-                        anillo: true,
-                      ),
-                    const _Leyenda(
-                      color: Ipesa.negro,
-                      texto: 'Unidad (última posición)',
-                    ),
-                    const _Leyenda(
-                      color: Ipesa.verdeTexto,
-                      texto: 'Perímetro de sucursal',
-                      anillo: true,
-                    ),
-                  ],
-                ),
-              ),
+              ]),
             ),
+          ),
         ],
       ),
     );
@@ -1468,95 +1431,178 @@ class _PuntoAlmacen extends StatelessWidget {
   );
 }
 
-/// Qué es cada marca del recorrido, sin tapar el mapa.
-class _LeyendaRuta extends StatelessWidget {
-  const _LeyendaRuta({required this.conRecojo});
+/// Qué es cada marca, sin tapar el mapa.
+class _LeyendaMapa extends StatelessWidget {
+  const _LeyendaMapa(this.marcas);
 
-  final bool conRecojo;
+  final List<(Widget, String)> marcas;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: Ipesa.negro.withValues(alpha: .85),
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+    ),
+    child: Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      children: [
+        for (final (marca, texto) in marcas)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              marca,
+              const SizedBox(width: 6),
+              Text(
+                texto,
+                style: const TextStyle(fontSize: 12.5, color: Colors.white),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+}
+
+/// Un punto del mapa general: negro donde entregó y blanco si la guía sigue
+/// en ruta, con cuántas guías hay si son varias.
+class _Circulo extends StatelessWidget {
+  const _Circulo({this.claro = false, this.cantidad = 1, this.tamano = 28});
+
+  final bool claro;
+  final int cantidad;
+  final double tamano;
 
   @override
   Widget build(BuildContext context) {
-    const estilo = TextStyle(fontSize: 12.5, color: Colors.white);
+    final color = claro ? Ipesa.negro : Colors.white;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      width: tamano,
+      height: tamano,
+      padding: const EdgeInsets.all(3),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Ipesa.negro.withValues(alpha: .85),
-        borderRadius: BorderRadius.circular(Ipesa.radio),
+        color: claro ? Colors.white : Ipesa.negro,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: tamano > 20 ? 2 : 1.5),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (conRecojo) ...const [
-            _PuntoAlmacen(tamano: 16),
-            SizedBox(width: 6),
-            Text('Recogida', style: estilo),
-            SizedBox(width: 14),
-          ],
-          const CircleAvatar(radius: 6, backgroundColor: Ipesa.verde),
-          const SizedBox(width: 6),
-          const Text('Última posición', style: estilo),
-        ],
-      ),
+      child: tamano <= 20
+          ? null
+          : cantidad > 1
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$cantidad', style: Ipesa.titulo(13, color: color)),
+            )
+          : Icon(
+              claro ? Icons.inventory_2_rounded : Icons.check_rounded,
+              size: 15,
+              color: color,
+            ),
     );
   }
 }
 
-Marker _marcadorLugar(BuildContext context, _Lugar l) {
-  final cantidad = l.cantidad;
-  final Widget icono = l.entregadas.isNotEmpty
-      ? pinMapa(const Color(0xFF1D6B41))
-      : l.abiertas.isNotEmpty
-      ? pinMapa(l.abiertas.first.estado.color)
-      : const SizedBox(width: 26, height: 26, child: _PuntoRecojo());
-  return Marker(
-    point: l.punto,
-    width: 48,
-    height: 44,
-    alignment: Alignment.topCenter,
-    child: Tooltip(
-      message: _mensajeLugar(l),
-      child: GestureDetector(
-        onTap: () => _abrirLugar(context, l),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            SizedBox(
-              width: 44,
-              height: 40,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.bottomCenter,
-                children: [
-                  icono,
-                  if (cantidad > 1)
-                    Positioned(
-                      top: -2,
-                      right: 0,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 18),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        height: 18,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Ipesa.negro,
-                          borderRadius: BorderRadius.circular(Ipesa.radio),
-                          border: Border.all(color: Colors.white, width: 1.5),
-                        ),
-                        child: Text(
-                          '$cantidad',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+/// El mapa general: cada sitio con cuántas guías tiene y, encima, dónde
+/// está cada transportista. Los que están en el mismo sitio van juntos.
+List<Marker> _marcadoresGenerales(
+  BuildContext context,
+  List<_Lugar> lugares,
+  Map<String, (Guia, LatLng)> unidades,
+) {
+  final porLugar = {
+    for (final l in lugares)
+      l: [
+        for (final MapEntry(key: nombre, value: (g, p)) in unidades.entries)
+          if (_juntos(l.punto, p)) (nombre, g),
+      ],
+  };
+  return [
+    for (final MapEntry(key: l, value: aqui) in porLugar.entries)
+      if (aqui.isEmpty) _marcadorLugar(context, l),
+    for (final MapEntry(key: l, value: aqui) in porLugar.entries)
+      if (aqui.isNotEmpty) _marcadorUnidades(context, l, aqui),
+  ];
+}
+
+/// Un número pequeño en la esquina de una marca.
+Widget _conCantidad(Widget marca, int cantidad) => cantidad < 2
+    ? marca
+    : Stack(
+        clipBehavior: Clip.none,
+        children: [
+          marca,
+          Positioned(
+            top: -9,
+            right: -11,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Ipesa.negro,
+                borderRadius: BorderRadius.circular(Ipesa.radio),
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: Text(
+                '$cantidad',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      );
+
+Marker _marcadorLugar(BuildContext context, _Lugar l) => Marker(
+  point: l.punto,
+  width: 48,
+  height: 48,
+  child: Tooltip(
+    message: _mensajeLugar(l),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _abrirLugar(context, l),
+      child: Center(
+        child: l.entregadas.isNotEmpty
+            ? _Circulo(cantidad: l.cantidad)
+            : l.abiertas.isNotEmpty
+            ? _Circulo(claro: true, cantidad: l.cantidad)
+            : _conCantidad(const _PuntoAlmacen(), l.cantidad),
+      ),
+    ),
+  ),
+);
+
+/// Los transportistas cuya última posición es [l]: sus nombres arriba y el
+/// camión justo sobre el punto. Tocarlo abre lo que hay en ese sitio.
+Marker _marcadorUnidades(
+  BuildContext context,
+  _Lugar l,
+  List<(String, Guia)> unidades,
+) {
+  const alto = 120.0, camion = 32.0;
+  return Marker(
+    point: l.punto,
+    width: 170,
+    height: alto,
+    // El centro del camión, en el punto.
+    alignment: const Alignment(0, camion / alto - 1),
+    child: Tooltip(
+      message: [
+        for (final (nombre, g) in unidades)
+          '$nombre · última posición ${haceCuanto(g.fechaActualizacion)} · '
+              '${g.numeroGuia}',
+        _mensajeLugar(l),
+      ].join('\n'),
+      child: GestureDetector(
+        onTap: () => _abrirLugar(context, l),
+        child: _Unidad(unidades: unidades, cantidad: l.cantidad),
       ),
     ),
   );
@@ -1590,9 +1636,7 @@ void _verLugar(BuildContext context, _Lugar l) {
                 que == 'Entregada'
                     ? Icons.check_circle_rounded
                     : Icons.inventory_2_rounded,
-                color: que == 'Entregada'
-                    ? const Color(0xFF1D6B41)
-                    : _colorRecojo,
+                color: Ipesa.negro,
               ),
               title: Text('${g.numeroGuia} · ${g.destinatario}'),
               subtitle: Text('$que ${_hora(cuando)} · ${g.estado.etiqueta}'),
@@ -1607,45 +1651,29 @@ void _verLugar(BuildContext context, _Lugar l) {
   );
 }
 
-const _colorRecojo = Color(0xFF2459A8);
-
-/// Dónde se recogió una guía ya entregada: un anillo pequeño, para no
-/// confundirlo con el pin de la entrega.
-class _PuntoRecojo extends StatelessWidget {
-  const _PuntoRecojo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(color: _colorRecojo, width: 3),
-        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4)],
-      ),
-      child: const Icon(
-        Icons.inventory_2_rounded,
-        size: 11,
-        color: _colorRecojo,
-      ),
-    );
-  }
-}
-
-/// Un transportista en el mapa: su nombre arriba y la unidad (camión)
-/// justo sobre su última posición.
+/// Uno o más transportistas en el mapa: sus nombres arriba y el camión en
+/// verde sobre su última posición.
 class _Unidad extends StatelessWidget {
-  const _Unidad({required this.nombre, required this.cuando});
+  const _Unidad({required this.unidades, required this.cantidad});
 
-  final String nombre;
+  /// Cada transportista con la guía de su último movimiento.
+  final List<(String, Guia)> unidades;
 
-  /// Cuándo marcó esa última posición.
-  final DateTime cuando;
+  /// Cuántas guías hay en ese sitio.
+  final int cantidad;
 
   static final _formato = DateFormat('dd/MM/yyyy HH:mm');
 
+  static const _gris = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    color: Ipesa.textoSuave,
+  );
+
   @override
   Widget build(BuildContext context) {
+    // Hasta tres líneas: si son más de tres, dos nombres y cuántos faltan.
+    final visibles = unidades.length > 3 ? 2 : unidades.length;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -1655,87 +1683,51 @@ class _Unidad extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(Ipesa.radio),
-            boxShadow: const [
-              BoxShadow(color: Color(0x40000000), blurRadius: 6),
-            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                nombre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Ipesa.negro,
+              for (final (nombre, _) in unidades.take(visibles))
+                Text(
+                  nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Ipesa.negro,
+                  ),
                 ),
-              ),
-              Text(
-                _formato.format(cuando.toLocal()),
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Ipesa.textoSuave,
+              if (unidades.length > visibles)
+                Text('y ${unidades.length - visibles} más', style: _gris),
+              if (unidades.length == 1)
+                Text(
+                  _formato.format(
+                    unidades.single.$2.fechaActualizacion.toLocal(),
+                  ),
+                  maxLines: 1,
+                  style: _gris,
                 ),
-              ),
             ],
           ),
         ),
-        const SizedBox(height: 3),
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: Ipesa.negro,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2.5),
-            boxShadow: const [
-              BoxShadow(color: Color(0x55000000), blurRadius: 6),
-            ],
+        const SizedBox(height: 11),
+        _conCantidad(
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Ipesa.verde,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: const Icon(
+              Icons.local_shipping_rounded,
+              size: 17,
+              color: Ipesa.negro,
+            ),
           ),
-          child: const Icon(
-            Icons.local_shipping_rounded,
-            size: 17,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Leyenda extends StatelessWidget {
-  const _Leyenda({
-    required this.color,
-    required this.texto,
-    this.anillo = false,
-  });
-
-  final Color color;
-  final String texto;
-  final bool anillo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 11,
-          height: 11,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: anillo ? Colors.transparent : color,
-            border: anillo ? Border.all(color: color, width: 2) : null,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          texto,
-          style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
+          cantidad,
         ),
       ],
     );
