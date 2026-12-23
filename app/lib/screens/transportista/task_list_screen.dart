@@ -521,6 +521,7 @@ class _Cabecera extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       BarraMarca(
+        conQr: true,
         inicio: [
           BotonBarra(
             ayuda: 'Menú',

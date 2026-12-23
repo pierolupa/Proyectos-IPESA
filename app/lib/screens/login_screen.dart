@@ -23,7 +23,10 @@ import 'transportista/task_list_screen.dart';
 /// hoja "Usuarios"; la app no crea usuarios. El rol con el que se entra lo
 /// decide el backend, no un selector previo.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.tercero = false});
+
+  /// Entró con el QR del transporte tercero: va directo a su pantalla.
+  final bool tercero;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -108,6 +111,14 @@ class _LoginScreenState extends State<LoginScreen> {
           pageBuilder: (_, _, _) => _pantallaDeInicio(rol),
           transitionDuration: Duration.zero,
           reverseTransitionDuration: Duration.zero,
+        ),
+      );
+    }
+    if (widget.tercero) {
+      Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => const TerceroScreen(),
+          transitionDuration: Duration.zero,
         ),
       );
     }

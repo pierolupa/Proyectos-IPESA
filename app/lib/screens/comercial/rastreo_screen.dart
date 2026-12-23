@@ -260,7 +260,11 @@ class _RastreoScreenState extends State<RastreoScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          BarraMarca(conRpa: false, inicio: _inicio()),
+                          BarraMarca(
+                            conRpa: false,
+                            conQr: true,
+                            inicio: _inicio(),
+                          ),
                           _Portada(resumen: _resumen, onFiltrar: _filtrar),
                           // En la PC van al costado, en la portada.
                           if (!pc)

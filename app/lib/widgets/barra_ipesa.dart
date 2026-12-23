@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'marca_rpa.dart';
+import 'qr_tercero.dart';
 
 /// La franja negra de arriba con el corte verde en diagonal a la derecha.
 /// Con [conLogo], el logo de IPESA va sobre el verde.
@@ -96,12 +97,21 @@ class BarraIpesa extends StatelessWidget implements PreferredSizeWidget {
 /// La barra de las pantallas con portada (tareas y Rastrear): lo que va a
 /// la izquierda (menú o volver), la marca RPA y el logo de IPESA.
 class BarraMarca extends StatelessWidget {
-  const BarraMarca({super.key, required this.inicio, this.conRpa = true});
+  const BarraMarca({
+    super.key,
+    required this.inicio,
+    this.conRpa = true,
+    this.conQr = false,
+  });
 
   final List<Widget> inicio;
 
   /// En la portada de Rastrear la marca RPA ya va en grande debajo.
   final bool conRpa;
+
+  /// El QR para el transporte tercero, en la pantalla principal de cada
+  /// usuario.
+  final bool conQr;
 
   /// Sin contar la barra de estado del celular.
   static const alto = 64.0;
@@ -116,19 +126,23 @@ class BarraMarca extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.only(left: 8, right: 126),
+              // El QR es alto: termina antes del corte en diagonal.
+              padding: EdgeInsets.only(left: 8, right: conQr ? 144 : 126),
               child: Row(
                 children: [
                   ...inicio,
                   if (conRpa) ...[
                     const SizedBox(width: 6),
-                    const Flexible(
+                    const Expanded(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
                         child: MarcaRpa(tamano: 42, claro: true),
                       ),
                     ),
-                  ],
+                  ] else
+                    const Spacer(),
+                  if (conQr) const BotonQrTercero(),
                 ],
               ),
             ),

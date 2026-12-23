@@ -36,7 +36,10 @@ class IpesaGuiasApp extends StatelessWidget {
         locale: const Locale('es', 'PE'),
         supportedLocales: const [Locale('es', 'PE'), Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const LoginScreen(),
+        // El QR del transporte tercero abre la app con «?tercero».
+        home: LoginScreen(
+          tercero: Uri.base.queryParameters.containsKey('tercero'),
+        ),
       ),
     );
   }

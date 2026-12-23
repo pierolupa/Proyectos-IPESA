@@ -12,6 +12,7 @@ import '../../models/parada.dart';
 import '../../services/notificador.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/qr_tercero.dart';
 import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/avisos_novedades.dart';
@@ -481,6 +482,7 @@ class _Cabecera extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           BarraMarca(
+            conQr: true,
             inicio: [
               BotonBarra(
                 ayuda: 'Menú',
@@ -536,6 +538,7 @@ class _Cabecera extends StatelessWidget {
           ),
           Flexible(flex: 0, child: textos),
           const SizedBox(width: 10),
+          const BotonQrTercero(),
           ...botones,
         ],
       ),
