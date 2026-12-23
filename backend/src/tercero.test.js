@@ -104,7 +104,11 @@ describe('recoger', () => {
     expect((await post('guias', { ...datos, pase: `${cambiado}.${firma}` })).status).toBe(400);
     expect(tercero.leerPase(pase, Date.now() + tercero.PASE_MS + 1000)).toBeNull();
     // Y siempre con un nombre.
-    expect((await post('guias', { pase, nombre: ' ' })).status).toBe(400);
+    expect((await post('guias', { pase, nombre: ' ', placa: 'ABC-123' })).status).toBe(400);
+    // Y con una placa que parezca placa.
+    for (const placa of [undefined, '', '123', 'NOTENGO', 'ABC-123-4567', 5]) {
+      expect((await post('guias', { pase, nombre: 'Juan Quispe', placa })).body.error).toMatch(/placa/);
+    }
     expect(hoja).toHaveLength(0);
   });
 
@@ -113,6 +117,21 @@ describe('recoger', () => {
     leerGuiaConIA.mockResolvedValue({ numero_guia: 'T001-00100001' });
     expect((await recoger()).status).toBe(200);
     expect(hoja).toHaveLength(1);
+  });
+
+  it('si estaba con otra placa, es la misma fila y pasa a quien la tiene', async () => {
+    hoja = [guia({ transportista: 'Tercero · Juan Quispe · ABC-132' })];
+    expect((await recoger()).status).toBe(200);
+    expect(hoja).toHaveLength(1);
+    expect(hoja[0]).toMatchObject({
+      transportista: JUAN,
+      transbordo_estado: TRANSBORDO.ACEPTADO,
+      transbordo_de: 'Tercero · Juan Quispe · ABC-132',
+    });
+    // Con la misma placa no se toca nada.
+    repo.actualizarGuia.mockClear();
+    await recoger();
+    expect(repo.actualizarGuia).not.toHaveBeenCalled();
   });
 
   it('si la lleva otro transportista o ya se entregó, no se registra', async () => {
@@ -126,7 +145,7 @@ describe('recoger', () => {
     hoja = [];
     const { pase } = (await leer()).body;
     hoja = [guia()];
-    expect((await post('guias', { pase, nombre: 'Juan Quispe' })).status).toBe(409);
+    expect((await post('guias', { pase, nombre: 'Juan Quispe', placa: 'ABC123' })).status).toBe(409);
     // Rechazada: ese viaje no se hizo.
     hoja = [guia({ estado: ESTADOS.RECHAZADO })];
     expect((await recoger()).status).toBe(201);
@@ -182,6 +201,18 @@ describe('buscar para entregar', () => {
     expect(await buscar({ buscar: '100004' })).toEqual([]);
   });
 
+  it('con su placa ve las suyas, la escriba como la escriba', async () => {
+    for (const placa of ['ABC-123', 'abc123', ' Abc 123 ']) {
+      expect(await buscar({ placa })).toEqual(['T001-100001']);
+    }
+    expect(await buscar({ placa: 'ABC-124' })).toEqual([]);
+    expect(await buscar({ placa: 'AB' })).toEqual([]);
+    // Y por número encuentra también las de otra placa.
+    expect(await buscar({ placa: 'ABC-123', buscar: '100003' })).toEqual(['T028-100003']);
+    // Ana no dio su placa: nadie la ve por ese lado.
+    expect(await buscar({ placa: 'Ana' })).toEqual([]);
+  });
+
   it('sin al menos 4 números no muestra nada', async () => {
     expect(await buscar({ buscar: '100' })).toEqual([]);
     expect(await buscar({ buscar: 'CLIENTE' })).toEqual([]);
@@ -208,6 +239,15 @@ describe('entregar', () => {
     // Otra vez (la respuesta no llegó): no sube la foto de nuevo.
     expect((await entregar()).status).toBe(200);
     expect(fotos.guardarFoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('si estaba con otra placa, queda a nombre de quien la entregó', async () => {
+    hoja = [guia({ transportista: 'Tercero · Ana', transbordo_de: 'Almacen Ate' })];
+    await entregar({ nombre: 'Juan Quispe', placa: 'abc 123' });
+    expect(hoja).toHaveLength(1);
+    expect(hoja[0]).toMatchObject({
+      estado: ESTADOS.ENTREGADO, transportista: JUAN, transbordo_de: 'Almacen Ate',
+    });
   });
 
   it('con el comprobante de una agencia queda como entrega en agencia', async () => {

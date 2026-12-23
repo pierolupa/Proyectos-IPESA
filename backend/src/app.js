@@ -2428,6 +2428,15 @@ const avisoOcupada = (guia) => ({
     : `La guía ${guia.numero_guia} ya la tiene otro transportista. Avisa al almacén.`,
 });
 
+/** Quién es, según lo que escribió: { nombre } o { error } si falta algo. */
+function quienTercero(cuerpo) {
+  const nombre = tercero.limpio(cuerpo?.nombre, 60);
+  if (nombre.length < 3) return { error: 'Escribe tu nombre.' };
+  const placa = tercero.placaLimpia(cuerpo?.placa);
+  if (!placa) return { error: 'Escribe la placa completa. Por ejemplo: ABC-123.' };
+  return { nombre: tercero.nombreTercero(nombre, placa) };
+}
+
 // Recoger, paso 1: la IA comprueba que sea una guía de IPESA y la lee.
 // Todavía no registra nada: devuelve los datos y el pase para registrarla.
 app.post('/tercero/leer', conTope('leer'), async (req, res, next) => {
@@ -2474,19 +2483,20 @@ app.post('/tercero/guias', async (req, res, next) => {
   try {
     const datos = tercero.leerPase(req.body?.pase);
     if (!datos) return res.status(400).json({ error: 'Vuelve a tomar la foto de la guía.' });
-    const nombre = tercero.limpio(req.body.nombre, 60);
-    if (nombre.length < 3) return res.status(400).json({ error: 'Escribe tu nombre.' });
-    const transportista = tercero.nombreTercero(
-      nombre,
-      tercero.limpio(req.body.placa, 12).toUpperCase(),
-    );
+    const { nombre: transportista, error } = quienTercero(req.body);
+    if (error) return res.status(400).json({ error });
 
     const { situacion, guia } = await situacionTercero(datos.numero_guia);
     if (situacion === 'ocupada') return res.status(409).json(avisoOcupada(guia));
-    // Ya estaba registrada: se queda la que existía.
-    if (situacion === 'suya') return res.json(guiaParaTercero(guia));
-
     const ahora = new Date().toISOString();
+    // Ya estaba registrada: es esa misma fila, a nombre de quien la tiene.
+    if (situacion === 'suya') {
+      if (tercero.pasarA(guia, transportista)) {
+        guia.fecha_actualizacion = ahora;
+        await repo.actualizarGuia(guia._row, guia);
+      }
+      return res.json(guiaParaTercero(guia));
+    }
     if (situacion === 'tomar') {
       // El almacén ya la había escaneado: es esa misma, que ahora lleva él.
       Object.assign(guia, {
@@ -2529,11 +2539,12 @@ app.post('/tercero/guias', async (req, res, next) => {
   }
 });
 
-// Entregar, paso 1: el buscador (o las que recogió con ese celular).
+// Entregar, paso 1: las de su placa (y las que recogió con ese celular), o el
+// buscador.
 app.post('/tercero/pendientes', conTope('buscar'), async (req, res, next) => {
   try {
-    const { buscar, numeros } = req.body || {};
-    const guias = tercero.buscarPendientes(await repo.listarGuias(), { buscar, numeros });
+    const { buscar, numeros, placa } = req.body || {};
+    const guias = tercero.buscarPendientes(await repo.listarGuias(), { buscar, numeros, placa });
     res.json({ guias: guias.map(guiaParaTercero) });
   } catch (err) {
     next(err);
@@ -2569,6 +2580,10 @@ app.post('/tercero/entregar', conTope('entregar'), async (req, res, next) => {
     if (comprobante) {
       Object.assign(guia, comprobante, { tipo_entrega: TIPOS_ENTREGA.AGENCIA });
     }
+    // La buscó por número y estaba con otra placa: queda a nombre de quien
+    // la entregó.
+    const { nombre: quien } = quienTercero(req.body);
+    if (quien) tercero.pasarA(guia, quien);
     guia.foto_entrega_url = guardada.url;
     guia.estado = comprobante ? ESTADOS.FINALIZADO : ESTADOS.ENTREGADO;
     guia.fecha_actualizacion = new Date().toISOString();

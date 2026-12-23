@@ -10,11 +10,29 @@ import '../../theme.dart';
 import '../../widgets/barra_ipesa.dart';
 import 'ayuda_tercero.dart';
 
+/// Quién es el transporte tercero: la placa es lo que junta sus guías.
+typedef QuienTercero = ({String nombre, String placa});
+
+/// Solo letras y números, en mayúsculas.
+String _clavePlaca(String v) =>
+    v.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+
+/// La placa como se escribe ("ABC-123"; las de moto, "1234-AB"), o '' si no
+/// parece una placa.
+String placaLimpia(String v) {
+  final p = _clavePlaca(v);
+  if (!RegExp(r'^(?=.*\d)[A-Z0-9]{5,8}$').hasMatch(p)) return '';
+  if (p.length != 6) return p;
+  final corte = RegExp(r'^\d{4}').hasMatch(p) ? 4 : 3;
+  return '${p.substring(0, corte)}-${p.substring(corte)}';
+}
+
 /// El ambiente del transporte tercero: alguien ajeno a la empresa que se
 /// lleva una, dos o tres guías. Sin cuenta, sin códigos y sin ubicación, y
-/// no ve nada de la operación. Solo dos opciones: recoger (foto de la guía,
-/// que la IA lee) y entregar (busca su guía y la cierra con una foto).
-class TerceroScreen extends StatelessWidget {
+/// no ve nada de la operación. Dice su placa y su nombre (una vez) y tiene
+/// solo dos opciones: recoger (foto de la guía, que la IA lee) y entregar
+/// (ve las de su placa, o busca la suya, y la cierra con una foto).
+class TerceroScreen extends StatefulWidget {
   const TerceroScreen({super.key});
 
   /// Las pruebas los reemplazan (ahí no hay cámara ni galería).
@@ -26,36 +44,212 @@ class TerceroScreen extends StatelessWidget {
       _abrirFoto(ImageSource.gallery);
 
   @override
-  Widget build(BuildContext context) {
-    void ir(Widget pantalla) =>
-        Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => pantalla));
-    return _Marco(
-      hijos: [
-        Text('Transporte tercero', style: Ipesa.titulo(28)),
-        const SizedBox(height: 4),
-        const Text(
-          '¿Qué vas a hacer?',
-          style: TextStyle(fontSize: 18, color: Ipesa.etiqueta),
-        ),
-        const SizedBox(height: 22),
-        _Opcion(
-          icono: Icons.photo_camera,
-          titulo: 'Recoger',
-          detalle: 'Toma foto a la guía que te llevas',
-          onTap: () => ir(const RecogerTercero()),
-        ),
-        const SizedBox(height: 14),
-        _Opcion(
-          icono: Icons.where_to_vote,
-          titulo: 'Entregar',
-          detalle: 'Busca tu guía y ciérrala con una foto',
-          verde: true,
-          onTap: () => ir(const EntregarTercero()),
+  State<TerceroScreen> createState() => _TerceroScreenState();
+}
+
+class _TerceroScreenState extends State<TerceroScreen> {
+  final _nombre = TextEditingController();
+  final _placa = TextEditingController();
+
+  /// null: todavía no dice quién es.
+  QuienTercero? _quien;
+  String? _ocupado = 'Abriendo…';
+  String? _error;
+
+  /// Cuántas tiene por entregar.
+  int _pendientes = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _Memoria.quien().then((q) {
+      if (!mounted) return;
+      _nombre.text = q.nombre;
+      _placa.text = q.placa;
+      setState(() {
+        _quien = q.nombre.isEmpty || q.placa.isEmpty ? null : q;
+        _ocupado = null;
+      });
+      _contar();
+    });
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _placa.dispose();
+    super.dispose();
+  }
+
+  Future<void> _contar() async {
+    final quien = _quien;
+    if (quien == null) return;
+    try {
+      final suyas = await _pendientesDe(
+        context.read<AppState>().api,
+        quien.placa,
+      );
+      if (mounted && _quien == quien) {
+        setState(() => _pendientes = suyas.length);
+      }
+    } catch (_) {
+      // Las ve al entrar a «Entregar».
+    }
+  }
+
+  Future<void> _confirmar() async {
+    final placa = placaLimpia(_placa.text);
+    final nombre = _nombre.text.trim();
+    if (placa.isEmpty) {
+      setState(() => _error = 'Escribe la placa completa. Ej. ABC-123.');
+      return;
+    }
+    if (nombre.length < 3) {
+      setState(() => _error = 'Escribe tu nombre y apellido.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    _placa.text = placa;
+    final quien = (nombre: nombre, placa: placa);
+    await _Memoria.guardarQuien(quien);
+    if (!mounted) return;
+    setState(() {
+      _quien = quien;
+      _pendientes = 0;
+      _error = null;
+    });
+    await _contar();
+  }
+
+  Future<void> _ir(Widget pantalla) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => pantalla));
+    if (mounted) await _contar();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Marco(
+    ocupado: _ocupado,
+    hijos: switch (_quien) {
+      null => _preguntar(),
+      final q => _opciones(q),
+    },
+  );
+
+  List<Widget> _preguntar() => [
+    Text('¿Con qué placa vas?', style: Ipesa.titulo(28)),
+    const SizedBox(height: 4),
+    const Text(
+      'Así te mostramos las guías que tienes pendientes.',
+      style: TextStyle(fontSize: 17, color: Ipesa.etiqueta),
+    ),
+    const SizedBox(height: 20),
+    TextField(
+      controller: _placa,
+      textCapitalization: TextCapitalization.characters,
+      autocorrect: false,
+      textInputAction: TextInputAction.next,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 -]')),
+        LengthLimitingTextInputFormatter(10),
+        TextInputFormatter.withFunction(
+          (_, v) => v.copyWith(text: v.text.toUpperCase()),
         ),
       ],
-    );
-  }
+      style: Ipesa.titulo(24),
+      decoration: const InputDecoration(
+        labelText: 'Placa',
+        hintText: 'ABC-123',
+      ),
+    ),
+    const SizedBox(height: 14),
+    TextField(
+      controller: _nombre,
+      textCapitalization: TextCapitalization.words,
+      autofillHints: const [AutofillHints.name],
+      style: const TextStyle(fontSize: 19),
+      decoration: const InputDecoration(labelText: 'Tu nombre y apellido'),
+      onSubmitted: (_) => _confirmar(),
+    ),
+    _Error(_error),
+    const SizedBox(height: 18),
+    _BotonGrande('Continuar', onTap: _confirmar),
+    const SizedBox(height: 14),
+    const Text(
+      'Este celular lo recuerda para la próxima vez.',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: Ipesa.textoSuave),
+    ),
+  ];
+
+  List<Widget> _opciones(QuienTercero q) => [
+    _Quien(q, onCambiar: () => setState(() => _quien = null)),
+    const SizedBox(height: 20),
+    Text('¿Qué vas a hacer?', style: Ipesa.titulo(28)),
+    const SizedBox(height: 18),
+    _Opcion(
+      icono: Icons.photo_camera,
+      titulo: 'Recoger',
+      detalle: 'Toma foto a la guía que te llevas',
+      onTap: () => _ir(RecogerTercero(quien: q)),
+    ),
+    const SizedBox(height: 14),
+    _Opcion(
+      icono: Icons.where_to_vote,
+      titulo: 'Entregar',
+      detalle: switch (_pendientes) {
+        0 => 'Busca tu guía y ciérrala con una foto',
+        1 => 'Tienes 1 guía pendiente',
+        final n => 'Tienes $n guías pendientes',
+      },
+      verde: true,
+      onTap: () => _ir(EntregarTercero(quien: q)),
+    ),
+  ];
+}
+
+/// Las de su placa y las que recogió con este celular.
+Future<List<GuiaTercero>> _pendientesDe(GuiasApi api, String placa) async =>
+    api.pendientesTercero(placa: placa, numeros: await _Memoria.guias());
+
+/// Con qué placa está trabajando.
+class _Quien extends StatelessWidget {
+  const _Quien(this.quien, {this.onCambiar});
+
+  final QuienTercero quien;
+  final VoidCallback? onCambiar;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 48),
+    padding: const EdgeInsets.only(left: 14),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(left: BorderSide(color: Ipesa.verde, width: 4)),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: quien.placa,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: ' · ${quien.nombre}'),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16),
+          ),
+        ),
+        if (onCambiar case final cambiar?)
+          TextButton(onPressed: cambiar, child: const Text('Cambiar')),
+      ],
+    ),
+  );
 }
 
 Future<Uint8List?> _abrirFoto(ImageSource origen) async {
@@ -78,20 +272,27 @@ abstract final class _Memoria {
   static const _placa = 'tercero_placa';
   static const _guias = 'tercero_guias';
 
-  static Future<(String, String)> quien() async {
+  static Future<QuienTercero> quien() async {
     try {
       final p = await SharedPreferences.getInstance();
-      return (p.getString(_nombre) ?? '', p.getString(_placa) ?? '');
+      return (
+        nombre: p.getString(_nombre) ?? '',
+        placa: placaLimpia(p.getString(_placa) ?? ''),
+      );
     } catch (_) {
-      return ('', '');
+      return (nombre: '', placa: '');
     }
   }
 
-  static Future<void> guardarQuien(String nombre, String placa) async {
+  static Future<void> guardarQuien(QuienTercero q) async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_nombre, nombre);
-      await p.setString(_placa, placa);
+      // Con otra placa es otro carro: las que recogió el anterior no son
+      // suyas. (Sin placa guardada es quien ya usaba la app: siguen.)
+      final antes = placaLimpia(p.getString(_placa) ?? '');
+      if (antes.isNotEmpty && antes != q.placa) await p.remove(_guias);
+      await p.setString(_nombre, q.nombre);
+      await p.setString(_placa, q.placa);
     } catch (_) {
       // Sin almacenamiento, la próxima vez lo escribe de nuevo.
     }
@@ -219,99 +420,49 @@ class _Opcion extends StatelessWidget {
 /// Lo que espera antes de volver a pedirle a la IA cuando está ocupada.
 const _esperasIA = [Duration(seconds: 4), Duration(seconds: 10)];
 
-/// Recoger: su nombre (una vez) y una foto por cada guía. La IA la lee,
-/// confirma con un toque y queda registrada.
-class RecogerTercero extends StatefulWidget {
-  const RecogerTercero({super.key});
+/// Foto de una guía → la IA la lee → "¿Es esta guía?" → queda registrada a
+/// su nombre. Lo usan recoger y, si no encuentra la suya, entregar.
+mixin _RegistraGuia<T extends StatefulWidget> on State<T> {
+  String? ocupado;
+  String? error;
 
-  @override
-  State<RecogerTercero> createState() => _RecogerTerceroState();
-}
-
-class _RecogerTerceroState extends State<RecogerTercero> {
-  final _nombre = TextEditingController();
-  final _placa = TextEditingController();
-  final List<GuiaTercero> _recogidas = [];
-
-  /// Ya dijo quién es: falta la foto.
-  bool _conNombre = false;
-  String? _ocupado = 'Abriendo…';
-  String? _error;
-
+  QuienTercero get quien;
   GuiasApi get _api => context.read<AppState>().api;
 
-  @override
-  void initState() {
-    super.initState();
-    _Memoria.quien().then((q) {
-      if (!mounted) return;
-      _nombre.text = q.$1;
-      _placa.text = q.$2;
-      setState(() {
-        _conNombre = q.$1.isNotEmpty;
-        _ocupado = null;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _nombre.dispose();
-    _placa.dispose();
-    super.dispose();
-  }
-
-  void _confirmarNombre() {
-    final nombre = _nombre.text.trim();
-    if (nombre.length < 3) {
-      setState(() => _error = 'Escribe tu nombre y apellido.');
-      return;
-    }
-    _Memoria.guardarQuien(nombre, _placa.text.trim());
-    setState(() {
-      _conNombre = true;
-      _error = null;
-    });
-  }
-
-  /// Foto → la IA la lee → "¿Es esta guía?" → queda registrada.
-  Future<void> _foto(Future<Uint8List?> Function() abrir) async {
-    setState(() => _error = null);
+  /// La guía registrada; null si no siguió o falló (ver [error]).
+  Future<GuiaTercero?> registrar(
+    Future<Uint8List?> Function() abrir, {
+    required String si,
+  }) async {
+    setState(() => error = null);
     try {
       final foto = await abrir();
-      if (foto == null || !mounted) return;
-      setState(() => _ocupado = 'Leyendo la guía…');
+      if (foto == null || !mounted) return null;
+      setState(() => ocupado = 'Leyendo la guía…');
       final leida = await _leer(foto);
-      if (!mounted) return;
-      setState(() => _ocupado = null);
-      final laLleva = await showModalBottomSheet<bool>(
+      if (!mounted) return null;
+      setState(() => ocupado = null);
+      final esEsta = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (_) => _ConfirmarGuia(guia: leida.guia),
+        builder: (_) => _ConfirmarGuia(guia: leida.guia, si: si),
       );
-      if (!mounted || laLleva == null) return;
-      if (!laLleva) {
-        await _foto(TerceroScreen.tomarFoto);
-        return;
-      }
-      setState(() => _ocupado = 'Registrando…');
+      if (!mounted || esEsta == null) return null;
+      if (!esEsta) return await registrar(TerceroScreen.tomarFoto, si: si);
+      setState(() => ocupado = 'Registrando…');
       final guia = await _api.registrarGuiaTercero(
         leida.pase,
-        nombre: _nombre.text.trim(),
-        placa: _placa.text.trim(),
+        nombre: quien.nombre,
+        placa: quien.placa,
       );
       await _Memoria.recogio(guia.numero);
-      if (!mounted) return;
-      setState(() {
-        _recogidas
-          ..removeWhere((g) => g.numero == guia.numero)
-          ..add(guia);
-      });
+      return guia;
     } catch (e) {
-      if (mounted) setState(() => _error = _mensaje(e));
+      if (mounted) setState(() => error = _mensaje(e));
+      return null;
     } finally {
-      if (mounted) setState(() => _ocupado = null);
+      if (mounted) setState(() => ocupado = null);
     }
   }
 
@@ -325,37 +476,44 @@ class _RecogerTerceroState extends State<RecogerTercero> {
       await Future<void>.delayed(_esperasIA[intento]);
     }
   }
+}
+
+/// Recoger: una foto por cada guía. La IA la lee, confirma con un toque y
+/// queda registrada.
+class RecogerTercero extends StatefulWidget {
+  const RecogerTercero({super.key, required this.quien});
+
+  final QuienTercero quien;
+
+  @override
+  State<RecogerTercero> createState() => _RecogerTerceroState();
+}
+
+class _RecogerTerceroState extends State<RecogerTercero> with _RegistraGuia {
+  final List<GuiaTercero> _recogidas = [];
+
+  @override
+  QuienTercero get quien => widget.quien;
+
+  Future<void> _foto(Future<Uint8List?> Function() abrir) async {
+    final guia = await registrar(abrir, si: 'Sí, la llevo');
+    if (guia == null || !mounted) return;
+    setState(() {
+      _recogidas
+        ..removeWhere((g) => g.numero == guia.numero)
+        ..add(guia);
+    });
+  }
 
   @override
   Widget build(BuildContext context) =>
-      _Marco(ocupado: _ocupado, hijos: _conNombre ? _fotos() : _quien());
-
-  List<Widget> _quien() => [
-    Text('¿Quién lleva la mercadería?', style: Ipesa.titulo(26)),
-    const SizedBox(height: 20),
-    TextField(
-      controller: _nombre,
-      textCapitalization: TextCapitalization.words,
-      autofillHints: const [AutofillHints.name],
-      style: const TextStyle(fontSize: 19),
-      decoration: const InputDecoration(labelText: 'Tu nombre y apellido'),
-    ),
-    const SizedBox(height: 14),
-    TextField(
-      controller: _placa,
-      textCapitalization: TextCapitalization.characters,
-      style: const TextStyle(fontSize: 19),
-      decoration: const InputDecoration(labelText: 'Placa (si la sabes)'),
-      onSubmitted: (_) => _confirmarNombre(),
-    ),
-    _Error(_error),
-    const SizedBox(height: 18),
-    _BotonGrande('Continuar', onTap: _confirmarNombre),
-  ];
+      _Marco(ocupado: ocupado, hijos: _fotos());
 
   List<Widget> _fotos() {
     final nada = _recogidas.isEmpty;
     return [
+      _Quien(quien),
+      const SizedBox(height: 20),
       Text(switch (_recogidas.length) {
         0 => 'Toma foto a la guía',
         1 => 'Llevas 1 guía',
@@ -369,7 +527,7 @@ class _RecogerTerceroState extends State<RecogerTercero> {
                   '«Entregar».',
         style: const TextStyle(fontSize: 17, color: Ipesa.etiqueta),
       ),
-      _Error(_error),
+      _Error(error),
       const SizedBox(height: 20),
       for (final g in _recogidas) ...[
         _TarjetaGuia(guia: g, lista: true),
@@ -389,53 +547,37 @@ class _RecogerTerceroState extends State<RecogerTercero> {
           suave: true,
           onTap: () => _foto(TerceroScreen.elegirFoto),
         ),
-        const SizedBox(height: 22),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                [
-                  _nombre.text.trim(),
-                  _placa.text.trim().toUpperCase(),
-                ].where((t) => t.isNotEmpty).join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Ipesa.textoSuave),
-              ),
-            ),
-            TextButton(
-              onPressed: () => setState(() => _conNombre = false),
-              child: const Text('Cambiar'),
-            ),
-          ],
-        ),
       ] else
         _BotonGrande('Terminar', onTap: () => Navigator.of(context).pop()),
     ];
   }
 }
 
-/// Entregar: las que recogió con este celular y un buscador por número; solo
-/// salen las pendientes de terceros.
+/// Entregar: las que tiene su placa y un buscador por número (solo salen las
+/// pendientes de terceros). Si no la encuentra, la sube y la cierra ahí
+/// mismo; el servidor las junta si el número ya existía.
 class EntregarTercero extends StatefulWidget {
-  const EntregarTercero({super.key});
+  const EntregarTercero({super.key, required this.quien});
+
+  final QuienTercero quien;
 
   @override
   State<EntregarTercero> createState() => _EntregarTerceroState();
 }
 
-class _EntregarTerceroState extends State<EntregarTercero> {
+class _EntregarTerceroState extends State<EntregarTercero> with _RegistraGuia {
   final _campo = TextEditingController();
-  List<GuiaTercero> _mias = [];
+
+  /// null: cargando.
+  List<GuiaTercero>? _mias;
 
   /// Lo que encontró la última búsqueda (null: todavía no busca).
   List<GuiaTercero>? _encontradas;
   bool _buscando = false;
-  String? _error;
   int _turno = 0;
 
-  GuiasApi get _api => context.read<AppState>().api;
+  @override
+  QuienTercero get quien => widget.quien;
 
   @override
   void initState() {
@@ -450,13 +592,16 @@ class _EntregarTerceroState extends State<EntregarTercero> {
   }
 
   Future<void> _cargarMias() async {
-    final numeros = await _Memoria.guias();
-    if (numeros.isEmpty || !mounted) return;
     try {
-      final mias = await _api.pendientesTercero(numeros: numeros);
+      final mias = await _pendientesDe(_api, quien.placa);
       if (mounted) setState(() => _mias = mias);
-    } catch (_) {
+    } catch (e) {
       // Igual puede buscarla por número.
+      if (!mounted) return;
+      setState(() {
+        _mias = const [];
+        error = _mensaje(e);
+      });
     }
   }
 
@@ -467,13 +612,13 @@ class _EntregarTerceroState extends State<EntregarTercero> {
       setState(() {
         _encontradas = null;
         _buscando = false;
-        _error = null;
+        error = null;
       });
       return;
     }
     setState(() {
       _buscando = true;
-      _error = null;
+      error = null;
     });
     // Espera a que termine de escribir.
     await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -484,26 +629,50 @@ class _EntregarTerceroState extends State<EntregarTercero> {
       setState(() => _encontradas = r);
     } catch (e) {
       if (!mounted || turno != _turno) return;
-      setState(() => _error = _mensaje(e));
+      setState(() => error = _mensaje(e));
     } finally {
       if (mounted && turno == _turno) setState(() => _buscando = false);
     }
   }
 
-  Future<void> _abrir(GuiaTercero guia) async {
+  /// No la encontró: le toma foto a la guía y pasa de frente a cerrarla.
+  Future<void> _subir(Future<Uint8List?> Function() abrir) async {
+    FocusScope.of(context).unfocus();
+    final guia = await registrar(abrir, si: 'Sí, es esta');
+    if (guia == null || !mounted) return;
+    // Si no termina de cerrarla, queda en su lista.
+    setState(() {
+      _mias = [
+        guia,
+        for (final g in _mias ?? const <GuiaTercero>[])
+          if (g.numero != guia.numero) g,
+      ];
+      _encontradas = null;
+      _campo.clear();
+    });
+    await _abrir(guia, recienSubida: true);
+  }
+
+  Future<void> _abrir(GuiaTercero guia, {bool recienSubida = false}) async {
     FocusScope.of(context).unfocus();
     final entregada = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _EntregarGuia(
           guia: guia,
-          enviar: (foto) => _api.entregarTercero(guia.numero, foto),
+          recienSubida: recienSubida,
+          enviar: (foto) => _api.entregarTercero(
+            guia.numero,
+            foto,
+            nombre: quien.nombre,
+            placa: quien.placa,
+          ),
         ),
       ),
     );
     if (entregada != true || !mounted) return;
     setState(() {
       _mias = [
-        for (final g in _mias)
+        for (final g in _mias ?? const <GuiaTercero>[])
           if (g.numero != guia.numero) g,
       ];
       _encontradas = null;
@@ -513,23 +682,40 @@ class _EntregarTerceroState extends State<EntregarTercero> {
 
   @override
   Widget build(BuildContext context) {
+    final mias = _mias;
     final encontradas = _encontradas;
+    final lista = encontradas ?? mias ?? const <GuiaTercero>[];
     return _Marco(
       entregando: true,
+      ocupado: ocupado ?? (mias == null ? 'Buscando tus guías…' : null),
       hijos: [
-        Text('Busca tu guía', style: Ipesa.titulo(28)),
+        _Quien(quien),
+        const SizedBox(height: 20),
+        Text(switch (encontradas != null ? 0 : mias?.length ?? 0) {
+          0 => 'Busca tu guía',
+          1 => 'Tienes 1 guía',
+          final n => 'Tienes $n guías',
+        }, style: Ipesa.titulo(28)),
         const SizedBox(height: 4),
-        const Text(
-          'Escribe los últimos números de la guía o de la entrega.',
-          style: TextStyle(fontSize: 17, color: Ipesa.etiqueta),
+        Text(
+          lista.isNotEmpty
+              ? 'Toca la que vas a entregar.'
+              : 'Escribe los últimos números de la guía o de la entrega.',
+          style: const TextStyle(fontSize: 17, color: Ipesa.etiqueta),
         ),
         const SizedBox(height: 18),
         TextField(
           controller: _campo,
           keyboardType: TextInputType.number,
-          style: Ipesa.titulo(24),
+          style: Ipesa.titulo(22),
           decoration: InputDecoration(
-            hintText: 'Ej. 100123',
+            hintText: 'Buscar por número',
+            hintStyle: const TextStyle(
+              fontFamily: Ipesa.fuenteTexto,
+              fontSize: 18,
+              fontWeight: FontWeight.w400,
+              color: Ipesa.textoSuave,
+            ),
             prefixIcon: const Icon(Icons.search, size: 30, color: Ipesa.negro),
             suffixIcon: _buscando
                 ? const Padding(
@@ -544,30 +730,65 @@ class _EntregarTerceroState extends State<EntregarTercero> {
           ),
           onChanged: _buscar,
         ),
-        _Error(_error),
-        const SizedBox(height: 20),
-        if (encontradas != null) ...[
-          if (encontradas.isEmpty)
-            const Text(
-              'No hay una guía pendiente con esos números. Revísalos o llama '
-              'al almacén.',
-              style: TextStyle(fontSize: 17),
-            ),
-          for (final g in encontradas) ...[
-            _TarjetaGuia(guia: g, onEntregar: () => _abrir(g)),
-            const SizedBox(height: 10),
-          ],
-        ] else if (_mias.isNotEmpty) ...[
-          Text('Las que recogiste', style: Ipesa.titulo(18)),
+        _Error(error),
+        const SizedBox(height: 16),
+        for (final g in lista) ...[
+          _TarjetaGuia(guia: g, onEntregar: () => _abrir(g)),
           const SizedBox(height: 10),
-          for (final g in _mias) ...[
-            _TarjetaGuia(guia: g, onEntregar: () => _abrir(g)),
-            const SizedBox(height: 10),
-          ],
         ],
+        if (lista.isEmpty && !_buscando)
+          _NoEsta(busco: encontradas != null, onSubir: _subir),
       ],
     );
   }
+}
+
+/// No tiene guías con su placa o no la encontró: la sube y la cierra.
+class _NoEsta extends StatelessWidget {
+  const _NoEsta({required this.busco, required this.onSubir});
+
+  final bool busco;
+  final void Function(Future<Uint8List?> Function() abrir) onSubir;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            busco
+                ? 'No encontramos esa guía'
+                : 'No hay guías pendientes con tu placa',
+            style: Ipesa.titulo(19),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            busco
+                ? 'Revisa el número. Si está bien, sube la guía y la cierras '
+                      'ahora.'
+                : 'Búscala por su número. Si no sale, sube la guía y la '
+                      'cierras ahora.',
+            style: const TextStyle(fontSize: 16, height: 1.35),
+          ),
+          const SizedBox(height: 16),
+          _BotonGrande(
+            'Subir la guía',
+            icono: Icons.photo_camera,
+            onTap: () => onSubir(TerceroScreen.tomarFoto),
+          ),
+          const SizedBox(height: 10),
+          _BotonGrande(
+            'Ya tengo la foto',
+            icono: Icons.photo_library_outlined,
+            suave: true,
+            onTap: () => onSubir(TerceroScreen.elegirFoto),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Ocupado extends StatelessWidget {
@@ -759,11 +980,14 @@ class _TarjetaGuia extends StatelessWidget {
   );
 }
 
-/// Lo que leyó la IA: true si se la lleva, false para tomar otra foto.
+/// Lo que leyó la IA: true si es esa, false para tomar otra foto.
 class _ConfirmarGuia extends StatelessWidget {
-  const _ConfirmarGuia({required this.guia});
+  const _ConfirmarGuia({required this.guia, required this.si});
 
   final GuiaTercero guia;
+
+  /// El botón para seguir.
+  final String si;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -796,10 +1020,7 @@ class _ConfirmarGuia extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 24),
-        _BotonGrande(
-          'Sí, la llevo',
-          onTap: () => Navigator.of(context).pop(true),
-        ),
+        _BotonGrande(si, onTap: () => Navigator.of(context).pop(true)),
         const SizedBox(height: 10),
         _BotonGrande(
           'Tomar otra foto',
@@ -813,9 +1034,16 @@ class _ConfirmarGuia extends StatelessWidget {
 
 /// Cerrar una guía: la foto que tenga (guía firmada o comprobante) y listo.
 class _EntregarGuia extends StatefulWidget {
-  const _EntregarGuia({required this.guia, required this.enviar});
+  const _EntregarGuia({
+    required this.guia,
+    required this.enviar,
+    this.recienSubida = false,
+  });
 
   final GuiaTercero guia;
+
+  /// Acaba de subir la guía: falta la segunda foto.
+  final bool recienSubida;
   final Future<void> Function(Uint8List foto) enviar;
 
   @override
@@ -876,6 +1104,16 @@ class _EntregarGuiaState extends State<_EntregarGuia> {
   );
 
   List<Widget> _pedirFoto() => [
+    if (widget.recienSubida) ...[
+      const Row(
+        children: [
+          _Paso('1 · Guía', listo: true),
+          SizedBox(width: 8),
+          _Paso('2 · Entrega'),
+        ],
+      ),
+      const SizedBox(height: 20),
+    ],
     Text(widget.guia.numero, style: Ipesa.titulo(30)),
     const SizedBox(height: 2),
     Text(widget.guia.destinatario, style: const TextStyle(fontSize: 18)),
@@ -900,9 +1138,10 @@ class _EntregarGuiaState extends State<_EntregarGuia> {
         onTap: () => _abrir(TerceroScreen.tomarFoto),
       ),
     ] else ...[
-      const Text(
-        'Toma foto a la guía firmada o al comprobante, lo que tengas.',
-        style: TextStyle(fontSize: 19, height: 1.35),
+      Text(
+        '${widget.recienSubida ? 'Ahora toma' : 'Toma'} foto a la guía firmada '
+        'o al comprobante, lo que tengas.',
+        style: const TextStyle(fontSize: 19, height: 1.35),
       ),
       const SizedBox(height: 20),
       _BotonGrande(
@@ -944,4 +1183,42 @@ class _EntregarGuiaState extends State<_EntregarGuia> {
     const SizedBox(height: 30),
     _BotonGrande('Continuar', onTap: () => Navigator.of(context).pop(true)),
   ];
+}
+
+/// Los dos pasos de quien sube la guía al entregarla.
+class _Paso extends StatelessWidget {
+  const _Paso(this.texto, {this.listo = false});
+
+  final String texto;
+  final bool listo;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: listo ? Ipesa.segmento : Ipesa.negro,
+        borderRadius: BorderRadius.circular(Ipesa.radio),
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: listo ? Ipesa.textoSuave : Colors.white,
+              ),
+            ),
+          ),
+          if (listo) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.check, size: 18, color: Ipesa.verdeTexto),
+          ],
+        ],
+      ),
+    ),
+  );
 }

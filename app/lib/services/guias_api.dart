@@ -604,13 +604,16 @@ class GuiasApi {
   );
 
   /// Las pendientes de terceros cuyo número tiene los dígitos de [buscar]
-  /// (4 o más); sin buscar, las de [numeros] que sigan pendientes.
+  /// (4 o más); sin buscar, las de su [placa] y las de [numeros] que sigan
+  /// pendientes.
   Future<List<GuiaTercero>> pendientesTercero({
     String buscar = '',
+    String placa = '',
     List<String> numeros = const [],
   }) async {
     final json = await _tercero('pendientes', {
       'buscar': buscar,
+      'placa': placa,
       'numeros': numeros,
     });
     return [
@@ -619,9 +622,19 @@ class GuiasApi {
     ];
   }
 
-  /// Cierra una guía con la foto que tenga.
-  Future<void> entregarTercero(String numero, Uint8List foto) =>
-      _tercero('entregar', {'numeroGuia': numero, 'foto': _fotoJson(foto)});
+  /// Cierra una guía con la foto que tenga; queda a nombre de quien la
+  /// entrega.
+  Future<void> entregarTercero(
+    String numero,
+    Uint8List foto, {
+    required String nombre,
+    required String placa,
+  }) => _tercero('entregar', {
+    'numeroGuia': numero,
+    'foto': _fotoJson(foto),
+    'nombre': nombre,
+    'placa': placa,
+  });
 
   /// Entrega inteligente: lee el número de guía de una foto de entrega (y
   /// el comprobante de agencia, si viene pegado). La IA lo compara con

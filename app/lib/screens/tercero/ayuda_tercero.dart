@@ -29,10 +29,15 @@ class AyudaTercero extends StatelessWidget {
             'Al recoger',
             abierto: !entregando,
             pasos: const [
-              (_Dibujo.boton, 'Toca «Recoger» y escribe tu nombre.'),
+              (_Dibujo.placa, 'Escribe la placa de tu carro y tu nombre.'),
+              (_Dibujo.boton, 'Toca «Recoger».'),
               (_Dibujo.guia, 'Pon la guía sobre una mesa, con buena luz.'),
               (_Dibujo.foto, 'Toma la foto. Que se vea la hoja completa.'),
-              (_Dibujo.listo, 'Revisa el número y toca «Sí, la llevo».'),
+              (
+                _Dibujo.listo,
+                'Revisa el número y toca «Sí, la llevo». Una foto por cada '
+                    'guía.',
+              ),
             ],
           ),
           _Tema(
@@ -41,8 +46,9 @@ class AyudaTercero extends StatelessWidget {
             pasos: const [
               (_Dibujo.firma, 'El cliente firma o sella la guía.'),
               (
-                _Dibujo.buscar,
-                'Toca «Entregar» y escribe los últimos números de tu guía.',
+                _Dibujo.lista,
+                'Toca «Entregar»: salen las guías de tu placa. Toca «Entregar '
+                    'esta» en la tuya.',
               ),
               (
                 _Dibujo.foto,
@@ -50,6 +56,19 @@ class AyudaTercero extends StatelessWidget {
                     'agencia.',
               ),
               (_Dibujo.listo, 'Toca «Entregar» y listo.'),
+            ],
+          ),
+          _Tema(
+            'Si no encuentras tu guía',
+            abierto: entregando,
+            pasos: const [
+              (_Dibujo.buscar, 'Escribe los últimos números de la guía.'),
+              (_Dibujo.guia, 'Si no sale, toca «Subir la guía» y tómale foto.'),
+              (
+                _Dibujo.foto,
+                'Después toma la foto de la guía firmada o del comprobante.',
+              ),
+              (_Dibujo.listo, 'Toca «Entregar» y queda cerrada.'),
             ],
           ),
           const _Tema(
@@ -60,7 +79,7 @@ class AyudaTercero extends StatelessWidget {
             ],
           ),
           const _Tema(
-            'Si no encuentras tu guía o el cliente no recibe',
+            'Si el cliente no recibe o te sale un aviso',
             pasos: [
               (
                 _Dibujo.llamar,
@@ -114,7 +133,18 @@ class _Tema extends StatelessWidget {
   );
 }
 
-enum _Dibujo { boton, buscar, guia, foto, listo, firma, luz, llamar }
+enum _Dibujo {
+  placa,
+  boton,
+  lista,
+  buscar,
+  guia,
+  foto,
+  listo,
+  firma,
+  luz,
+  llamar,
+}
 
 class _Cuadro extends StatelessWidget {
   const _Cuadro(this.dibujo);
@@ -186,6 +216,22 @@ class _PintorDibujo extends CustomPainter {
   void paint(Canvas c, Size size) {
     c.scale(size.width / 104, size.height / 92);
     switch (dibujo) {
+      case _Dibujo.placa:
+        c.drawRRect(_caja(12, 26, 80, 40, 5), _blanco);
+        c.drawRRect(_caja(12, 26, 80, 40, 5), _linea(Ipesa.negro, 3));
+        c.drawRect(const Rect.fromLTWH(16, 30, 72, 7), _verde);
+        final letras = TextPainter(
+          text: TextSpan(text: 'ABC-123', style: Ipesa.titulo(15)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        letras.paint(c, Offset(52 - letras.width / 2, 50 - letras.height / 2));
+      case _Dibujo.lista:
+        _celular(c, 31, 8, 42, 76);
+        for (final y in [20.0, 38.0, 56.0]) {
+          c.drawRRect(_caja(37, y, 30, 14, 2), _linea(Ipesa.negro, 1.4));
+          c.drawRect(Rect.fromLTWH(40, y + 3, 14, 2.4), _negro);
+          c.drawRRect(_caja(40, y + 7.5, 24, 4, 1), _verde);
+        }
       case _Dibujo.boton:
         _celular(c, 31, 8, 42, 76);
         c.drawRRect(_caja(38, 26, 28, 13, 2), _verde);

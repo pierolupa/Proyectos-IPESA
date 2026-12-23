@@ -5,22 +5,25 @@
  * - Recoger: fotografía la guía. La IA comprueba que sea una guía de
  *   remisión de IPESA y la lee; queda como tarea "en ruta" a nombre de
  *   "Tercero · Juan Quispe · ABC-123".
- * - Entregar: busca su guía por los números (solo salen las pendientes de
- *   terceros) y la cierra con una foto.
+ * - Entregar: con su placa ve las que tiene pendientes, o busca la guía por
+ *   los números (solo salen las pendientes de terceros), y la cierra con una
+ *   foto. Si no la encuentra, le toma foto y la cierra ahí mismo: si el
+ *   número ya existía, es esa misma fila y pasa a nombre de quien la entrega.
  *
  * Como cualquiera puede entrar: solo se registra lo que la IA leyó en este
- * servidor (el "pase"), no se puede listar todo sin escribir números, y cada
+ * servidor (el "pase"), no se puede listar todo sin placa ni números, y cada
  * conexión tiene un tope de pedidos por hora.
  */
 const crypto = require('crypto');
 const auth = require('./auth');
-const { ESTADOS, ESTADOS_CERRADOS, ESTADOS_FINALES } = require('./columns');
+const { ESTADOS, ESTADOS_CERRADOS, ESTADOS_FINALES, TRANSBORDO } = require('./columns');
 const { claveGuia } = require('./ocrAgente');
 
 const PREFIJO = 'Tercero · ';
 const PASE_MS = 30 * 60 * 1000;
 const MIN_DIGITOS = 4;
 const MAX_RESULTADOS = 8;
+const MAX_PLACA = 50;
 const HORA_MS = 60 * 60 * 1000;
 const TOPES = { leer: 40, buscar: 300, entregar: 40 };
 
@@ -36,9 +39,43 @@ function limpio(valor, maximo) {
   return typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim().slice(0, maximo) : '';
 }
 
+/** Solo letras y números: "abc 123" y "ABC-123" son la misma placa. */
+const clavePlaca = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/**
+ * La placa como se escribe ("ABC-123"; las de moto, "1234-AB"), o '' si no
+ * parece una placa.
+ */
+function placaLimpia(valor) {
+  const p = typeof valor === 'string' ? clavePlaca(valor) : '';
+  if (!/^(?=.*\d)[A-Z0-9]{5,8}$/.test(p)) return '';
+  if (p.length !== 6) return p;
+  const corte = /^\d{4}/.test(p) ? 4 : 3;
+  return `${p.slice(0, corte)}-${p.slice(corte)}`;
+}
+
 /** "Tercero · Juan Quispe · ABC-123": así sale en la app, como transportista. */
 function nombreTercero(nombre, placa) {
-  return PREFIJO + [nombre, placa].filter(Boolean).join(' · ');
+  return PREFIJO + [nombre.replace(/·/g, ' ').trim(), placa].filter(Boolean).join(' · ');
+}
+
+/** La placa de quien lleva la guía ('' si no la dio). */
+const placaDe = (g) => (esDeTercero(g)
+  ? clavePlaca(texto(g.transportista).slice(PREFIJO.length).split(' · ')[1])
+  : '');
+
+/**
+ * La guía pasa a [quien], el tercero que la tiene ahora. Con la misma placa
+ * no cambia nada; si no, queda anotado de quién venía.
+ */
+function pasarA(guia, quien) {
+  if (clavePlaca(placaDe(guia)) === clavePlaca(placaDe({ transportista: quien }))) return false;
+  // Si antes la despachó un almacén, ese dato se conserva.
+  if (!texto(guia.transbordo_de)) guia.transbordo_de = guia.transportista;
+  guia.transbordo_estado = TRANSBORDO.ACEPTADO;
+  guia.transbordo_a = '';
+  guia.transportista = quien;
+  return true;
 }
 
 /** "T001-0100123" → tal cual, si tiene forma de número de guía; si no, ''. */
@@ -105,10 +142,11 @@ const pendientesDeTerceros = (guias) =>
 
 /**
  * Las pendientes de terceros cuyo número de guía o de entrega tiene los
- * dígitos de [buscar] (desde MIN_DIGITOS), y las de [numeros]: las que se
- * recogieron con ese mismo celular.
+ * dígitos de [buscar] (desde MIN_DIGITOS), sean de la placa que sean. Sin
+ * buscar: las de su [placa] y las de [numeros] (las que se recogieron con
+ * ese mismo celular).
  */
-function buscarPendientes(guias, { buscar, numeros } = {}) {
+function buscarPendientes(guias, { buscar, numeros, placa } = {}) {
   const pendientes = pendientesDeTerceros(guias);
   const d = digitos(buscar);
   if (texto(buscar)) {
@@ -118,7 +156,10 @@ function buscarPendientes(guias, { buscar, numeros } = {}) {
       .slice(0, MAX_RESULTADOS);
   }
   const propias = new Set((Array.isArray(numeros) ? numeros : []).slice(0, 20).map(claveGuia));
-  return pendientes.filter((g) => propias.has(claveGuia(g.numero_guia)));
+  const suya = clavePlaca(placaLimpia(placa));
+  return pendientes
+    .filter((g) => (suya && placaDe(g) === suya) || propias.has(claveGuia(g.numero_guia)))
+    .slice(0, MAX_PLACA);
 }
 
 const pedidos = new Map(); // "leer|ip" → { n, desde }
@@ -145,6 +186,8 @@ module.exports = {
   esDeTercero,
   limpio,
   nombreTercero,
+  placaLimpia,
+  pasarA,
   numeroLimpio,
   crearPase,
   leerPase,
