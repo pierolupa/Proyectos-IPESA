@@ -137,7 +137,7 @@ void main() {
     expect(find.text('Recepcionar guías'), findsNothing);
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
-    expect(find.text('Almacenero'), findsOneWidget);
+    expect(find.textContaining('Almacenero'), findsOneWidget);
     // Despacho Corte ya no está.
     expect(find.text('Despacho Corte'), findsNothing);
     await tester.tap(find.text('Recepcionar guías'));
@@ -150,7 +150,7 @@ void main() {
     await mostrar(tester, app, const TaskListScreen());
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
-    expect(find.text('Transportista'), findsOneWidget);
+    expect(find.textContaining('· Transportista'), findsOneWidget);
     expect(find.text('Entrega inteligente'), findsOneWidget);
     expect(find.text('Recepcionar guías'), findsNothing);
   });

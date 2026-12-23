@@ -9,7 +9,6 @@ import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/invitacion_recordatorio.dart';
-import '../../widgets/marca_rpa.dart';
 import '../../widgets/acciones_tarea.dart';
 import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/carrusel_marcas.dart';
@@ -463,50 +462,7 @@ class _MenuTransportista extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: Ipesa.negro,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.local_shipping_rounded,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nombre,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Ipesa.titulo(18, color: Colors.white),
-                          ),
-                          Text(
-                            onRecepcionar == null
-                                ? 'Transportista'
-                                : 'Almacenero',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Ipesa.suaveSobreNegro,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: MarcaRpa(tamano: 40, conEslogan: true),
-          ),
+          const CabeceraMenu(),
           const SizedBox(height: 8),
           if (onRecepcionar case final recepcionar?)
             opcion(
@@ -529,15 +485,10 @@ class _MenuTransportista extends StatelessWidget {
             onRastrear,
           ),
           const Spacer(),
-          const Divider(height: 1),
-          SafeArea(
-            top: false,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              leading: const Icon(Icons.logout, color: Ipesa.textoSuave),
-              title: const Text('Cerrar sesión'),
-              onTap: cerrarY(onCerrarSesion),
-            ),
+          PieMenu(
+            nombre: nombre,
+            cargo: onRecepcionar == null ? 'Transportista' : 'Almacenero',
+            onCerrarSesion: cerrarY(onCerrarSesion),
           ),
         ],
       ),

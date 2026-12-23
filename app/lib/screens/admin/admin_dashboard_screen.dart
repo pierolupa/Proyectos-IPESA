@@ -14,6 +14,7 @@ import '../../theme.dart';
 import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
 import '../../widgets/avisos_novedades.dart';
+import '../../widgets/barra_ipesa.dart';
 import '../../widgets/carrusel_marcas.dart';
 import '../../widgets/custodia.dart';
 import '../../widgets/estado_badge.dart';
@@ -155,11 +156,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 titulo: _titulos[_pestana],
                 novedades: _novedades,
                 onNovedades: _abrirNovedades,
-                onMenu: ancha
-                    ? () => _scaffold.currentState?.openDrawer()
-                    : null,
+                onMenu: () => _scaffold.currentState?.openDrawer(),
                 onRastrear: _abrirRastreo,
-                onCerrarSesion: ancha ? null : _cerrarSesion,
               ),
               // Trayendo guías de fechas más antiguas que las cargadas.
               Selector<AppState, bool>(
@@ -196,27 +194,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onVerTodas: _abrirNovedades,
             child: Scaffold(
               key: _scaffold,
-              // En computadora las secciones van en el menú ☰, para que el
-              // contenido use todo el ancho.
-              drawer: ancha
-                  ? _MenuAdmin(
-                      subAdmin: subAdmin,
-                      seleccionado: _pestana,
-                      onSeleccion: (i) => setState(() => _pestana = i),
-                      onArchivo: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ArchivoScreen(),
-                        ),
-                      ),
-                      onRegularizacion: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const RegularizacionScreen(),
-                        ),
-                      ),
-                      onMigrarFotos: () => mostrarMigrarFotos(context),
-                      onCerrarSesion: _cerrarSesion,
-                    )
-                  : null,
+              // Las secciones van en el menú ☰, para que el contenido use
+              // toda la pantalla.
+              drawer: _MenuAdmin(
+                subAdmin: subAdmin,
+                seleccionado: _pestana,
+                onSeleccion: (i) => setState(() => _pestana = i),
+                onArchivo: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ArchivoScreen()),
+                ),
+                onRegularizacion: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const RegularizacionScreen(),
+                  ),
+                ),
+                onMigrarFotos: () => mostrarMigrarFotos(context),
+                onCerrarSesion: _cerrarSesion,
+              ),
               floatingActionButton: _pestana == 3 && !subAdmin
                   ? FloatingActionButton.extended(
                       onPressed: () => Navigator.of(context).push(
@@ -228,26 +222,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       label: const Text('Nueva sucursal'),
                     )
                   : null,
-              bottomNavigationBar: ancha
-                  ? null
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const BandaMarcas(),
-                        NavigationBar(
-                          selectedIndex: _pestana,
-                          onDestinationSelected: (i) =>
-                              setState(() => _pestana = i),
-                          destinations: [
-                            for (final (icono, etiqueta) in _secciones)
-                              NavigationDestination(
-                                icon: Icon(icono),
-                                label: etiqueta,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
+              bottomNavigationBar: ancha ? null : const BandaMarcas(),
               body: SafeArea(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -296,12 +271,9 @@ const _secciones = [
   (Icons.campaign_outlined, 'Comunicados'),
 ];
 
-/// Menú lateral del administrador en computadora (se abre con ☰ en la
-/// cabecera y se esconde al elegir una opción).
+/// Menú lateral del administrador (se abre con ☰ en la cabecera y se
+/// esconde al elegir una opción).
 class _MenuAdmin extends StatelessWidget {
-  static const _fondoActivo = Ipesa.verdeClaro;
-  static const _iconoGris = Color(0xFF5B6B70);
-
   const _MenuAdmin({
     required this.subAdmin,
     required this.seleccionado,
@@ -335,27 +307,25 @@ class _MenuAdmin extends StatelessWidget {
     }) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
-        color: activo ? _fondoActivo : Colors.transparent,
+        color: activo ? Ipesa.fondo : Colors.transparent,
         borderRadius: BorderRadius.circular(Ipesa.radio),
         child: ListTile(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Ipesa.radio),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          minLeadingWidth: 22,
-          leading: Icon(
-            icono,
-            size: 22,
-            color: activo ? Ipesa.negro : _iconoGris,
-          ),
-          title: Text(
-            etiqueta,
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: activo ? FontWeight.w700 : FontWeight.w600,
-              color: activo ? Ipesa.negro : Ipesa.texto,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          // El ícono en su cuadro verde, como en el menú de los
+          // transportistas; el de la sección abierta, en negro.
+          leading: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: activo ? Ipesa.negro : Ipesa.verdeClaro,
+              borderRadius: BorderRadius.circular(Ipesa.radio),
             ),
+            child: Icon(icono, color: activo ? Ipesa.verde : Ipesa.negro),
           ),
+          title: Text(etiqueta, style: Ipesa.titulo(16, color: Ipesa.texto)),
           onTap: cerrarY(onTap),
         ),
       ),
@@ -363,74 +333,51 @@ class _MenuAdmin extends StatelessWidget {
 
     return Drawer(
       backgroundColor: Colors.white,
-      width: 280,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: Ipesa.negro,
-            padding: const EdgeInsets.fromLTRB(24, 28, 20, 22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const CabeceraMenu(),
+          // En un celular bajo no entran todas: se desliza.
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 12),
               children: [
-                const MarcaRpa(tamano: 44, claro: true, conEslogan: true),
-                const SizedBox(height: 14),
-                Image.asset(
-                  'assets/brand/ipesa_blanco.png',
-                  width: 60,
-                  semanticLabel: 'IPESA',
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  subAdmin
-                      ? 'Sub administrador · '
-                            '${context.read<AppState>().transportistaActual}'
-                      : 'Administrador',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Ipesa.suaveSobreNegro,
+                for (final (i, (icono, etiqueta)) in _secciones.indexed)
+                  opcion(
+                    icono,
+                    etiqueta,
+                    () => onSeleccion(i),
+                    activo: i == seleccionado,
                   ),
-                ),
+                if (!subAdmin) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    child: Divider(height: 1),
+                  ),
+                  opcion(
+                    Icons.inventory_2_outlined,
+                    'Archivo de guías',
+                    onArchivo,
+                  ),
+                  opcion(
+                    Icons.fact_check_outlined,
+                    'Regularización',
+                    onRegularizacion,
+                  ),
+                  opcion(
+                    Icons.drive_folder_upload_outlined,
+                    'Pasar fotos a Drive',
+                    onMigrarFotos,
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          for (final (i, (icono, etiqueta)) in _secciones.indexed)
-            opcion(
-              icono,
-              etiqueta,
-              () => onSeleccion(i),
-              activo: i == seleccionado,
-            ),
-          if (!subAdmin) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Divider(height: 1),
-            ),
-            opcion(Icons.inventory_2_outlined, 'Archivo de guías', onArchivo),
-            opcion(
-              Icons.fact_check_outlined,
-              'Regularización',
-              onRegularizacion,
-            ),
-            opcion(
-              Icons.drive_folder_upload_outlined,
-              'Pasar fotos a Drive',
-              onMigrarFotos,
-            ),
-          ],
-          const Spacer(),
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 26),
-            leading: const Icon(Icons.logout_sharp, color: Ipesa.textoSuave),
-            title: const Text(
-              'Cerrar sesión',
-              style: TextStyle(fontSize: 15, color: Ipesa.textoSuave),
-            ),
-            onTap: cerrarY(onCerrarSesion),
+          PieMenu(
+            nombre: context.read<AppState>().transportistaActual,
+            cargo: subAdmin ? 'Sub administrador' : 'Administrador',
+            onCerrarSesion: cerrarY(onCerrarSesion),
           ),
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -449,15 +396,13 @@ class _Cabecera extends StatelessWidget {
     required this.onNovedades,
     required this.onMenu,
     required this.onRastrear,
-    required this.onCerrarSesion,
   });
 
   final String titulo;
   final CentroNovedades novedades;
   final VoidCallback onNovedades;
-  final VoidCallback? onMenu;
+  final VoidCallback onMenu;
   final VoidCallback onRastrear;
-  final VoidCallback? onCerrarSesion;
 
   @override
   Widget build(BuildContext context) {
@@ -478,113 +423,124 @@ class _Cabecera extends StatelessWidget {
           ),
         );
 
+    // En celular, dos filas: arriba el menú y las marcas (como la de los
+    // transportistas); abajo la sección y sus botones.
+    final textos = Column(
+      crossAxisAlignment: angosta
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: angosta ? Alignment.centerLeft : Alignment.centerRight,
+          child: Text(
+            titulo,
+            maxLines: 1,
+            style: Ipesa.titulo(26, color: Colors.white),
+          ),
+        ),
+        Text(
+          angosta ? 'Se actualiza cada 15 s' : 'Se actualiza solo cada 15 s',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14, color: Ipesa.suaveSobreNegro),
+        ),
+      ],
+    );
+    final botones = [
+      Padding(
+        padding: EdgeInsets.only(left: angosta ? 6 : 8),
+        child: BotonNovedades(
+          centro: novedades,
+          onPressed: onNovedades,
+          tamano: angosta ? 40 : 44,
+        ),
+      ),
+      boton(
+        'Actualizar',
+        Icons.refresh,
+        appState.cargando ? null : () => context.read<AppState>().cargarGuias(),
+      ),
+      // En escritorio, con texto: es la búsqueda que más se usa. En
+      // celular y tablet, solo el ícono para que quepa el título.
+      if (MediaQuery.sizeOf(context).width < _anchoEscritorio)
+        boton('Rastrear guía', Icons.manage_search, onRastrear)
+      else
+        Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: FilledButton.icon(
+            onPressed: onRastrear,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            icon: const Icon(Icons.manage_search, size: 20),
+            label: const Text('Rastrear guía'),
+          ),
+        ),
+    ];
+
+    if (angosta) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BarraMarca(
+            inicio: [
+              BotonBarra(
+                ayuda: 'Menú',
+                icono: Icons.menu_rounded,
+                onPressed: onMenu,
+              ),
+            ],
+          ),
+          Container(
+            color: Ipesa.negro,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Row(
+              children: [
+                Expanded(child: textos),
+                const SizedBox(width: 6),
+                ...botones,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Más ancho: el menú y la marca (logo, nombre y eslogan) a la
+    // izquierda; el título de la sección y los botones a la derecha.
     return Container(
       color: Ipesa.negro,
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
       child: Row(
         children: [
-          // En celular: el logo de RPA y el título a la izquierda. En
-          // pantallas anchas: la marca (logo, nombre y eslogan) a la
-          // izquierda, junto al menú, y el título de la sección a la derecha.
-          if (angosta)
-            const Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: MarcaRpa(tamano: 38, conNombre: false, claro: true),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: IconButton(
+              tooltip: 'Menú',
+              onPressed: onMenu,
+              style: IconButton.styleFrom(fixedSize: const Size.square(44)),
+              icon: const Icon(Icons.menu_rounded, color: Colors.white),
             ),
-          if (onMenu != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: IconButton(
-                tooltip: 'Menú',
-                onPressed: onMenu,
-                style: IconButton.styleFrom(fixedSize: const Size.square(44)),
-                icon: const Icon(Icons.menu_rounded, color: Colors.white),
-              ),
-            ),
+          ),
           // La marca toma el espacio libre; si no alcanza, se achica (y
           // sin el eslogan en pantallas medianas).
-          if (!angosta)
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: MarcaRpa(
-                  tamano: 44,
-                  claro: true,
-                  conEslogan: MediaQuery.sizeOf(context).width >= 1100,
-                ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MarcaRpa(
+                tamano: 44,
+                claro: true,
+                conEslogan: MediaQuery.sizeOf(context).width >= 1100,
               ),
             ),
-          // En celular el título ocupa el espacio; en computadora mide lo
-          // que necesita y la marca toma el resto.
-          Flexible(
-            flex: angosta ? 1 : 0,
-            fit: angosta ? FlexFit.tight : FlexFit.loose,
-            child: Column(
-              crossAxisAlignment: angosta
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.end,
-              children: [
-                // En celular, con los botones al lado, el título se
-                // achica en vez de partirse en dos líneas.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: angosta
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  child: Text(
-                    titulo,
-                    maxLines: 1,
-                    style: Ipesa.titulo(angosta ? 22 : 26, color: Colors.white),
-                  ),
-                ),
-                Text(
-                  angosta ? 'Cada 15 s' : 'Se actualiza solo cada 15 s',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Ipesa.suaveSobreNegro,
-                  ),
-                ),
-              ],
-            ),
           ),
-          if (!angosta) const SizedBox(width: 10),
-          Padding(
-            padding: EdgeInsets.only(left: angosta ? 6 : 8),
-            child: BotonNovedades(
-              centro: novedades,
-              onPressed: onNovedades,
-              tamano: angosta ? 40 : 44,
-            ),
-          ),
-          boton(
-            'Actualizar',
-            Icons.refresh,
-            appState.cargando
-                ? null
-                : () => context.read<AppState>().cargarGuias(),
-          ),
-          // En escritorio, con texto: es la búsqueda que más se usa. En
-          // celular y tablet, solo el ícono para que quepa el título.
-          if (MediaQuery.sizeOf(context).width < _anchoEscritorio)
-            boton('Rastrear guía', Icons.manage_search, onRastrear)
-          else
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: FilledButton.icon(
-                onPressed: onRastrear,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                ),
-                icon: const Icon(Icons.manage_search, size: 20),
-                label: const Text('Rastrear guía'),
-              ),
-            ),
-          if (onCerrarSesion != null)
-            boton('Cerrar sesión', Icons.logout, onCerrarSesion),
+          Flexible(flex: 0, child: textos),
+          const SizedBox(width: 10),
+          ...botones,
         ],
       ),
     );

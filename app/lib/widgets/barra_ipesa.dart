@@ -160,6 +160,69 @@ class BotonBarra extends StatelessWidget {
   );
 }
 
+/// Arriba del menú ☰ de todos los perfiles: la marca RPA sobre negro.
+class CabeceraMenu extends StatelessWidget {
+  const CabeceraMenu({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: Ipesa.negro,
+    child: const SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 28, 20, 28),
+        child: MarcaRpa(tamano: 56, claro: true, conEslogan: true),
+      ),
+    ),
+  );
+}
+
+/// Al pie del menú ☰: cerrar la sesión, y de quién es.
+class PieMenu extends StatelessWidget {
+  const PieMenu({
+    super.key,
+    required this.nombre,
+    required this.cargo,
+    required this.onCerrarSesion,
+  });
+
+  final String nombre;
+  final String cargo;
+  final VoidCallback onCerrarSesion;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Divider(height: 1),
+      SafeArea(
+        top: false,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 4,
+          ),
+          leading: const Icon(Icons.logout, color: Ipesa.textoSuave),
+          title: const Text('Cerrar sesión'),
+          subtitle: Text(
+            // "Administrador Ipesa" ya dice su cargo.
+            nombre.isEmpty
+                ? cargo
+                : nombre.toLowerCase().contains(cargo.toLowerCase())
+                ? nombre
+                : '$nombre · $cargo',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, color: Ipesa.textoSuave),
+          ),
+          onTap: onCerrarSesion,
+        ),
+      ),
+    ],
+  );
+}
+
 /// En la PC, lo de los formularios no se estira de lado a lado: va al
 /// centro. [abajo] es para lo que está fijo al pie (toma solo su alto).
 class AnchoComodo extends StatelessWidget {

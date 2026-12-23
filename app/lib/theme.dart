@@ -216,19 +216,6 @@ ThemeData buildAppTheme() {
       ),
     ),
 
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: Ipesa.verdeClaro,
-      labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(
-          fontFamily: Ipesa.fuenteTexto,
-          fontWeight: FontWeight.w600,
-          fontSize: 10.5,
-          letterSpacing: -.2,
-        ),
-      ),
-    ),
-
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       shape: esquinas,

@@ -101,7 +101,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Menú'));
     await tester.pumpAndSettle();
-    expect(find.text('Sub administrador · Jairo Fabian'), findsOneWidget);
+    expect(find.text('Jairo Fabian · Sub administrador'), findsOneWidget);
     for (final oculta in [
       'Archivo de guías',
       'Regularización',

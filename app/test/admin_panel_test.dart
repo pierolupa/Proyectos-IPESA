@@ -85,13 +85,22 @@ Future<void> _abrirPanel(WidgetTester tester) async {
   );
 }
 
+/// Abre una sección desde el menú ☰.
+Future<void> _irA(WidgetTester tester, String seccion) async {
+  await tester.tap(find.byTooltip('Menú'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(of: find.byType(Drawer), matching: find.text(seccion)),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('El dashboard muestra los indicadores', (tester) async {
     await _abrirPanel(tester);
-    await tester.tap(find.text('Dashboard'));
-    await tester.pumpAndSettle();
+    await _irA(tester, 'Dashboard');
 
     expect(find.text('Dashboard'), findsWidgets);
     expect(find.text('El recorrido de las guías de hoy'), findsOneWidget);
@@ -140,8 +149,7 @@ void main() {
     tester,
   ) async {
     await _abrirPanel(tester);
-    await tester.tap(find.text('Dashboard'));
-    await tester.pumpAndSettle();
+    await _irA(tester, 'Dashboard');
 
     // Ana entregó T001-4 y T001-5 (finalizada).
     await tester.tap(find.text('Entregadas').first);
@@ -285,8 +293,7 @@ void main() {
   testWidgets('Sucursales lista los perímetros marcados', (tester) async {
     await _abrirPanel(tester);
 
-    await tester.tap(find.text('Sucursales'));
-    await tester.pumpAndSettle();
+    await _irA(tester, 'Sucursales');
 
     expect(find.text('Sucursal Arequipa'), findsOneWidget);
     expect(find.text('Perímetro de 200 m'), findsOneWidget);
@@ -298,8 +305,7 @@ void main() {
   ) async {
     await _abrirPanel(tester);
 
-    await tester.tap(find.text('Transportistas'));
-    await tester.pumpAndSettle();
+    await _irA(tester, 'Transportistas');
 
     expect(find.text('Juan Pérez'), findsOneWidget);
     expect(find.text('Ana Díaz'), findsOneWidget);
@@ -399,6 +405,39 @@ void main() {
     await tester.tap(find.byTooltip('Volver al panel'));
     await tester.pumpAndSettle();
     expect(find.text('Operación'), findsOneWidget);
+  });
+
+  testWidgets('En celular las secciones también van en el menú ☰', (
+    tester,
+  ) async {
+    await _abrirPanel(tester);
+    // Un celular bajo: todo el menú se alcanza deslizando.
+    tester.view.physicalSize = const Size(400, 560);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Operación'), findsOneWidget);
+    expect(find.text('Dashboard'), findsNothing);
+    expect(find.byTooltip('Cerrar sesión'), findsNothing);
+
+    await tester.tap(find.byTooltip('Menú'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cerrar sesión'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pasar fotos a Drive'),
+      80,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tapAt(const Offset(390, 300));
+    await tester.pumpAndSettle();
+
+    await _irA(tester, 'Comunicados');
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.text('Comunicados'), findsWidgets);
+    expect(find.text('Operación'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('En computadora las secciones van en el menú ☰', (tester) async {
