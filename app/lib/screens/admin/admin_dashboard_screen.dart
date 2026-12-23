@@ -406,7 +406,6 @@ class _Cabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
     final angosta = MediaQuery.sizeOf(context).width < 600;
     Widget boton(String tooltip, IconData icono, VoidCallback? onPressed) =>
         Padding(
@@ -455,11 +454,6 @@ class _Cabecera extends StatelessWidget {
           onPressed: onNovedades,
           tamano: angosta ? 40 : 44,
         ),
-      ),
-      boton(
-        'Actualizar',
-        Icons.refresh,
-        appState.cargando ? null : () => context.read<AppState>().cargarGuias(),
       ),
       // En escritorio, con texto: es la búsqueda que más se usa. En
       // celular y tablet, solo el ícono para que quepa el título.

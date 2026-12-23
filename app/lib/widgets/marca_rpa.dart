@@ -59,16 +59,19 @@ class MarcaRpa extends StatelessWidget {
               if (conDescripcion)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    'REGISTRO DE PEDIDOS ATENDIDOS',
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: (tamano * .18).clamp(9.5, 11.5),
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      color: claro ? Ipesa.suaveSobreNegro : Ipesa.textoSuave,
+                  // En un celular angosto se achica, no se corta.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'REGISTRO DE PEDIDOS ATENDIDOS',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: (tamano * .18).clamp(9.5, 11.5),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.5,
+                        color: claro ? Ipesa.suaveSobreNegro : Ipesa.textoSuave,
+                      ),
                     ),
                   ),
                 ),

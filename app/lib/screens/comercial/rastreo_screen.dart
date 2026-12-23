@@ -283,29 +283,30 @@ class _RastreoScreenState extends State<RastreoScreen> {
     );
   }
 
-  /// Volver (desde el panel o las tareas) y el menú.
+  /// Volver, si se abrió desde el panel o las tareas (el menú ya está
+  /// allá); para el comercial, que empieza aquí, el menú.
   List<Widget> _inicio() => [
     if (widget.desdeAdmin)
       BotonBarra(
         ayuda: 'Volver al panel',
         icono: Icons.arrow_back,
         onPressed: () => Navigator.of(context).pop(),
-      ),
-    PopupMenuButton<VoidCallback>(
-      tooltip: 'Opciones',
-      icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
-      position: PopupMenuPosition.under,
-      onSelected: (accion) => accion(),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: context.read<AppState>().cargarGuias,
-          child: const ListTile(
-            leading: Icon(Icons.refresh),
-            title: Text('Actualizar'),
-            contentPadding: EdgeInsets.zero,
+      )
+    else
+      PopupMenuButton<VoidCallback>(
+        tooltip: 'Opciones',
+        icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
+        position: PopupMenuPosition.under,
+        onSelected: (accion) => accion(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: context.read<AppState>().cargarGuias,
+            child: const ListTile(
+              leading: Icon(Icons.refresh),
+              title: Text('Actualizar'),
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
-        ),
-        if (!widget.desdeAdmin)
           PopupMenuItem(
             value: _cerrarSesion,
             child: const ListTile(
@@ -314,8 +315,8 @@ class _RastreoScreenState extends State<RastreoScreen> {
               contentPadding: EdgeInsets.zero,
             ),
           ),
-      ],
-    ),
+        ],
+      ),
   ];
 }
 

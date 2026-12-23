@@ -402,6 +402,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¿Dónde está tu guía?'), findsOneWidget);
 
+    // Con la flecha basta: el menú ☰ está en el panel.
+    expect(find.byTooltip('Opciones'), findsNothing);
     await tester.tap(find.byTooltip('Volver al panel'));
     await tester.pumpAndSettle();
     expect(find.text('Operación'), findsOneWidget);
@@ -418,6 +420,7 @@ void main() {
     expect(find.text('Operación'), findsOneWidget);
     expect(find.text('Dashboard'), findsNothing);
     expect(find.byTooltip('Cerrar sesión'), findsNothing);
+    expect(find.byTooltip('Actualizar'), findsNothing);
 
     await tester.tap(find.byTooltip('Menú'));
     await tester.pumpAndSettle();
