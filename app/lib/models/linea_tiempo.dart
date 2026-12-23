@@ -176,11 +176,12 @@ Iterable<(DateTime, PasoGuia)> _pasosDeTarea(
   bool Function(Guia) enAgencia,
 ) sync* {
   final origen = g.salioDe;
+  final despachada = g.estado == EstadoGuia.despachado;
   // Una recepción sin tarea toma la fecha del despacho: ese paso ya está.
   final repetida =
       g.soloRecepcion &&
       salidas.any((d) => d.fecha.isAtSameMomentAs(g.fechaCreacion));
-  if (!g.sinSalida && !repetida) {
+  if (!g.sinSalida && !repetida && !despachada) {
     final lleva = g.transbordoAceptado && g.transbordoDe.isNotEmpty
         ? g.transbordoDe
         : g.transportista;
@@ -294,6 +295,22 @@ Iterable<(DateTime, PasoGuia)> _pasosDeTarea(
           nota: g.observacionEntrega.isEmpty
               ? ''
               : 'Observación: ${g.observacionEntrega}',
+        ),
+      );
+    case EstadoGuia.despachado:
+      yield (
+        cierre,
+        PasoGuia(
+          tipo: TipoPaso.despacho,
+          titulo: 'Despachada',
+          fecha: cierre,
+          resumen: 'Con ${g.transporteCarga}',
+          datos: [
+            ('Salió de', origen),
+            ('Transporte', g.transporteCarga),
+            ('Destino', g.destino),
+            ('Despachó', g.transportista),
+          ],
         ),
       );
     case EstadoGuia.enRuta:

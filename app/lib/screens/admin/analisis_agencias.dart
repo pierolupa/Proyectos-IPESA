@@ -9,9 +9,10 @@ part of 'dashboard.dart';
 /// ¿Es un envío por agencia? Con comprobante leído, o marcada como agencia
 /// (aunque la IA aún no lea su comprobante) y no rechazada.
 bool esEnvioPorAgencia(Guia g) =>
-    g.tieneComprobanteAgencia ||
-    (g.tipoEntrega == TipoEntrega.agencia &&
-        g.estado.grupo != GrupoEstado.rechazado);
+    g.estado != EstadoGuia.despachado &&
+    (g.tieneComprobanteAgencia ||
+        (g.tipoEntrega == TipoEntrega.agencia &&
+            g.estado.grupo != GrupoEstado.rechazado));
 
 String _sinEspacios(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 

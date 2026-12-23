@@ -21,6 +21,7 @@ import 'capture_flow_screen.dart';
 import 'entrega_flow_screen.dart';
 import 'entrega_ia_screen.dart';
 import 'recepcion_screen.dart';
+import 'transporte_carga_screen.dart';
 import 'guia_detail_screen.dart';
 import 'rechazo_sheet.dart';
 
@@ -124,6 +125,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const RecepcionScreen()));
 
+  void _transporteDeCarga() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const TransporteCargaScreen()));
+
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
@@ -181,6 +185,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 onMenu: () => _scaffold.currentState?.openDrawer(),
                 onRastrear: _rastrear,
               ),
+              if (appState.esAlmacenero)
+                _OpcionTransporteCarga(onTap: _transporteDeCarga),
               _Pestanas(
                 izquierda: 'Pendientes · ${pendientes.length}',
                 derecha: 'Entregadas hoy · ${entregadasHoy.length}',
@@ -578,6 +584,42 @@ class _Cabecera extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Solo los almaceneros: el otro ambiente, para lo que se lleva un
+/// transporte de carga.
+class _OpcionTransporteCarga extends StatelessWidget {
+  const _OpcionTransporteCarga({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Ipesa.verdeClaro,
+    child: InkWell(
+      onTap: onTap,
+      child: const Padding(
+        padding: EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Row(
+          children: [
+            Icon(Icons.local_shipping_outlined, color: Ipesa.negro),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Enviar con transporte de carga',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Ipesa.negro,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Ipesa.negro),
+          ],
+        ),
+      ),
+    ),
   );
 }
 

@@ -63,12 +63,16 @@ class RecorridoGuias {
     final (desde, hasta) = periodo.dias(ahora);
     final almacenes = <String, FilaAlmacen>{};
     void sumar(Guia g) {
+      // Con un transporte de carga no hay entrega: no es de este flujo.
+      if (g.estado == EstadoGuia.despachado) return;
       r.guias.add(g);
       switch (g.estado.grupo) {
         case GrupoEstado.entregado:
           r.entregadas.add(g);
         case GrupoEstado.rechazado:
           r.rechazadas.add(g);
+        case GrupoEstado.despachado:
+          break;
         case GrupoEstado.enRuta:
         case GrupoEstado.trasbordo:
           (g.recepcionada ? r.recepcionadas : r.enRuta).add(g);

@@ -82,6 +82,10 @@ class Guia {
   final DateTime? recepcionFecha;
   final String recepcionPor;
 
+  /// El transporte de carga con el que la despachó el almacén (vacío si no
+  /// salió así). Esa guía termina ahí: su estado es [EstadoGuia.despachado].
+  final String transporteCarga;
+
   const Guia({
     required this.numeroGuia,
     required this.estado,
@@ -117,6 +121,7 @@ class Guia {
     this.observacionEntrega = '',
     this.recepcionFecha,
     this.recepcionPor = '',
+    this.transporteCarga = '',
   }) : fechaCreacion = fechaCreacion ?? fechaActualizacion;
 
   /// En custodia mientras sigue en ruta: al entregarla, el dato queda solo
@@ -224,9 +229,13 @@ class Guia {
 
   /// Parsea la respuesta JSON de la API (ver backend/src/app.js).
   factory Guia.fromJson(Map<String, dynamic> json) {
+    final estado = estadoGuiaDesdeApi(json['estado'] as String);
+    final transporte = '${json['transporte_carga'] ?? ''}'.trim();
     return Guia(
       numeroGuia: json['numero_guia'] as String,
-      estado: estadoGuiaDesdeApi(json['estado'] as String),
+      estado: estado.esFinal && transporte.isNotEmpty
+          ? EstadoGuia.despachado
+          : estado,
       tipoEntrega: tipoEntregaDesdeApi(json['tipo_entrega'] as String),
       origen: json['origen'] as String,
       destino: json['destino'] as String,
@@ -259,6 +268,7 @@ class Guia {
       observacionEntrega: '${json['observacion_entrega'] ?? ''}'.trim(),
       recepcionFecha: DateTime.tryParse('${json['recepcion_fecha'] ?? ''}'),
       recepcionPor: '${json['recepcion_por'] ?? ''}'.trim(),
+      transporteCarga: transporte,
     );
   }
 
@@ -319,6 +329,7 @@ class Guia {
       observacionEntrega: observacionEntrega ?? this.observacionEntrega,
       recepcionFecha: recepcionFecha,
       recepcionPor: recepcionPor,
+      transporteCarga: transporteCarga,
     );
   }
 }

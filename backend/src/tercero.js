@@ -17,6 +17,7 @@
 const crypto = require('crypto');
 const auth = require('./auth');
 const { ESTADOS, ESTADOS_CERRADOS, ESTADOS_FINALES, TRANSBORDO } = require('./columns');
+const { despachada } = require('./transporteCarga');
 const { claveGuia } = require('./ocrAgente');
 
 const PREFIJO = 'Tercero · ';
@@ -107,6 +108,7 @@ function leerPase(pase, ahora = Date.now()) {
 /** La guía llegó a un almacén: puede volver a salir. */
 function estaEnAlmacen(g, sucursales) {
   if (texto(g.recepcion_fecha)) return true;
+  if (despachada(g)) return false; // Va en camino con un transporte de carga.
   return (ESTADOS_FINALES.has(g.estado) || g.estado === ESTADOS.RECEPCION_SUCURSAL)
     && (sucursales || []).some((s) => mismo(s.nombre, g.destino));
 }

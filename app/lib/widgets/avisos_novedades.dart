@@ -9,6 +9,9 @@ import '../theme.dart';
 /// Cómo se presenta una novedad: título corto, detalle, ícono y color.
 extension PresentacionNovedad on CambioGuia {
   String get titulo {
+    if (guia.estado == EstadoGuia.despachado) {
+      return 'Despachada con transporte';
+    }
     if (nueva) return 'Nueva guía registrada';
     if (esTransbordo) {
       return guia.transbordoAceptado
@@ -24,6 +27,7 @@ extension PresentacionNovedad on CambioGuia {
       EstadoGuia.recepcionSucursal => 'Llegó a la sucursal',
       EstadoGuia.entregado => 'Guía entregada',
       EstadoGuia.finalizado => 'Entregada en agencia',
+      EstadoGuia.despachado => 'Despachada con transporte',
       EstadoGuia.rechazado => 'Guía rechazada',
     };
   }
@@ -33,6 +37,9 @@ extension PresentacionNovedad on CambioGuia {
     final quien = guia.transportista.trim().isEmpty
         ? 'Sin transportista'
         : guia.transportista.trim();
+    if (guia.estado == EstadoGuia.despachado) {
+      return '$quien → ${guia.transporteCarga}';
+    }
     if (nueva) return '$quien · ${guia.tipoEntrega.etiqueta}';
     if (esTransbordo) {
       if (guia.transbordoAceptado) return '${guia.transbordoDe} → $quien';
@@ -65,6 +72,7 @@ extension PresentacionNovedad on CambioGuia {
       EstadoGuia.enProcesoTrasbordo => Icons.swap_horiz_rounded,
       EstadoGuia.recepcionSucursal => Icons.warehouse_outlined,
       EstadoGuia.entregado || EstadoGuia.finalizado => Icons.task_alt_rounded,
+      EstadoGuia.despachado => Icons.local_shipping_outlined,
       EstadoGuia.rechazado => Icons.block_rounded,
     };
   }

@@ -888,6 +888,7 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
     GrupoEstado.enRuta => EstadoGuia.enRuta,
     GrupoEstado.trasbordo => EstadoGuia.enProcesoTrasbordo,
     GrupoEstado.entregado => EstadoGuia.entregado,
+    GrupoEstado.despachado => EstadoGuia.despachado,
     GrupoEstado.rechazado => EstadoGuia.rechazado,
   };
 }

@@ -127,6 +127,8 @@ class AnalisisTransporte {
 
     for (final g in todas) {
       if (!periodo.incluye(g, ahora)) continue;
+      // Con un transporte de carga no hay entrega: no entra en estas cuentas.
+      if (g.estado == EstadoGuia.despachado) continue;
       final nombre = transportistaDe(g);
       final tipo = g.tipoEntrega.etiqueta;
       final salida = salidaDe(g);
@@ -149,6 +151,8 @@ class AnalisisTransporte {
           clientes.add(clienteDe(g).toLowerCase());
         case GrupoEstado.rechazado:
           f.rechazadas++;
+        case GrupoEstado.despachado:
+          break;
         case GrupoEstado.enRuta:
         case GrupoEstado.trasbordo:
           f.enRuta++;

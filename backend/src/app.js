@@ -25,6 +25,7 @@ const { claveGuia, despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = requi
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
 const tercero = require('./tercero');
+const transporteCarga = require('./transporteCarga');
 const avisos = require('./avisos');
 
 const app = express();
@@ -1505,6 +1506,8 @@ app.patch('/guias/:numeroGuia/estado', async (req, res, next) => {
     // "entregado", porque no sabía que era agencia).
     guia.estado =
       estado === ESTADOS.ENTREGADO && comprobante ? ESTADOS.FINALIZADO : estado;
+    // Con otro estado ya no es un despacho con transporte de carga.
+    guia.transporte_carga = '';
     guia.fecha_actualizacion = new Date().toISOString();
     // Si ya avanzó, un pedido de eliminación pendiente deja de valer, y un
     // transbordo sin aceptar también (el aceptado queda como historia).
@@ -1703,6 +1706,7 @@ async function recuperarFotosPerdidas() {
       const cierre = Date.parse(g.fecha_cierre);
       return ESTADOS_FINALES.has(g.estado)
         && !g.foto_entrega_url
+        && !transporteCarga.despachada(g)
         && !g.corregido_por_admin
         && Number.isFinite(cierre)
         && cierre >= limite;
@@ -1851,8 +1855,95 @@ app.get('/guias/:numeroGuia/foto', async (req, res, next) => {
 // Solo los usuarios con rol "Almacenero" en la hoja.
 function soloAlmaceneros(req, res, next) {
   if (req.usuario?.almacenero) return next();
-  res.status(403).json({ error: 'Solo un almacenero puede recepcionar guías.' });
+  res.status(403).json({ error: 'Solo un almacenero puede hacer esto.' });
 }
+
+// ── Transporte de carga (ver transporteCarga.js) ───────────────────────
+app.get('/transportes', soloAlmaceneros, async (_req, res, next) => {
+  try {
+    res.json({ transportes: await repo.listarTransportes() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// El almacén despacha varias guías con un transporte de carga: quedan
+// cerradas en el mismo paso. Si alguna estaba pendiente a nombre de ese
+// almacén (la había escaneado como tarea), se cierra ese registro en vez de
+// crear otro. Responde como la carga masiva: { transporte, resultados }.
+app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
+  try {
+    const { guias } = req.body || {};
+    if (!Array.isArray(guias) || guias.length === 0) {
+      return res.status(400).json({ error: 'Faltan las guías a despachar.' });
+    }
+    if (guias.length > MAX_GUIAS_POR_LOTE) {
+      return res.status(400).json({ error: `Máximo ${MAX_GUIAS_POR_LOTE} guías por despacho.` });
+    }
+    const quien = req.usuario.nombre;
+    const [lista, existentes, sucursales] = await Promise.all([
+      repo.listarTransportes(),
+      repo.listarGuias({ fresco: true }),
+      sucursalesParaRegistro(),
+    ]);
+    const transporte = transporteCarga.nombreDeTransporte(req.body.transporte, lista);
+    if (!transporte) return res.status(400).json({ error: 'Elige con qué transporte se van.' });
+
+    const resultados = [];
+    const nuevas = [];
+    const cerradas = [];
+    const vistas = new Set();
+    for (const datos of guias) {
+      const numero = claveGuia(datos?.numeroGuia);
+      if (numero && vistas.has(numero)) {
+        resultados.push({ error: 'Esta guía está dos veces en la lista.' });
+        continue;
+      }
+      const abierta = existentes.find((g) => claveGuia(g.numero_guia) === numero
+        && mismoNombre(g.transportista, quien) && !ESTADOS_CERRADOS.has(g.estado));
+      const preparada = prepararGuia(
+        {
+          ...datos,
+          transportista: quien,
+          confirmarRepetida: Boolean(abierta) || datos?.confirmarRepetida,
+        },
+        existentes,
+        sucursales,
+      );
+      if (preparada.error) {
+        resultados.push(errorDeRegistro(preparada));
+        continue;
+      }
+      vistas.add(numero);
+      const cierre = transporteCarga.cierreConTransporte(
+        transporte, datos.geo, preparada.guia.fecha_creacion,
+      );
+      if (abierta) {
+        Object.assign(abierta, cierre, { eliminacion: '', motivo_eliminacion: '' });
+        limpiarTransbordoAbierto(abierta);
+        cerradas.push(abierta);
+        resultados.push({ guia: sinCamposInternos(abierta) });
+      } else {
+        const nueva = { ...preparada.guia, ...cierre };
+        nuevas.push(nueva);
+        resultados.push({ guia: nueva });
+      }
+    }
+    if (cerradas.length > 0) await repo.actualizarGuias(cerradas);
+    if (nuevas.length > 0) await repo.crearGuias(nuevas);
+    // Un transporte nuevo queda en la lista para la próxima vez.
+    if (cerradas.length + nuevas.length > 0 && !transporteCarga.enLista(transporte, lista)) {
+      try {
+        await repo.crearTransporte(transporte);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    res.json({ transporte, resultados });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Cuánto hacia atrás se mira el archivo: una guía entregada en agencia a fin
 // de mes puede llegar al almacén cuando ya está archivada.
@@ -2062,7 +2153,9 @@ app.patch('/guias/:numeroGuia/tipo', async (req, res, next) => {
       guia.agencia_ruc = '';
       guia.agencia_monto = '';
       guia.agencia_comprobante = '';
-      if (guia.estado === ESTADOS.FINALIZADO) guia.estado = ESTADOS.ENTREGADO;
+      if (guia.estado === ESTADOS.FINALIZADO && !transporteCarga.despachada(guia)) {
+        guia.estado = ESTADOS.ENTREGADO;
+      }
     }
     guia.tipo_entrega = tipoEntrega;
     guia.fecha_actualizacion = new Date().toISOString();
@@ -2423,7 +2516,9 @@ async function situacionTercero(numero) {
 }
 
 const avisoOcupada = (guia) => ({
-  error: ESTADOS_FINALES.has(guia.estado)
+  error: transporteCarga.despachada(guia)
+    ? `La guía ${guia.numero_guia} ya salió con ${guia.transporte_carga}. Avisa al almacén.`
+    : ESTADOS_FINALES.has(guia.estado)
     ? `La guía ${guia.numero_guia} ya figura entregada. Avisa al almacén.`
     : `La guía ${guia.numero_guia} ya la tiene otro transportista. Avisa al almacén.`,
 });

@@ -89,6 +89,15 @@ class LugaresSucursal extends StatelessWidget {
           ].join(' · '),
           color: EstadoGuia.entregado.color,
         )
+      else if (guia.estado == EstadoGuia.despachado)
+        _Fila(
+          icono: Icons.local_shipping_outlined,
+          texto: [
+            'Despachada con ${guia.transporteCarga}',
+            if (fecha.isNotEmpty) fecha,
+          ].join(' · '),
+          color: Ipesa.negro,
+        )
       else if (fecha.isNotEmpty)
         _Fila(
           icono: rechazada

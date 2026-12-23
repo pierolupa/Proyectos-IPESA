@@ -314,6 +314,8 @@ class _Evento {
         if (cuando != null) _hora.format(cuando),
         if (lugar != null) lugar == 'Cliente' ? 'al cliente' : 'en $lugar',
       ].join(' ');
+    } else if (g.estado == EstadoGuia.despachado) {
+      fin = 'Con ${g.transporteCarga}';
     } else if (g.estado == EstadoGuia.rechazado) {
       fin = g.motivoRechazo.isEmpty
           ? 'No se entregó'

@@ -271,6 +271,8 @@ class IndicadoresOperacion {
 
     for (final g in todas) {
       if (!periodo.incluye(g, ahora)) continue;
+      // Con un transporte de carga no hay entrega: no entra en estas cuentas.
+      if (g.estado == EstadoGuia.despachado) continue;
       r.guias.add(g);
       final grupo = g.estado.grupo;
       final nombre = g.transportista.trim().isEmpty
@@ -290,6 +292,8 @@ class IndicadoresOperacion {
           }
         case GrupoEstado.rechazado:
           r.rechazadas++;
+        case GrupoEstado.despachado:
+          break;
         case GrupoEstado.enRuta:
         case GrupoEstado.trasbordo:
           r.pendientes++;

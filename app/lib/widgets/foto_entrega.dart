@@ -53,6 +53,12 @@ class _FotoEntregaState extends State<FotoEntrega> {
             cargar: (app) => app.fotoEntrega(guia),
             documento: 'entrega',
           )
+        else if (guia.estado == EstadoGuia.despachado)
+          _Aviso(
+            icono: Icons.local_shipping_outlined,
+            texto:
+                'Salió con ${guia.transporteCarga}: no lleva foto de entrega.',
+          )
         else if (guia.estado == EstadoGuia.rechazado)
           const _Aviso(
             icono: Icons.no_photography_outlined,
@@ -117,6 +123,11 @@ class FotoDocumentoCliente extends StatelessWidget {
           )
         else if (guia.docClientePorCorreo)
           _AvisoCorreo(nombre: nombre)
+        else if (guia.estado == EstadoGuia.despachado)
+          _Aviso(
+            icono: Icons.local_shipping_outlined,
+            texto: 'Salió con ${guia.transporteCarga}: no lleva $nombre.',
+          )
         else if (guia.estado == EstadoGuia.rechazado)
           _Aviso(
             icono: Icons.no_photography_outlined,

@@ -169,7 +169,8 @@ class _AdminGuiaEditScreenState extends State<AdminGuiaEditScreen> {
             decoration: const InputDecoration(),
             items: [
               for (final estado in EstadoGuia.values)
-                DropdownMenuItem(value: estado, child: Text(estado.etiqueta)),
+                if (estado != EstadoGuia.despachado || estado == guia.estado)
+                  DropdownMenuItem(value: estado, child: Text(estado.etiqueta)),
             ],
             onChanged: _guardandoEstado
                 ? null

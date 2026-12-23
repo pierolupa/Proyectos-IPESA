@@ -121,11 +121,11 @@ describe('columnas por posición (hoja de guías)', () => {
     // Para el resto del servidor y la app es un solo momento.
     expect(guia.recepcion_fecha).toBe('2026-12-23T02:05:00.000Z');
     expect(guia).not.toHaveProperty('recepcion_hora');
-    expect(guiaToRow(guia).slice(32)).toEqual(['22/12/2026', 'Almacen Viru', '21:05']);
+    expect(guiaToRow(guia).slice(32, 35)).toEqual(['22/12/2026', 'Almacen Viru', '21:05']);
     // Una nueva se escribe igual; sin recepción, vacías.
-    expect(guiaToRow({ numero_guia: 'T2', recepcion_fecha: '2026-12-22T15:07:59.000Z' }).slice(32))
+    expect(guiaToRow({ numero_guia: 'T2', recepcion_fecha: '2026-12-22T15:07:59.000Z' }).slice(32, 35))
       .toEqual(['22/12/2026', '', '10:07']);
-    expect(guiaToRow({ numero_guia: 'T3' }).slice(32)).toEqual(['', '', '']);
+    expect(guiaToRow({ numero_guia: 'T3' }).slice(32)).toEqual(['', '', '', '']);
     expect(rowToGuia(base('T4'), 2).recepcion_fecha).toBe('');
   });
 

@@ -131,6 +131,7 @@ EstadoGuia _estadoDe(GrupoEstado g) => switch (g) {
   GrupoEstado.enRuta => EstadoGuia.enRuta,
   GrupoEstado.trasbordo => EstadoGuia.enProcesoTrasbordo,
   GrupoEstado.entregado => EstadoGuia.entregado,
+  GrupoEstado.despachado => EstadoGuia.despachado,
   GrupoEstado.rechazado => EstadoGuia.rechazado,
 };
 
@@ -138,6 +139,7 @@ String _conteo(GrupoEstado grupo, int n) => switch (grupo) {
   GrupoEstado.enRuta => '$n en ruta',
   GrupoEstado.trasbordo => '$n en trasbordo',
   GrupoEstado.entregado => n == 1 ? '1 entregada' : '$n entregadas',
+  GrupoEstado.despachado => n == 1 ? '1 despachada' : '$n despachadas',
   GrupoEstado.rechazado => n == 1 ? '1 rechazada' : '$n rechazadas',
 };
 
@@ -387,7 +389,11 @@ class _TarjetaTransportista extends StatelessWidget {
     final r = resumen;
     final sinNombre = r.nombre == 'Sin transportista';
     // Finalizadas: entregadas o rechazadas; ya no están en curso.
-    final finalizadas = r.de([GrupoEstado.entregado, GrupoEstado.rechazado]);
+    final finalizadas = r.de([
+      GrupoEstado.entregado,
+      GrupoEstado.despachado,
+      GrupoEstado.rechazado,
+    ]);
     final enCurso = r.de([GrupoEstado.enRuta, GrupoEstado.trasbordo]);
     final conteos = Wrap(
       spacing: 18,
@@ -778,7 +784,10 @@ class TransportistaDetalleScreen extends StatefulWidget {
 enum _Pestana {
   pendientes('Pendientes', [GrupoEstado.enRuta, GrupoEstado.trasbordo]),
   entregadas('Entregadas', [GrupoEstado.entregado]),
-  rechazadas('Rechazadas', [GrupoEstado.rechazado]);
+  rechazadas('Rechazadas', [GrupoEstado.rechazado]),
+
+  /// Las que un almacén mandó con un transporte de carga.
+  despachadas('Despachadas', [GrupoEstado.despachado]);
 
   const _Pestana(this.titulo, this.grupos);
   final String titulo;
@@ -822,13 +831,17 @@ class _TransportistaDetalleScreenState
 
   /// Los indicadores: uno por estado y el cierre (con la eficiencia).
   List<Widget> _indicadores(ResumenTransportista r) {
-    final total = r.guias.length;
+    // Las que salieron con un transporte de carga no son entregas: no
+    // cuentan para el cierre ni para la eficiencia.
+    final despachadas = r.cuantas(GrupoEstado.despachado);
+    final total = r.guias.length - despachadas;
     final entregadas = r.cuantas(GrupoEstado.entregado);
     final cerradas = entregadas + r.cuantas(GrupoEstado.rechazado);
     String pct(int n) => '${total == 0 ? 0 : (n * 100 / total).round()} %';
     return [
       for (final g in GrupoEstado.values)
-        _Indicador(valor: '${r.cuantas(g)}', etiqueta: g.etiqueta),
+        if (g != GrupoEstado.despachado || despachadas > 0)
+          _Indicador(valor: '${r.cuantas(g)}', etiqueta: g.etiqueta),
       _Indicador(
         valor: pct(cerradas),
         etiqueta: 'Cierre',
@@ -1257,9 +1270,11 @@ class _LineaDelDia extends StatelessWidget {
     final registros = <(DateTime, String), List<Guia>>{};
     final llegadas = <(DateTime, String), int>{};
     for (final g in guias) {
-      registros
-          .putIfAbsent((_minuto(g.fechaCreacion), g.despachoCorte), () => [])
-          .add(g);
+      if (g.estado != EstadoGuia.despachado) {
+        registros
+            .putIfAbsent((_minuto(g.fechaCreacion), g.despachoCorte), () => [])
+            .add(g);
+      }
       final cierre = g.fechaCierre ?? g.fechaActualizacion;
       if (g.estado.esFinal && g.enDespachoCorte) {
         final clave = (_minuto(cierre), g.despachoCorte);
@@ -1269,6 +1284,12 @@ class _LineaDelDia extends StatelessWidget {
           cierre.toLocal(),
           'Entregó ${g.numeroGuia} · ${g.destinatario}',
           EstadoGuia.entregado.color,
+        ));
+      } else if (g.estado == EstadoGuia.despachado) {
+        eventos.add((
+          cierre.toLocal(),
+          'Despachó ${g.numeroGuia} · ${g.transporteCarga}',
+          EstadoGuia.despachado.color,
         ));
       } else if (g.estado == EstadoGuia.rechazado) {
         eventos.add((

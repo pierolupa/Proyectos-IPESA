@@ -744,6 +744,8 @@ class AppState extends ChangeNotifier {
         return '$quien entregó la guía $n.';
       case EstadoGuia.finalizado:
         return '$quien entregó la guía $n en agencia.';
+      case EstadoGuia.despachado:
+        return '$quien despachó la guía $n con ${ahora.transporteCarga}.';
       case EstadoGuia.rechazado:
         return ahora.motivoRechazo.isEmpty
             ? '$quien rechazó la guía $n.'
@@ -996,21 +998,43 @@ class AppState extends ChangeNotifier {
     List<GuiaNueva> guias, {
     bool despachoCorte = false,
     String? codigoCorte,
+    String? transporteCarga,
   }) async {
     final carga = await _api.asignarLote(
       guias,
       despachoCorte: despachoCorte,
       codigoCorte: codigoCorte,
+      transporteCarga: transporteCarga,
     );
     final creadas = [
       for (final r in carga.resultados)
         if (r.guia != null) r.guia!,
     ];
     if (creadas.isNotEmpty) {
+      // La que ya tenía pendiente y ahora despachó es el mismo registro.
+      final claves = {for (final g in creadas) g.clave};
+      _guias.removeWhere((g) => claves.contains(g.clave));
       _guias.insertAll(0, creadas.reversed);
       notifyListeners();
     }
     return carga;
+  }
+
+  /// Los transportes de carga entre los que elige el almacenero.
+  Future<List<String>> transportesDeCarga() => _api.transportesDeCarga();
+
+  /// Lo que este almacén despachó hoy con transportes de carga, lo último
+  /// primero.
+  List<Guia> get despachadasHoy {
+    final hoy = DateTime.now();
+    return guiasDelTransportista(transportistaActual)
+        .where(
+          (g) =>
+              g.estado == EstadoGuia.despachado &&
+              mismoDiaPeru(g.fechaCierre ?? g.fechaActualizacion, hoy),
+        )
+        .toList()
+      ..sort((a, b) => b.fechaActualizacion.compareTo(a.fechaActualizacion));
   }
 
   /// Llegada de un Despacho Corte: todas sus guías en camino quedan

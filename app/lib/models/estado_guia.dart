@@ -14,6 +14,11 @@ enum EstadoGuia {
   entregado,
   finalizado,
 
+  /// El almacén la mandó con un transporte de carga: ahí termina, sin
+  /// entrega (ver Guia.transporteCarga). En la API es "finalizado" con el
+  /// nombre del transporte.
+  despachado,
+
   /// El transportista no pudo o no quiso hacer la tarea (con motivo).
   rechazado,
 }
@@ -31,6 +36,8 @@ extension EstadoGuiaX on EstadoGuia {
         return 'Entregado';
       case EstadoGuia.finalizado:
         return 'Finalizado';
+      case EstadoGuia.despachado:
+        return 'Despachada';
       case EstadoGuia.rechazado:
         return 'Rechazada';
     }
@@ -46,6 +53,8 @@ extension EstadoGuiaX on EstadoGuia {
       case EstadoGuia.entregado:
       case EstadoGuia.finalizado:
         return const Color(0xFF1D6B41);
+      case EstadoGuia.despachado:
+        return const Color(0xFF3A403D);
       case EstadoGuia.rechazado:
         return const Color(0xFFB42318);
     }
@@ -61,6 +70,8 @@ extension EstadoGuiaX on EstadoGuia {
       case EstadoGuia.entregado:
       case EstadoGuia.finalizado:
         return const Color(0xFFE2F2E8);
+      case EstadoGuia.despachado:
+        return const Color(0xFFE3E6E4);
       case EstadoGuia.rechazado:
         return const Color(0xFFFDECEA);
     }
@@ -76,17 +87,22 @@ extension EstadoGuiaX on EstadoGuia {
       case EstadoGuia.entregado:
       case EstadoGuia.finalizado:
         return GrupoEstado.entregado;
+      case EstadoGuia.despachado:
+        return GrupoEstado.despachado;
       case EstadoGuia.rechazado:
         return GrupoEstado.rechazado;
     }
   }
 
-  /// Entregada (al cliente o en agencia). Una rechazada NO es final.
+  /// Entregada (al cliente o en agencia). Una rechazada o una despachada con
+  /// un transporte de carga NO es final.
   bool get esFinal =>
       this == EstadoGuia.entregado || this == EstadoGuia.finalizado;
 
-  /// Ya no está activa: entregada o rechazada.
-  bool get esCerrada => esFinal || this == EstadoGuia.rechazado;
+  /// Ya no está activa: entregada, despachada con un transporte de carga o
+  /// rechazada.
+  bool get esCerrada =>
+      esFinal || this == EstadoGuia.despachado || this == EstadoGuia.rechazado;
 
   /// Valor tal como lo espera/devuelve la API (backend/src/columns.js).
   String get valorApi {
@@ -101,6 +117,8 @@ extension EstadoGuiaX on EstadoGuia {
         return 'entregado';
       case EstadoGuia.finalizado:
         return 'finalizado';
+      case EstadoGuia.despachado:
+        return 'despachado';
       case EstadoGuia.rechazado:
         return 'rechazado';
     }
@@ -109,7 +127,7 @@ extension EstadoGuiaX on EstadoGuia {
 
 /// Agrupación simplificada para filtrar: los estados internos se mantienen,
 /// pero el admin y el comercial solo filtran por estos.
-enum GrupoEstado { enRuta, trasbordo, entregado, rechazado }
+enum GrupoEstado { enRuta, trasbordo, entregado, despachado, rechazado }
 
 extension GrupoEstadoX on GrupoEstado {
   String get etiqueta {
@@ -120,6 +138,8 @@ extension GrupoEstadoX on GrupoEstado {
         return 'Trasbordo';
       case GrupoEstado.entregado:
         return 'Entregado';
+      case GrupoEstado.despachado:
+        return 'Despachada';
       case GrupoEstado.rechazado:
         return 'Rechazada';
     }

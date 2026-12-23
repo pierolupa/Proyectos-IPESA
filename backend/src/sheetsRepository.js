@@ -74,8 +74,8 @@ function requireSheetId() {
  * Columnas de la hoja de guías: posición fija, la del arreglo COLUMNS.
  * A..S son las columnas de siempre y se leen por posición, se llame como se
  * llame su encabezado ("Nro Pedido", "Foto"...): esos encabezados nunca se
- * tocan. Las que se agregaron después van a continuación de la S (T..AI), y
- * el servidor solo escribe esos encabezados. Lo que haya después de la AI
+ * tocan. Las que se agregaron después van a continuación de la S (T..AJ), y
+ * el servidor solo escribe esos encabezados. Lo que haya después de la AJ
  * se reescribe tal cual estaba.
  */
 const ULTIMA_COLUMNA = 'ZZ';
@@ -258,6 +258,7 @@ function esDeSuColumna(fila, i) {
     case 'recepcion_fecha':
     case 'recepcion_por':
     case 'recepcion_hora':
+    case 'transporte_carga':
       return false;
     default:
       return true;
@@ -450,6 +451,11 @@ async function leerGuiasDeHoja() {
         spreadsheetId,
         requestBody: { valueInputOption: 'RAW', data },
       });
+      // La primera vez que la hoja tiene la columna del transporte de carga,
+      // queda lista la pestaña para que el administrador escriba la lista.
+      if (orden.encabezados?.valores.includes('transporte_carga')) {
+        await pestanaTransportes(sheets, spreadsheetId);
+      }
       if (orden.cambiadas.length > 0) {
         console.log(
           `Hoja de guías ordenada: filas ${orden.cambiadas.map((i) => i + 2).join(', ')}.`,
@@ -540,12 +546,11 @@ function celdaNueva(valor) {
   return { userEnteredValue: { stringValue: String(valor ?? '') } };
 }
 
-/** La fila de una guía nueva: sin las celdas de recepción si no la tiene. */
+/** La fila de una guía nueva: hasta la última celda que tiene algo. */
 function filaNueva(guia) {
   const fila = guiaToRow(guia);
-  return COLUMNS_RECEPCION.every((c) => vacia(guia[c]))
-    ? fila.slice(0, POSICION.recepcion_fecha)
-    : fila;
+  const ultima = fila.findLastIndex((v, i) => i >= POSICION.recepcion_fecha && !vacia(v));
+  return fila.slice(0, ultima === -1 ? POSICION.recepcion_fecha : ultima + 1);
 }
 
 /**
@@ -557,7 +562,14 @@ function filaNueva(guia) {
 function filaActualizada(guia) {
   const fila = guiaToRow(guia);
   for (const col of COLUMNS_RECEPCION) fila[POSICION[col]] = null;
-  while (fila.length > 0 && fila[fila.length - 1] === null) fila.pop();
+  // Tampoco se escriben al final las celdas que ya estaban vacías: una
+  // pestaña de año puede ser más angosta que la hoja.
+  const antes = guia._fila || [];
+  while (
+    fila.length > POSICION.recepcion_fecha
+    && (fila[fila.length - 1] === null
+      || (vacia(fila[fila.length - 1]) && vacia(antes[fila.length - 1])))
+  ) fila.pop();
   return fila;
 }
 
@@ -757,6 +769,102 @@ async function quitarSuscripciones(endpoints) {
   const quedan = avisos.filter((a) => a.endpoint && !fuera.has(a.endpoint));
   if (quedan.length === avisos.length) return;
   await escribirAvisos(sheets, spreadsheetId, quedan);
+}
+
+const esSinPestana = (err) => String(err?.message).includes('Unable to parse range');
+
+/** El id de una pestaña del servidor; si no existe, la crea. */
+async function idDePestanaPropia(sheets, spreadsheetId, { titulo, id: idNuevo, columnas }) {
+  const buscar = async () => {
+    const res = await sheets.spreadsheets.get({
+      spreadsheetId,
+      fields: 'sheets.properties(sheetId,title)',
+    });
+    return (res.data.sheets || []).find((s) => s.properties?.title === titulo)
+      ?.properties.sheetId;
+  };
+  const existente = await buscar();
+  if (existente !== undefined) return existente;
+  try {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [
+          {
+            addSheet: {
+              properties: {
+                sheetId: idNuevo,
+                title: titulo,
+                gridProperties: { frozenRowCount: 1 },
+              },
+            },
+          },
+          {
+            appendCells: {
+              sheetId: idNuevo,
+              rows: [{ values: columnas.map(celdaNueva) }],
+              fields: 'userEnteredValue',
+            },
+          },
+        ],
+      },
+    });
+    return idNuevo;
+  } catch (err) {
+    // Otra persona la creó en ese mismo momento.
+    const id = await buscar();
+    if (id === undefined) throw err;
+    return id;
+  }
+}
+
+// Pestaña "Transportes": los transportes de carga que elige el almacenero,
+// uno por fila (ver transporteCarga.js). Se puede editar a mano.
+const TRANSPORTES_PESTANA = 'Transportes';
+const TRANSPORTES_ID = 20261224;
+
+const pestanaTransportes = (sheets, spreadsheetId) => idDePestanaPropia(sheets, spreadsheetId, {
+  titulo: TRANSPORTES_PESTANA, id: TRANSPORTES_ID, columnas: ['nombre'],
+});
+
+/** Los nombres de los transportes, en el orden de la hoja y sin repetir. */
+async function listarTransportes() {
+  const sheets = await getSheetsClient();
+  let res;
+  try {
+    res = await sheets.spreadsheets.values.get({
+      spreadsheetId: requireSheetId(),
+      range: `'${TRANSPORTES_PESTANA}'!A2:A`,
+    });
+  } catch (err) {
+    if (esSinPestana(err)) return []; // Todavía no se usó ninguno.
+    throw err;
+  }
+  const nombres = (res.data.values || [])
+    .map((f) => String(f[0] ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  return [...new Set(nombres)];
+}
+
+/** Agrega un transporte a la lista. */
+async function crearTransporte(nombre) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const sheetId = await pestanaTransportes(sheets, spreadsheetId);
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          appendCells: {
+            sheetId,
+            rows: [{ values: [celdaNueva(nombre)] }],
+            fields: 'userEnteredValue',
+          },
+        },
+      ],
+    },
+  });
 }
 
 /** Lee todos los usuarios de la hoja "Usuarios" (login simple). */
@@ -1390,6 +1498,8 @@ module.exports = {
   listarSuscripciones,
   guardarSuscripcion,
   quitarSuscripciones,
+  listarTransportes,
+  crearTransporte,
   // Exportadas además para poder testear el parseo sin credenciales reales.
   rowToUsuario,
   rowToGuia,

@@ -116,6 +116,7 @@ class CaptureFlowScreen extends StatefulWidget {
     super.key,
     this.despachoCorte = false,
     this.codigoCorte,
+    this.transporteCarga,
   });
 
   /// Despacho Corte: las guías se registran igual, pero unidas en un solo
@@ -124,6 +125,10 @@ class CaptureFlowScreen extends StatefulWidget {
 
   /// Para sumar guías a un Despacho Corte que ya está en camino.
   final String? codigoCorte;
+
+  /// Solo los almaceneros: las guías se van con este transporte de carga y
+  /// quedan cerradas al registrarlas.
+  final String? transporteCarga;
 
   /// Los tests los reemplazan (no hay cámara ahí). El GPS, en
   /// `Ubicacion.leer`.
@@ -163,6 +168,9 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       gpsActivo && !gpsAproximado && lat != null && lng != null
       ? appState.sucursalEnPunto(lat!, lng!)
       : null;
+
+  /// Se van con un transporte de carga.
+  bool get _conTransporte => widget.transporteCarga != null;
 
   /// Ubicación aproximada: se pide confirmar antes de registrar, porque
   /// las guías quedarían marcadas lejos de donde se recogieron.
@@ -346,8 +354,11 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     if (listas.isEmpty || !gpsActivo) return;
     if (!await _confirmarAproximada() || !mounted) return;
     // ¿Alguna ya la registró hoy? Que él decida si la repite.
-    if (!await _decidirRepetidas(listas, _repetidasDe(appState, listas)) ||
-        !mounted) {
+    // Con transporte de carga lo decide el servidor: una que ya tenía
+    // pendiente no se repite, se despacha esa misma.
+    if (!_conTransporte &&
+        (!await _decidirRepetidas(listas, _repetidasDe(appState, listas)) ||
+            !mounted)) {
       return;
     }
     if (listas.isEmpty) return;
@@ -402,6 +413,9 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
             if (ok > 0 && widget.despachoCorte)
               'Despacho Corte $_codigoCorte · '
                   '${ok == 1 ? '1 guía' : '$ok guías'} en ruta'
+            else if (ok > 0 && _conTransporte)
+              '${ok == 1 ? '1 guía despachada' : '$ok guías despachadas'} '
+                  'con ${widget.transporteCarga}'
             else if (ok > 0)
               ok == 1
                   ? '1 guía asignada · en ruta'
@@ -534,6 +548,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       final carga = await appState.asignarLote(
         despachoCorte: widget.despachoCorte,
         codigoCorte: _codigoCorte,
+        transporteCarga: widget.transporteCarga,
         [
           for (final b in listas)
             GuiaNueva(
@@ -613,7 +628,9 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     return Scaffold(
       appBar: BarraIpesa(
         title: Text(
-          widget.despachoCorte
+          _conTransporte
+              ? 'Transporte de carga'
+              : widget.despachoCorte
               ? 'Despacho Corte${_codigoCorte == null ? '' : ' · $_codigoCorte'}'
               : 'Nuevas guías · Asignación',
         ),
@@ -655,12 +672,14 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
                             : const Icon(Icons.check_circle),
                         label: Text(
                           _registrando
-                              ? 'Registrando…'
+                              ? (_conTransporte
+                                    ? 'Despachando…'
+                                    : 'Registrando…')
                               : listas <= 1
-                              ? (widget.despachoCorte
+                              ? (widget.despachoCorte || _conTransporte
                                     ? 'Despachar guía'
                                     : 'Registrar guía')
-                              : (widget.despachoCorte
+                              : (widget.despachoCorte || _conTransporte
                                     ? 'Despachar $listas guías'
                                     : 'Registrar $listas guías'),
                         ),
@@ -674,6 +693,10 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
+            if (widget.transporteCarga case final t?) ...[
+              _TransporteElegido(nombre: t),
+              const SizedBox(height: 10),
+            ],
             tarjetaGps(
               textoActivo: 'Ubicación disponible: se adjuntará a cada guía.',
               textoApagado: 'Obligatorio: sin GPS no se puede subir ningún registro fotográfico.',
@@ -735,6 +758,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
                 key: ValueKey(b.id),
                 borrador: b,
                 falta: _falta(b, appState),
+                conTransporte: _conTransporte,
                 sucursalAqui: _sucursalAqui(appState)?.nombre,
                 onCambio: () => setState(() {}),
                 onQuitar: b.enviando || b.registrada != null
@@ -749,11 +773,51 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
   }
 }
 
+/// Con qué transporte de carga se van las guías de esta pantalla.
+class _TransporteElegido extends StatelessWidget {
+  const _TransporteElegido({required this.nombre});
+
+  final String nombre;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+    decoration: BoxDecoration(
+      color: Ipesa.negro,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.local_shipping_outlined, color: Ipesa.verde),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Se van con',
+                style: TextStyle(fontSize: 13, color: Ipesa.suaveSobreNegro),
+              ),
+              Text(nombre, style: Ipesa.titulo(17, color: Colors.white)),
+            ],
+          ),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: () => Navigator.of(context).maybePop(),
+          child: const Text('Cambiar'),
+        ),
+      ],
+    ),
+  );
+}
+
 class _TarjetaBorrador extends StatelessWidget {
   const _TarjetaBorrador({
     super.key,
     required this.borrador,
     required this.falta,
+    required this.conTransporte,
     required this.sucursalAqui,
     required this.onCambio,
     required this.onQuitar,
@@ -761,6 +825,7 @@ class _TarjetaBorrador extends StatelessWidget {
 
   final _Borrador borrador;
   final String? falta;
+  final bool conTransporte;
 
   /// Si está dentro de una sucursal, ese es el punto de partida.
   final String? sucursalAqui;
@@ -815,7 +880,7 @@ class _TarjetaBorrador extends StatelessWidget {
         hora: b.verificada,
       ),
       PasoRegistro(
-        'Registrada',
+        conTransporte ? 'Despachada' : 'Registrada',
         Icons.cloud_done_outlined,
         b.registrada != null
             ? EstadoPaso.hecho
@@ -848,10 +913,10 @@ class _TarjetaBorrador extends StatelessWidget {
     final String estado;
     final Color colorEstado;
     if (b.registrada != null) {
-      estado = 'Registrada · en ruta';
+      estado = conTransporte ? 'Despachada' : 'Registrada · en ruta';
       colorEstado = const Color(0xFF1D6B41);
     } else if (b.enviando) {
-      estado = 'Registrando…';
+      estado = conTransporte ? 'Despachando…' : 'Registrando…';
       colorEstado = Ipesa.negro;
     } else if (b.enCola) {
       estado = 'En espera para leer…';
@@ -866,7 +931,9 @@ class _TarjetaBorrador extends StatelessWidget {
       estado = falta!;
       colorEstado = const Color(0xFF8A4F00);
     } else {
-      estado = b.avisoLectura ?? 'Lista para registrar';
+      estado =
+          b.avisoLectura ??
+          (conTransporte ? 'Lista para despachar' : 'Lista para registrar');
       colorEstado = const Color(0xFF1D6B41);
     }
 

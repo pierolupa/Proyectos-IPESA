@@ -36,8 +36,11 @@ DateTime cuandoCerro(Guia g) => g.fechaCierre ?? g.fechaActualizacion;
 /// Las paradas de un transportista en orden de llegada, una por sitio; al
 /// final, las que no tienen ubicación (una por cliente).
 List<Parada> paradasDe(Iterable<Guia> guias) {
-  final cerradas = guias.where((g) => g.estado.esCerrada).toList()
-    ..sort((a, b) => cuandoCerro(a).compareTo(cuandoCerro(b)));
+  final cerradas =
+      guias
+          .where((g) => g.estado.esCerrada && g.estado != EstadoGuia.despachado)
+          .toList()
+        ..sort((a, b) => cuandoCerro(a).compareTo(cuandoCerro(b)));
   final sitios = <List<Guia>>[];
   final sinUbicacion = <String, List<Guia>>{};
   for (final g in cerradas) {

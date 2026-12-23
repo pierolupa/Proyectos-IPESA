@@ -65,7 +65,9 @@ class SeccionUbicacion extends StatelessWidget {
       final fecha = guia.fechaCierre == null
           ? ''
           : ' el ${DateFormat('dd/MM/yyyy HH:mm').format(guia.fechaCierre!.toLocal())}';
-      final carga = puntoDeCarga(guia, sucursalOrigen);
+      // Con un transporte de carga termina donde se despachó: un solo punto.
+      final despachada = guia.estado == EstadoGuia.despachado;
+      final carga = despachada ? null : puntoDeCarga(guia, sucursalOrigen);
       final cargada = DateFormat('dd/MM/yyyy HH:mm')
           .format(guia.fechaCreacion.toLocal());
       final enSucursal =
@@ -77,7 +79,9 @@ class SeccionUbicacion extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            carga == null
+            despachada
+                ? 'Dónde se despachó'
+                : carga == null
                 ? 'Dónde se cerró la tarea'
                 : 'Dónde se cargó y dónde se cerró',
             style: titulo,
@@ -97,7 +101,7 @@ class SeccionUbicacion extends StatelessWidget {
               color: Color(0xFF1D6B41),
             ),
             texto:
-                'Cerrada por ${guia.transportista}$fecha · '
+                '${despachada ? 'Despachada' : 'Cerrada'} por ${guia.transportista}$fecha · '
                 '${_coordenadas(guia.cierreLat!, guia.cierreLng!)}',
           ),
           if (carga != null)

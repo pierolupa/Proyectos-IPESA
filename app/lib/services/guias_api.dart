@@ -695,19 +695,32 @@ class GuiasApi {
     );
   }
 
+  /// Los transportes de carga de la hoja (solo para los almaceneros).
+  Future<List<String>> transportesDeCarga() async {
+    final res = await _client.get(Uri.parse('$apiBaseUrl/transportes'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return [
+      for (final t in _decodeBody(res)['transportes'] as List<dynamic>) '$t',
+    ];
+  }
+
   /// Carga masiva: registra hasta [maxGuiasPorCarga] guías con un solo
   /// pedido. Devuelve, en el mismo orden, la guía creada o el error de
   /// cada una (las demás se registran igual). Con [despachoCorte] todas
   /// quedan unidas en un Despacho Corte, cuyo código va en
-  /// [ResultadoCarga.despachoCorte].
+  /// [ResultadoCarga.despachoCorte]. Con [transporteCarga] el almacén las
+  /// despacha con ese transporte y quedan cerradas.
   Future<ResultadoCarga> asignarLote(
     List<GuiaNueva> guias, {
     bool despachoCorte = false,
     String? codigoCorte,
+    String? transporteCarga,
   }) async {
     final res = await _client.post(
       Uri.parse(
-        despachoCorte
+        transporteCarga != null
+            ? '$apiBaseUrl/despachos-transporte'
+            : despachoCorte
             ? '$apiBaseUrl/despachos-corte'
             : '$apiBaseUrl/guias/lote',
       ),
@@ -715,6 +728,7 @@ class GuiasApi {
       body: jsonEncode({
         'guias': [for (final g in guias) g.toJson()],
         if (despachoCorte && codigoCorte != null) 'despachoCorte': codigoCorte,
+        'transporte': ?transporteCarga,
       }),
     );
     if (res.statusCode != 200) _lanzarError(res);

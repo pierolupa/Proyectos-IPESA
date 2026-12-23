@@ -244,6 +244,8 @@ String _salida(Despacho d) =>
     case EstadoGuia.entregado:
     case EstadoGuia.finalizado:
       return ('ENTREGADO', fecha(guia.fechaCierre ?? guia.fechaActualizacion));
+    case EstadoGuia.despachado:
+      return ('DESPACHADA', fecha(guia.fechaCierre ?? guia.fechaActualizacion));
     case EstadoGuia.rechazado:
       return ('RECHAZADA', fecha(guia.fechaActualizacion));
   }
@@ -488,6 +490,13 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
       return [
         if (recojo != null) ...[_Dato('Recogida en', recojo), _hueco],
         salio,
+      ];
+    }
+    if (g.estado == EstadoGuia.despachado) {
+      return [
+        _Dato('Despachada con', g.transporteCarga),
+        _hueco,
+        _par(salio, _Dato('Despachó', g.transportista)),
       ];
     }
     // Con el comprobante a la vista, el nombre de la agencia no se repite.

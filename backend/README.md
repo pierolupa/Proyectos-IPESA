@@ -130,6 +130,12 @@ en Google Drive, o la URL del blob si está en Vercel Blob. Solo se guarda
 la foto de la entrega final. Es **privada**: no se abre directo, se ve en
 la app vía `GET /guias/:numeroGuia/foto`.
 
+**Pestaña "Transportes"** (la crea el servidor): los transportes de carga que
+eligen los almaceneros, un nombre por fila en la columna `nombre`; se edita a
+mano, y uno nuevo que escriban al despachar se agrega solo. Las guías que se
+van así quedan `finalizado` con el nombre en `transporte_carga` (AJ). Ver
+`src/transporteCarga.js`.
+
 ### Fotos en Google Drive (recomendado, gratis)
 
 Las fotos quedan en la carpeta **Fotos RPA** del Drive de
@@ -351,6 +357,8 @@ Al terminar, Vercel te da una URL pública (algo como
 | `DELETE` | `/api/sucursales/:nombre` | Elimina una sucursal. |
 | `GET` | `/api/guias?estado=en_ruta&desde=…&hasta=…` | Lista de guías; filtros opcionales por estado y por fecha de la tarea (`fecha_creacion`, ISO, `desde` incluido y `hasta` excluido). |
 | `GET` | `/api/guias/transportista/:nombre` | Tareas de un transportista, más las que otro le quiere pasar (transbordo pendiente). |
+| `GET` | `/api/transportes` | La lista de transportes de carga (solo almaceneros). |
+| `POST` | `/api/despachos-transporte` | `{ transporte, guias }`: el almacén despacha varias guías con un transporte de carga; quedan cerradas en el mismo paso. Responde como `/api/guias/lote`. |
 
 Las rutas que actúan sobre una guía aceptan `fechaCreacion` (en el body o en
 la query) para elegir el registro exacto cuando el mismo número se registró
