@@ -9,6 +9,7 @@ import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
 import '../models/guia.dart';
+import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
 import '../models/tipo_entrega.dart';
@@ -403,6 +404,7 @@ class AppState extends ChangeNotifier {
     _nombreUsuario = sesion.nombre;
     _rolActual = sesion.rol;
     _almacenero = sesion.almacenero;
+    _km = null;
     _api.token = sesion.token;
     avisoSesion = null;
     _rangoPorDefecto();
@@ -595,6 +597,7 @@ class AppState extends ChangeNotifier {
     _nombreUsuario = null;
     _api.token = null;
     _guias = [];
+    _km = null;
     _guiasRastreo = [];
     _rangoRastreo = null;
     _sucursales = [];
@@ -606,6 +609,49 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_prefRol);
     await prefs.remove(_prefToken);
     await prefs.remove(_prefAlmacenero);
+  }
+
+  // ── Kilometraje diario ───────────────────────────────────────────────
+
+  JornadaKm? _km;
+
+  /// El kilometraje de hoy del transportista; null si no se le pide o si
+  /// aún no se sabe (sin señal no se le traba el trabajo: el servidor igual
+  /// lo exige al registrar guías).
+  JornadaKm? get kilometraje =>
+      _km != null && _km!.aplica && _km!.dia == diaPeru(DateTime.now())
+      ? _km
+      : null;
+
+  Future<void> _cargarKm() async {
+    if (_rolActual != RolUsuario.transportista || _almacenero) return;
+    final quien = _nombreUsuario;
+    try {
+      final km = await _api.kilometraje();
+      if (quien == _nombreUsuario) _km = km;
+    } catch (_) {
+      // Se vuelve a intentar en la próxima actualización.
+    }
+  }
+
+  Future<DiaKm> kilometrajesDelDia(String dia) => _api.kilometrajesDelDia(dia);
+
+  Future<void> corregirKm(RegistroKm r, int inicial, int? finalKm) =>
+      _api.corregirKm(r, inicial, finalKm);
+
+  Future<void> registrarKmInicial(int km, {bool confirmado = false}) async {
+    _km = await _api.registrarKm(km, confirmado: confirmado);
+    notifyListeners();
+  }
+
+  /// El final de [dia]: hoy, o el día anterior que quedó sin cerrar.
+  Future<void> registrarKmFinal(
+    String dia,
+    int km, {
+    bool confirmado = false,
+  }) async {
+    _km = await _api.registrarKm(km, dia: dia, confirmado: confirmado);
+    notifyListeners();
   }
 
   Future<void> cargarGuias() {
@@ -629,6 +675,7 @@ class AppState extends ChangeNotifier {
         // Sin conexión: sigue con el equipo que tenía.
       }
     }
+    final km = _cargarKm();
     try {
       final rango = (_desdeTareas, _hastaTareas);
       _desdeCargado ??= _pideRango ? null : _ventanaPorDefecto();
@@ -638,6 +685,7 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       error = e.toString();
     }
+    await km;
     // Las sucursales son secundarias: si fallan no bloquean la lista.
     try {
       _sucursales = await _api.listarSucursales();
@@ -670,6 +718,8 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       return const [];
     }
+    // Cambió el día, o al entrar no hubo señal: se pide el kilometraje.
+    if (_km == null || (_km!.aplica && kilometraje == null)) await _cargarKm();
     if (!soloCambios) _ultimaCompleta = DateTime.now();
     final List<Guia> nuevas;
     if (soloCambios) {

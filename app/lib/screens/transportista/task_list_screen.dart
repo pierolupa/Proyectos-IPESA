@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/estado_guia.dart';
 import '../comercial/rastreo_screen.dart';
 import '../../models/guia.dart';
+import '../../models/kilometraje.dart';
 import '../../models/tipo_entrega.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -16,6 +17,7 @@ import '../../widgets/custodia.dart';
 import '../../widgets/despacho_corte.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../widgets/estado_badge.dart';
+import '../../widgets/kilometraje.dart';
 import '../../widgets/transbordo.dart';
 import 'capture_flow_screen.dart';
 import 'entrega_flow_screen.dart';
@@ -82,6 +84,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
     ].any((c) => c.toLowerCase().contains(q));
   }
 
+  /// Recién puso el km final que le faltaba: el inicial de hoy sale con ese
+  /// mismo número.
+  int? _kmRecienCerrado;
+
+  /// Tocó "Cerrar mi día".
+  bool _cerrandoDia = false;
+
+  /// Entregó todo pero dijo "Todavía no termino": no se le insiste hasta
+  /// que vuelva a tener guías y las entregue.
+  bool _sigueEnRuta = false;
+
   void _nuevaGuia() =>
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const CaptureFlowScreen()));
@@ -134,13 +147,26 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final nombre = appState.transportistaActual;
     final todas = appState.guiasDelTransportista(nombre);
     final recibidos = appState.transbordosPara(nombre);
-    _anunciarTransbordos(recibidos);
+    final km = appState.kilometraje;
+    // Sin su kilometraje no trabaja: primero eso.
+    final faltaKm = km?.falta;
+    if (faltaKm == null) _anunciarTransbordos(recibidos);
     // Las entregadas desaparecen de "Pendientes"; las de hoy quedan a la
     // vista en la otra pestaña.
     final pendientes = todas.where((g) => !g.estado.esCerrada).toList();
     final entregadasHoy = todas
         .where((g) => g.estado.esFinal && _esHoy(g.fechaActualizacion))
         .toList();
+    if (pendientes.isNotEmpty) _sigueEnRuta = false;
+    final kmHoy = km?.hoy;
+    final pideFinal =
+        kmHoy != null &&
+        (_cerrandoDia ||
+            (kmHoy.finalKm == null &&
+                pendientes.isEmpty &&
+                entregadasHoy.isNotEmpty &&
+                !_sigueEnRuta));
+    final pasoKm = faltaKm ?? (pideFinal ? PasoKm.finalHoy : null);
     final q = _busqueda.text.trim().toLowerCase();
     final guias = (_verEntregadas ? entregadasHoy : pendientes)
         .where((g) => _coincide(g, q))
@@ -161,13 +187,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
         drawer: _MenuTransportista(
           nombre: nombre,
           onRecepcionar: appState.esAlmacenero ? _recepcionar : null,
-          onEntregaConIA: _entregaConIA,
+          onEntregaConIA: faltaKm == null ? _entregaConIA : null,
           onRastrear: _rastrear,
           onCerrarSesion: _cerrarSesion,
         ),
         bottomNavigationBar: const BandaMarcas(),
         // Sin pendientes, "Nueva guía" ya está en la tarjeta de ruta completada.
-        floatingActionButton: !_verEntregadas && pendientes.isEmpty
+        floatingActionButton:
+            pasoKm != null || (!_verEntregadas && pendientes.isEmpty)
             ? null
             : FloatingActionButton.extended(
                 icon: const Icon(Icons.photo_camera_outlined),
@@ -179,40 +206,86 @@ class _TaskListScreenState extends State<TaskListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Cabecera(
-                nombre: nombre,
-                pendientes: pendientes.length,
-                onMenu: () => _scaffold.currentState?.openDrawer(),
-                onRastrear: _rastrear,
-              ),
-              if (appState.esAlmacenero)
-                _OpcionTransporteCarga(onTap: _transporteDeCarga),
-              _Pestanas(
-                izquierda: 'Pendientes · ${pendientes.length}',
-                derecha: 'Entregadas hoy · ${entregadasHoy.length}',
-                derechaActiva: _verEntregadas,
-                onCambio: (v) => setState(() => _verEntregadas = v),
-              ),
-              if (appState.entregasEnviando > 0)
-                _EntregasPorEnviar(
-                  cantidad: appState.entregasEnviando,
-                  onReintentar: appState.reenviarPendientes,
+              if (pasoKm != null) ...[
+                BarraMarca(
+                  conQr: true,
+                  inicio: [
+                    BotonBarra(
+                      ayuda: 'Menú',
+                      icono: Icons.menu_rounded,
+                      onPressed: () => _scaffold.currentState?.openDrawer(),
+                    ),
+                  ],
                 ),
-              if (appState.recordatorioPorActivar && !_sinRecordatorio)
-                InvitacionRecordatorio(
-                  onActivar: _activarRecordatorio,
-                  onAhoraNo: () => setState(() => _sinRecordatorio = true),
+                Expanded(
+                  child: FormularioKm(
+                    key: ValueKey(pasoKm),
+                    paso: pasoKm,
+                    jornada: km!,
+                    sugerido: switch (pasoKm) {
+                      PasoKm.inicial => _kmRecienCerrado,
+                      PasoKm.finalHoy => kmHoy?.finalKm,
+                      _ => null,
+                    },
+                    conPasos:
+                        pasoKm == PasoKm.finalPendiente ||
+                        (pasoKm == PasoKm.inicial && _kmRecienCerrado != null),
+                    guiasPendientes: pendientes.length,
+                    onListo: (numero) => setState(() {
+                      _kmRecienCerrado = pasoKm == PasoKm.finalPendiente
+                          ? numero
+                          : null;
+                      _cerrandoDia = false;
+                    }),
+                    onAhoraNo: pasoKm != PasoKm.finalHoy
+                        ? null
+                        : () => setState(() {
+                            _cerrandoDia = false;
+                            _sigueEnRuta = true;
+                          }),
+                  ),
                 ),
-              Expanded(
-                child: _lista(
-                  context,
-                  appState,
-                  guias,
-                  sinPendientes: !_verEntregadas && pendientes.isEmpty,
-                  entregadasHoy: entregadasHoy.length,
-                  recibidos: _verEntregadas ? const [] : recibidos,
+              ] else ...[
+                _Cabecera(
+                  nombre: nombre,
+                  pendientes: pendientes.length,
+                  onMenu: () => _scaffold.currentState?.openDrawer(),
+                  onRastrear: _rastrear,
                 ),
-              ),
+                if (appState.esAlmacenero)
+                  _OpcionTransporteCarga(onTap: _transporteDeCarga),
+                if (kmHoy != null)
+                  BarraKm(
+                    hoy: kmHoy,
+                    onCerrar: () => setState(() => _cerrandoDia = true),
+                  ),
+                _Pestanas(
+                  izquierda: 'Pendientes · ${pendientes.length}',
+                  derecha: 'Entregadas hoy · ${entregadasHoy.length}',
+                  derechaActiva: _verEntregadas,
+                  onCambio: (v) => setState(() => _verEntregadas = v),
+                ),
+                if (appState.entregasEnviando > 0)
+                  _EntregasPorEnviar(
+                    cantidad: appState.entregasEnviando,
+                    onReintentar: appState.reenviarPendientes,
+                  ),
+                if (appState.recordatorioPorActivar && !_sinRecordatorio)
+                  InvitacionRecordatorio(
+                    onActivar: _activarRecordatorio,
+                    onAhoraNo: () => setState(() => _sinRecordatorio = true),
+                  ),
+                Expanded(
+                  child: _lista(
+                    context,
+                    appState,
+                    guias,
+                    sinPendientes: !_verEntregadas && pendientes.isEmpty,
+                    entregadasHoy: entregadasHoy.length,
+                    recibidos: _verEntregadas ? const [] : recibidos,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -400,7 +473,9 @@ class _MenuTransportista extends StatelessWidget {
 
   /// Recepcionar guías: solo los almaceneros (null para los demás).
   final VoidCallback? onRecepcionar;
-  final VoidCallback onEntregaConIA;
+
+  /// null mientras le falta su kilometraje del día.
+  final VoidCallback? onEntregaConIA;
   final VoidCallback onRastrear;
   final VoidCallback onCerrarSesion;
 
@@ -477,13 +552,14 @@ class _MenuTransportista extends StatelessWidget {
               'Fotografía las guías que llegan a tu almacén',
               recepcionar,
             ),
-          opcion(
-            Icons.smart_toy_outlined,
-            'Entrega inteligente',
-            'Entrega varias tareas con sus fotos',
-            onEntregaConIA,
-            chispa: true,
-          ),
+          if (onEntregaConIA case final entregar?)
+            opcion(
+              Icons.smart_toy_outlined,
+              'Entrega inteligente',
+              'Entrega varias tareas con sus fotos',
+              entregar,
+              chispa: true,
+            ),
           opcion(
             Icons.manage_search_rounded,
             'Rastrear guía',

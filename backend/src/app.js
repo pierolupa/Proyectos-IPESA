@@ -25,6 +25,7 @@ const { claveGuia, despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = requi
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
 const tercero = require('./tercero');
+const kilometraje = require('./kilometraje');
 const transporteCarga = require('./transporteCarga');
 const avisos = require('./avisos');
 
@@ -837,6 +838,7 @@ app.get('/cron/recordatorio', async (req, res, next) => {
 });
 
 /** Solo para pruebas: olvida el último recordatorio enviado. */
+app.olvidarKilometrajes = () => conKilometraje.clear();
 app.olvidarRecordatorio = () => { ultimoRecordatorio = null; };
 
 // Guías de las hojas externas de despachos (solo lectura): de "Despachos
@@ -1171,9 +1173,43 @@ async function sucursalesParaRegistro() {
   }
 }
 
+// Quién ya puso su km inicial y qué día: así registrar varias guías en el
+// día no vuelve a leer la hoja.
+const conKilometraje = new Map(); // nombre → día
+
+/**
+ * El transportista no registra guías sin su kilometraje del día (ver
+ * kilometraje.js). Si la hoja no se puede leer, no lo deja parado: la app se
+ * lo pide igual.
+ */
+async function exigirKilometraje(req, res, next) {
+  if (!kilometraje.seLePide(req.usuario)) return next();
+  const nombre = req.usuario.nombre.trim().toLowerCase();
+  const hoy = kilometraje.diaDe(Date.now());
+  if (conKilometraje.get(nombre) === hoy) return next();
+  let falta;
+  try {
+    falta = kilometraje.queFalta(
+      kilometraje.situacion(await repo.listarKilometrajes(), nombre, hoy),
+    );
+  } catch (err) {
+    console.error(err);
+    return next();
+  }
+  if (falta) {
+    return res.status(409).json({
+      error: `Primero pon tu kilometraje ${falta === 'final' ? 'final del día anterior' : 'inicial de hoy'}. `
+        + 'Si la app no te lo pide, ciérrala por completo y vuelve a abrirla.',
+      codigo: kilometraje.CODIGO_FALTA,
+    });
+  }
+  conKilometraje.set(nombre, hoy);
+  next();
+}
+
 // Asignación: crea una guía "en ruta" a partir del número leído por OCR.
 // GPS obligatorio (ARCHITECTURE.md, sección 5).
-app.post('/guias', async (req, res, next) => {
+app.post('/guias', exigirKilometraje, async (req, res, next) => {
   try {
     // El transportista registra a su nombre, diga lo que diga la app.
     if (esTransportista(req) && req.body && typeof req.body === 'object') {
@@ -1201,7 +1237,7 @@ app.post('/guias', async (req, res, next) => {
 // valida por separado: las que fallan vuelven con su error y las demás se
 // registran igual. Responde { resultados: [{ guia } | { error }] } en el
 // mismo orden.
-app.post('/guias/lote', async (req, res, next) => {
+app.post('/guias/lote', exigirKilometraje, async (req, res, next) => {
   try {
     const { guias } = req.body || {};
     aSuNombre(req, guias);
@@ -1269,7 +1305,7 @@ function abiertasDelCorte(guias, codigo) {
 // llegan juntas (POST /despachos-corte/:codigo/llegada). Con
 // `despachoCorte` (el código de uno que sigue en camino) las suma a ese
 // corte en vez de crear otro. Responde { despacho_corte, resultados }.
-app.post('/despachos-corte', async (req, res, next) => {
+app.post('/despachos-corte', exigirKilometraje, async (req, res, next) => {
   try {
     const { guias, despachoCorte } = req.body || {};
     aSuNombre(req, guias);
@@ -2688,6 +2724,191 @@ app.post('/tercero/entregar', conTope('entregar'), async (req, res, next) => {
     limpiarTransbordoAbierto(guia);
     await repo.actualizarGuia(guia._row, guia);
     res.json(guiaParaTercero(guia));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Kilometraje diario (ver kilometraje.js) ─────────────────────────────
+
+const kmParaApp = (r) => r && {
+  dia: r.dia,
+  transportista: r.transportista,
+  km_inicial: r.km_inicial,
+  hora_inicial: r.hora_inicial,
+  km_final: r.km_final,
+  hora_final: r.hora_final,
+  corregido_por: r.corregido_por || '',
+};
+const jornadaParaApp = ({ hoy, pendiente, ultimo }, dia) => ({
+  aplica: true,
+  dia,
+  hoy: kmParaApp(hoy),
+  pendiente: kmParaApp(pendiente),
+  ultimo,
+});
+
+/** Solo para las cuentas a las que se les pide. */
+function conductor(req, res, next) {
+  if (kilometraje.seLePide(req.usuario)) return next();
+  res.status(403).json({ error: 'A tu cuenta no se le pide kilometraje.' });
+}
+
+// Cómo va el transportista hoy: la app sabe si le falta algo.
+app.get('/kilometraje', async (req, res, next) => {
+  try {
+    if (!kilometraje.seLePide(req.usuario)) return res.json({ aplica: false });
+    const dia = kilometraje.diaDe(Date.now());
+    const registros = await repo.listarKilometrajes();
+    res.json(jornadaParaApp(kilometraje.situacion(registros, req.usuario.nombre, dia), dia));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const KM_INVALIDO = { error: 'Escribe el número que marca el tablero, sin letras ni decimales.' };
+
+app.post('/kilometraje/inicial', conductor, async (req, res, next) => {
+  try {
+    const km = kilometraje.kmValido(req.body?.km);
+    if (km === null) return res.status(400).json(KM_INVALIDO);
+    const ahora = Date.now();
+    const dia = kilometraje.diaDe(ahora);
+    const { nombre } = req.usuario;
+    const actual = kilometraje.situacion(await repo.listarKilometrajes(), nombre, dia);
+    // Ya lo puso (reintento, u otro celular): vale el primero.
+    if (actual.hoy) return res.json(jornadaParaApp(actual, dia));
+    if (actual.pendiente) {
+      return res.status(409).json({
+        error: 'Primero pon el kilometraje final del último día que trabajaste.',
+        codigo: kilometraje.CODIGO_FALTA,
+      });
+    }
+    const duda = kilometraje.dudaInicial(km, actual.ultimo);
+    if (duda && req.body?.confirmado !== true) {
+      return res.status(409).json({ error: duda, codigo: kilometraje.CODIGO_CONFIRMAR });
+    }
+    const hoy = {
+      dia,
+      transportista: nombre,
+      km_inicial: km,
+      hora_inicial: kilometraje.horaDe(ahora),
+      km_final: null,
+      hora_final: '',
+    };
+    await repo.crearKilometraje(hoy);
+    res.status(201).json(jornadaParaApp({ ...actual, hoy }, dia));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// `dia`: el de hoy, o el día anterior que quedó sin cerrar.
+app.post('/kilometraje/final', conductor, async (req, res, next) => {
+  try {
+    const km = kilometraje.kmValido(req.body?.km);
+    if (km === null) return res.status(400).json(KM_INVALIDO);
+    const ahora = Date.now();
+    const hoy = kilometraje.diaDe(ahora);
+    const { nombre } = req.usuario;
+    const registros = await repo.listarKilometrajes();
+    const actual = kilometraje.situacion(registros, nombre, hoy);
+    const dia = req.body?.dia ?? hoy;
+    const registro = [actual.hoy, actual.pendiente].find((r) => r?.dia === dia);
+    if (!registro) {
+      // Reintento de un día que ya quedó cerrado.
+      const cerrado = registros.some(
+        (r) => r.dia === dia && dia < hoy && kilometraje.mismo(r.transportista, nombre),
+      );
+      if (cerrado) return res.json(jornadaParaApp(actual, hoy));
+      return res.status(409).json({
+        error: 'Ese día no tiene kilometraje inicial.',
+        codigo: kilometraje.CODIGO_FALTA,
+      });
+    }
+    const minimo = registro.km_final ?? registro.km_inicial;
+    if (km < minimo) {
+      return res.status(400).json({
+        error: registro.km_final === null
+          ? `El final no puede ser menor que el inicial (${kilometraje.conMiles(minimo)} km).`
+          : `Ya pusiste ${kilometraje.conMiles(minimo)} km: solo puede subir. Si te equivocaste, avisa al administrador.`,
+      });
+    }
+    const duda = kilometraje.dudaFinal(km, registro.km_inicial);
+    if (duda && req.body?.confirmado !== true) {
+      return res.status(409).json({ error: duda, codigo: kilometraje.CODIGO_CONFIRMAR });
+    }
+    registro.km_final = km;
+    const hora = kilometraje.horaDe(ahora);
+    registro.hora_final = dia === hoy
+      ? hora
+      : `${kilometraje.diaParaHoja(hoy)} ${hora}`;
+    await repo.actualizarKilometraje(registro);
+    res.json(jornadaParaApp(kilometraje.situacion(registros, nombre, hoy), hoy));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Los kilometrajes de un día, para el panel. `sin_empezar`: los
+// transportistas activos que aún no ponen el inicial. El sub administrador
+// ve solo los de su equipo.
+app.get('/kilometrajes', soloAdministradores, async (req, res, next) => {
+  try {
+    const dia = req.query.dia ?? kilometraje.diaDe(Date.now());
+    if (!kilometraje.DIA_ISO.test(dia)) {
+      return res.status(400).json({ error: 'Día inválido (usa AAAA-MM-DD).' });
+    }
+    const [registros, usuarios] = await Promise.all([
+      repo.listarKilometrajes(),
+      repo.listarUsuarios(),
+    ]);
+    const deSuEquipo = (nombre) => req.usuario.rol !== ROLES.SUB_ADMINISTRADOR
+      || usuarios.some(
+        (u) => mismoNombre(u.nombre, nombre) && mismoNombre(u.encargado, req.usuario.nombre),
+      );
+    const delDia = registros.filter(
+      (r) => r.dia === dia && r.km_inicial !== null && deSuEquipo(r.transportista),
+    );
+    const orden = (a, b) => a.localeCompare(b, 'es');
+    res.json({
+      dia,
+      registros: delDia
+        .map(kmParaApp)
+        .sort((a, b) => orden(a.transportista, b.transportista)),
+      sin_empezar: usuarios
+        .filter((u) => u.activo && u.nombre.trim() && kilometraje.seLePide(u))
+        .map((u) => u.nombre.trim())
+        .filter((n) => deSuEquipo(n) && !delDia.some((r) => mismoNombre(r.transportista, n)))
+        .sort(orden),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Corrección del administrador. `km_final` null = lo deja pendiente.
+app.patch('/kilometrajes', soloAdministrador, async (req, res, next) => {
+  try {
+    const { transportista, dia } = req.body || {};
+    const inicial = kilometraje.kmValido(req.body?.km_inicial);
+    const final = req.body?.km_final === null ? null : kilometraje.kmValido(req.body?.km_final);
+    if (inicial === null || (final === null && req.body?.km_final !== null)) {
+      return res.status(400).json(KM_INVALIDO);
+    }
+    if (final !== null && final < inicial) {
+      return res.status(400).json({ error: 'El final no puede ser menor que el inicial.' });
+    }
+    const registro = (await repo.listarKilometrajes()).find(
+      (r) => r.dia === dia && mismoNombre(r.transportista, transportista),
+    );
+    if (!registro) return res.status(404).json({ error: 'No hay kilometraje de ese día.' });
+    registro.km_inicial = inicial;
+    if (final === null) registro.hora_final = '';
+    registro.km_final = final;
+    registro.corregido_por = req.usuario.nombre;
+    await repo.actualizarKilometraje(registro);
+    res.json(kmParaApp(registro));
   } catch (err) {
     next(err);
   }

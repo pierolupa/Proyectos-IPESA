@@ -40,6 +40,9 @@ class _Servidor {
     if (request.url.path.endsWith('/sucursales')) {
       return http.Response('[]', 200);
     }
+    if (request.url.path.endsWith('/kilometraje')) {
+      return http.Response('{"aplica":false}', 200);
+    }
     pedidos++;
     return http.Response(jsonEncode(guias), 200);
   });

@@ -1,4 +1,5 @@
 import 'comunicados_admin.dart';
+import 'kilometraje_admin.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -58,6 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'Operación',
     'Transportistas',
     'Dashboard',
+    'Kilometraje',
     'Sucursales',
     'Comunicados',
   ];
@@ -174,7 +176,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   0 => _PestanaGuias(ancha: ancha),
                   1 => const PestanaTransportistas(),
                   2 => const _PestanaDashboard(),
-                  3 => const _PestanaSucursales(),
+                  3 => const PestanaKilometraje(),
+                  4 => const _PestanaSucursales(),
                   _ => const PestanaComunicados(),
                 },
               ),
@@ -214,7 +217,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 onMigrarFotos: () => mostrarMigrarFotos(context),
                 onCerrarSesion: _cerrarSesion,
               ),
-              floatingActionButton: _pestana == 3 && !subAdmin
+              floatingActionButton: _pestana == 4 && !subAdmin
                   ? FloatingActionButton.extended(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
@@ -270,6 +273,7 @@ const _secciones = [
   (Icons.description_sharp, 'Guías'),
   (Icons.local_shipping_sharp, 'Transportistas'),
   (Icons.bar_chart_sharp, 'Dashboard'),
+  (Icons.speed_rounded, 'Kilometraje'),
   (Icons.store_sharp, 'Sucursales'),
   (Icons.campaign_outlined, 'Comunicados'),
 ];

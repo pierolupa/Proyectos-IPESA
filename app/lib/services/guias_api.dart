@@ -7,6 +7,7 @@ import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
 import '../models/guia.dart';
+import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
 import '../models/tipo_entrega.dart';
@@ -56,8 +57,11 @@ Map<String, String> _fotoJson(Uint8List foto) => {
 };
 
 class ApiException implements Exception {
-  ApiException(this.mensaje, {this.codigo});
+  ApiException(this.mensaje, {this.codigo, this.clave});
   final String mensaje;
+
+  /// Qué pasó, cuando el servidor lo distingue (p. ej. 'confirmar_km').
+  final String? clave;
 
   /// Código HTTP de la respuesta, si vino del servidor.
   final int? codigo;
@@ -256,6 +260,7 @@ class GuiasApi {
       throw ApiException(
         body['error'] as String? ?? 'Error inesperado del servidor.',
         codigo: res.statusCode,
+        clave: body['codigo'] as String?,
       );
     } on ApiException {
       rethrow;
@@ -306,6 +311,58 @@ class GuiasApi {
       Uri.parse('$apiBaseUrl/sucursales/${Uri.encodeComponent(nombre)}'),
     );
     if (res.statusCode != 204) _lanzarError(res);
+  }
+
+  // ── Kilometraje diario ───────────────────────────────────────────────
+
+  Future<JornadaKm> kilometraje() async {
+    final res = await _client.get(Uri.parse('$apiBaseUrl/kilometraje'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return JornadaKm.fromJson(_decodeBody(res));
+  }
+
+  /// [dia] null: el km inicial de hoy; si no, el final de ese día.
+  /// [confirmado]: el transportista ya revisó un número que no cuadraba.
+  Future<JornadaKm> registrarKm(
+    int km, {
+    String? dia,
+    bool confirmado = false,
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$apiBaseUrl/kilometraje/${dia == null ? 'inicial' : 'final'}'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'km': km,
+        'dia': ?dia,
+        if (confirmado) 'confirmado': true,
+      }),
+    );
+    if (res.statusCode != 200 && res.statusCode != 201) _lanzarError(res);
+    return JornadaKm.fromJson(_decodeBody(res));
+  }
+
+  /// Los de todos en un día (administrador).
+  Future<DiaKm> kilometrajesDelDia(String dia) async {
+    final res = await _client.get(
+      Uri.parse('$apiBaseUrl/kilometrajes?dia=$dia'),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
+    return DiaKm.fromJson(_decodeBody(res));
+  }
+
+  /// Corrige un día. [finalKm] null: queda pendiente.
+  Future<void> corregirKm(RegistroKm r, int inicial, int? finalKm) async {
+    final res = await _client.patch(
+      Uri.parse('$apiBaseUrl/kilometrajes'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'transportista': r.transportista,
+        'dia': r.dia,
+        'km_inicial': inicial,
+        'km_final': finalKm,
+      }),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
   }
 
   /// Los comunicados del equipo comercial (el comercial solo recibe los

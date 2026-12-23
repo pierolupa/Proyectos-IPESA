@@ -771,7 +771,71 @@ async function quitarSuscripciones(endpoints) {
   await escribirAvisos(sheets, spreadsheetId, quedan);
 }
 
+// Pestaña "Kilometraje": una fila por transportista y día (ver
+// kilometraje.js). La crea el servidor la primera vez, con sus encabezados
+// en el mismo paso: si dos transportistas la estrenan a la vez, el id fijo
+// hace que solo una de las dos creaciones pase.
+const KM_PESTANA = 'Kilometraje';
+const KM_ID = 20261223;
+const KM_COLUMNAS = [
+  'fecha', 'transportista', 'km_inicial', 'hora_inicial', 'km_final', 'hora_final',
+  'recorrido', 'corregido_por',
+];
+
 const esSinPestana = (err) => String(err?.message).includes('Unable to parse range');
+
+/** "23/12/2026" (o la fecha que Sheets convirtió a número) → "2026-12-23". */
+function diaDeCelda(valor) {
+  if (typeof valor === 'number') {
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(valor) * 86400000)
+      .toISOString().slice(0, 10);
+  }
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(String(valor ?? ''));
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
+
+function kmDeCelda(valor) {
+  if (typeof valor === 'number') return Math.round(valor);
+  const cifras = String(valor ?? '').replace(/\D/g, '');
+  return cifras ? Number(cifras) : null;
+}
+
+/** Los kilometrajes: [{ dia, transportista, km_inicial, ..., _row }]. */
+async function listarKilometrajes() {
+  const sheets = await getSheetsClient();
+  let res;
+  try {
+    res = await sheets.spreadsheets.values.get({
+      spreadsheetId: requireSheetId(),
+      range: `'${KM_PESTANA}'!A2:H`,
+      valueRenderOption: 'UNFORMATTED_VALUE',
+    });
+  } catch (err) {
+    if (esSinPestana(err)) return []; // Nadie lo puso todavía.
+    throw err;
+  }
+  return (res.data.values || [])
+    .map((f, i) => ({
+      dia: diaDeCelda(f[0]),
+      transportista: String(f[1] ?? '').trim(),
+      km_inicial: kmDeCelda(f[2]),
+      hora_inicial: String(f[3] ?? ''),
+      km_final: kmDeCelda(f[4]),
+      hora_final: String(f[5] ?? ''),
+      corregido_por: String(f[7] ?? ''),
+      _row: i + 2,
+    }))
+    .filter((r) => r.dia && r.transportista);
+}
+
+function filaDeKilometraje(r) {
+  const [a, m, d] = r.dia.split('-');
+  const recorrido = r.km_final === null ? '' : r.km_final - r.km_inicial;
+  return [
+    `${d}/${m}/${a}`, r.transportista, r.km_inicial, r.hora_inicial,
+    r.km_final ?? '', r.hora_final || '', recorrido, r.corregido_por || '',
+  ];
+}
 
 /** El id de una pestaña del servidor; si no existe, la crea. */
 async function idDePestanaPropia(sheets, spreadsheetId, { titulo, id: idNuevo, columnas }) {
@@ -816,6 +880,40 @@ async function idDePestanaPropia(sheets, spreadsheetId, { titulo, id: idNuevo, c
     if (id === undefined) throw err;
     return id;
   }
+}
+
+/** Agrega la fila del día, al final. */
+async function crearKilometraje(registro) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, {
+    titulo: KM_PESTANA, id: KM_ID, columnas: KM_COLUMNAS,
+  });
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          appendCells: {
+            sheetId,
+            rows: [{ values: filaDeKilometraje(registro).map(celdaNueva) }],
+            fields: 'userEnteredValue',
+          },
+        },
+      ],
+    },
+  });
+}
+
+/** Sobrescribe la fila de un registro leído con listarKilometrajes. */
+async function actualizarKilometraje(registro) {
+  const sheets = await getSheetsClient();
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: requireSheetId(),
+    range: `'${KM_PESTANA}'!A${registro._row}:H${registro._row}`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [filaDeKilometraje(registro)] },
+  });
 }
 
 // Pestaña "Transportes": los transportes de carga que elige el almacenero,
@@ -1498,6 +1596,9 @@ module.exports = {
   listarSuscripciones,
   guardarSuscripcion,
   quitarSuscripciones,
+  listarKilometrajes,
+  crearKilometraje,
+  actualizarKilometraje,
   listarTransportes,
   crearTransporte,
   // Exportadas además para poder testear el parseo sin credenciales reales.

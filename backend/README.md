@@ -130,6 +130,13 @@ en Google Drive, o la URL del blob si está en Vercel Blob. Solo se guarda
 la foto de la entrega final. Es **privada**: no se abre directo, se ve en
 la app vía `GET /guias/:numeroGuia/foto`.
 
+**Pestaña "Kilometraje"** (la crea el servidor la primera vez): una fila por
+transportista y día con `fecha`, `transportista`, `km_inicial`,
+`hora_inicial`, `km_final`, `hora_final`, `recorrido` y `corregido_por`. Es
+obligatorio: sin el inicial de hoy, el transportista no puede registrar
+guías (`409`, código `falta_kilometraje`). A los almaceneros y al transporte
+tercero no se les pide. Ver `src/kilometraje.js`.
+
 **Pestaña "Transportes"** (la crea el servidor): los transportes de carga que
 eligen los almaceneros, un nombre por fila en la columna `nombre`; se edita a
 mano, y uno nuevo que escriban al despachar se agrega solo. Las guías que se
@@ -359,6 +366,11 @@ Al terminar, Vercel te da una URL pública (algo como
 | `GET` | `/api/guias/transportista/:nombre` | Tareas de un transportista, más las que otro le quiere pasar (transbordo pendiente). |
 | `GET` | `/api/transportes` | La lista de transportes de carga (solo almaceneros). |
 | `POST` | `/api/despachos-transporte` | `{ transporte, guias }`: el almacén despacha varias guías con un transporte de carga; quedan cerradas en el mismo paso. Responde como `/api/guias/lote`. |
+| `GET` | `/api/kilometraje` | Cómo va el transportista hoy: `{ aplica, dia, hoy, pendiente, ultimo }`. `aplica: false` para almaceneros y los demás perfiles. |
+| `POST` | `/api/kilometraje/inicial` | `{ km, confirmado? }`: el kilometraje inicial de hoy, una vez al día. 409 `falta_kilometraje` si un día anterior quedó sin final; 409 `confirmar_km` si no cuadra con el último (se manda otra vez con `confirmado: true`). |
+| `POST` | `/api/kilometraje/final` | `{ km, dia?, confirmado? }`: el final de hoy (o de `dia`, el que quedó sin cerrar). No puede ser menor que el inicial; el de hoy puede subir, no bajar. |
+| `GET` | `/api/kilometrajes?dia=AAAA-MM-DD` | Los del día y quién no empezó (administrador; el sub administrador, su equipo). |
+| `PATCH` | `/api/kilometrajes` | Corrección del administrador: `{ transportista, dia, km_inicial, km_final }` (`km_final: null` = lo deja pendiente). |
 
 Las rutas que actúan sobre una guía aceptan `fechaCreacion` (en el body o en
 la query) para elegir el registro exacto cuando el mismo número se registró

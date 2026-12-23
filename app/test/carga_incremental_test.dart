@@ -52,6 +52,9 @@ void main() {
         recuperarFotos++;
         return http.Response(respuestaRecuperar, 200);
       }
+      if (request.url.path.endsWith('/kilometraje')) {
+        return http.Response('{"aplica":false}', 200);
+      }
       pedidos.add(request.url);
       return http.Response(jsonEncode(respuesta), 200);
     });
