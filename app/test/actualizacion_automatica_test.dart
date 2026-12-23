@@ -64,6 +64,10 @@ void main() {
   testWidgets('El admin ve la entrega sin actualizar y recibe un aviso', (
     tester,
   ) async {
+    // Angosta: el mapa va arriba y la lista debajo.
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final servidor = _Servidor([_guia('T001-1', 'en_ruta')]);
     final appState = AppState(api: GuiasApi(client: servidor.client));
     await appState.cargarGuias();
@@ -74,6 +78,7 @@ void main() {
       ),
     );
     expect(find.text('Todas · 1'), findsOneWidget);
+    expect(find.byType(MapaGuias), findsOneWidget);
     expect(find.text('T001-1'), findsOneWidget);
 
     servidor.guias = [_guia('T001-1', 'entregado'), _guia('T001-2', 'en_ruta')];

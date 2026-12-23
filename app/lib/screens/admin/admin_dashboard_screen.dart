@@ -780,7 +780,10 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
     );
 
     final filtros = Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+      // En el celular, justo para que los dos entren en una fila.
+      padding: widget.ancha
+          ? const EdgeInsets.fromLTRB(24, 4, 24, 12)
+          : const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Wrap(
         spacing: 10,
         runSpacing: 8,
@@ -789,88 +792,92 @@ class _PestanaGuiasState extends State<_PestanaGuias> {
       ),
     );
 
-    final lista = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            widget.ancha ? 0 : 24,
-            0,
-            widget.ancha ? 0 : 24,
-            10,
-          ),
-          child: TextField(
-            onChanged: (v) => setState(() => _busqueda = v),
-            decoration: const InputDecoration(
-              hintText: 'Buscar guía, cliente o transportista',
-              prefixIcon: Icon(Icons.search),
-              contentPadding: EdgeInsets.symmetric(vertical: 12),
+    final buscador = TextField(
+      onChanged: (v) => setState(() => _busqueda = v),
+      decoration: const InputDecoration(
+        hintText: 'Buscar guía, cliente o transportista',
+        prefixIcon: Icon(Icons.search),
+        contentPadding: EdgeInsets.symmetric(vertical: 12),
+      ),
+    );
+    final mapa = MapaGuias(
+      guias: guias,
+      // Al buscar a un transportista, su ruta.
+      recorrido: _busqueda.trim().isNotEmpty && _deUnSoloTransportista(guias),
+      esquinas: widget.ancha,
+    );
+    // En el celular el mapa y la lista se desplazan juntos, para no
+    // quitarle espacio a las guías.
+    final margen = widget.ancha ? 0.0 : 16.0;
+    final lista = RefreshIndicator(
+      onRefresh: () => context.read<AppState>().cargarGuias(),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (!widget.ancha) ...[
+            SliverToBoxAdapter(child: filtros),
+            SliverToBoxAdapter(child: SizedBox(height: 320, child: mapa)),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(margen, 14, margen, 10),
+              sliver: SliverToBoxAdapter(child: buscador),
             ),
-          ),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => context.read<AppState>().cargarGuias(),
-            child: guias.isEmpty
-                ? ListView(
-                    children: const [
-                      SizedBox(height: 100),
-                      Center(
-                        child: Text(
-                          'No hay guías en estas fechas con este filtro.',
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      widget.ancha ? 0 : 24,
-                      0,
-                      widget.ancha ? 0 : 24,
-                      24,
-                    ),
-                    itemCount: guias.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) =>
-                        TarjetaGuiaAdmin(guia: guias[i]),
-                  ),
-          ),
-        ),
-      ],
+          ],
+          if (guias.isEmpty)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 60, 24, 60),
+                child: Text(
+                  'No hay guías en estas fechas con este filtro.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(margen, 0, margen, 24),
+              sliver: SliverList.separated(
+                itemCount: guias.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, i) => TarjetaGuiaAdmin(guia: guias[i]),
+              ),
+            ),
+        ],
+      ),
     );
 
     return _conCarga(
       context,
       appState,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          filtros,
-          Expanded(
-            child: widget.ancha
-                ? Padding(
+      !widget.ancha
+          ? lista
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                filtros,
+                Expanded(
+                  child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(width: 400, child: lista),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: MapaGuias(
-                            guias: guias,
-                            // Al buscar a un transportista, su ruta.
-                            recorrido:
-                                _busqueda.trim().isNotEmpty &&
-                                _deUnSoloTransportista(guias),
+                        SizedBox(
+                          width: 400,
+                          child: Column(
+                            children: [
+                              buscador,
+                              const SizedBox(height: 10),
+                              Expanded(child: lista),
+                            ],
                           ),
                         ),
+                        const SizedBox(width: 18),
+                        Expanded(child: mapa),
                       ],
                     ),
-                  )
-                : lista,
-          ),
-        ],
-      ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -1454,9 +1461,13 @@ class _LeyendaMapa extends StatelessWidget {
             children: [
               marca,
               const SizedBox(width: 6),
-              Text(
-                texto,
-                style: const TextStyle(fontSize: 12.5, color: Colors.white),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white),
+                ),
               ),
             ],
           ),
