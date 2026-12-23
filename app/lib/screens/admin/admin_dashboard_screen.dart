@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/estado_guia.dart';
 import '../../models/guia.dart';
+import '../../models/parada.dart';
 import '../../services/notificador.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -26,6 +27,7 @@ import '../comercial/rastreo_screen.dart';
 import 'admin_guia_edit_screen.dart';
 import 'archivo_screen.dart';
 import 'regularizacion_screen.dart';
+import 'ruta_transportista.dart';
 import 'dashboard.dart';
 import 'sucursal_edit_screen.dart';
 import 'transportistas.dart';
@@ -1073,13 +1075,21 @@ class TarjetaGuiaAdmin extends StatelessWidget {
 
 /// Mapa con la última ubicación de cada guía (o donde se cerró) y el
 /// perímetro de las sucursales. Con [recorrido] (las guías de un solo
-/// transportista) une además esos puntos en orden de hora y marca con un
-/// camión el último.
+/// transportista) une esos puntos en orden de hora, numera sus paradas (ver
+/// [paradasDe]) y marca en verde la última posición.
 class MapaGuias extends StatelessWidget {
-  const MapaGuias({super.key, required this.guias, this.recorrido = false});
+  const MapaGuias({
+    super.key,
+    required this.guias,
+    this.recorrido = false,
+    this.esquinas = true,
+  });
 
   final List<Guia> guias;
   final bool recorrido;
+
+  /// Redondeadas; de lado a lado de la pantalla, no.
+  final bool esquinas;
 
   static LatLng? _punto(Guia g) {
     if (g.tieneUbicacionCierre) return LatLng(g.cierreLat!, g.cierreLng!);
@@ -1092,6 +1102,23 @@ class MapaGuias extends StatelessWidget {
   /// Dónde se recogió una guía ya entregada (ver [puntoDeCarga]).
   static LatLng? _recojo(Guia g, AppState app) =>
       puntoDeCarga(g, app.sucursalPorNombre(g.origen));
+
+  /// Por dónde pasó el transportista, del punto más antiguo al último:
+  /// dónde recogió cada guía y dónde la entregó.
+  static List<LatLng> _camino(AppState app, List<Guia> guias) {
+    final eventos = <(DateTime, LatLng)>[
+      for (final g in guias) ...[
+        if (_recojo(g, app) case final p?) (g.fechaCreacion, p),
+        if (_punto(g) case final p?)
+          (g.tieneUbicacionCierre ? cuandoCerro(g) : g.fechaActualizacion, p),
+      ],
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final camino = <LatLng>[];
+    for (final (_, p) in eventos) {
+      if (camino.isEmpty || camino.last != p) camino.add(p);
+    }
+    return camino;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1109,31 +1136,17 @@ class MapaGuias extends StatelessWidget {
       for (final (_, p) in conPunto) p,
       for (final (_, p) in recojos) p,
     ];
-    // Los eventos conocidos del transportista, del más antiguo al último:
-    // dónde recogió cada guía y dónde la entregó.
-    final eventos = <(DateTime, LatLng)>[
-      for (final (g, p) in recojos) (g.fechaCreacion, p),
-      for (final (g, p) in conPunto)
-        (
-          g.tieneUbicacionCierre
-              ? g.fechaCierre ?? g.fechaActualizacion
-              : g.fechaActualizacion,
-          p,
-        ),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
     // Varias guías recogidas o entregadas en el mismo sitio van en un solo
     // marcador con su número (si no, quedan una encima de otra y no se ven).
     final lugares = _agrupar([
       for (final (g, p) in recojos) (g, p, _Que.recogida),
       for (final (g, p) in conPunto)
-        (g, p, g.tieneUbicacionCierre ? _Que.entrega : _Que.abierta),
+        if (!g.tieneUbicacionCierre)
+          (g, p, _Que.abierta)
+        else if (!recorrido)
+          (g, p, _Que.entrega),
     ]);
-    final camino = <LatLng>[];
-    if (recorrido) {
-      for (final (_, p) in eventos) {
-        if (camino.isEmpty || camino.last != p) camino.add(p);
-      }
-    }
+    final camino = recorrido ? _camino(app, guias) : const <LatLng>[];
 
     // En la vista general, cada transportista en su última posición
     // conocida: el punto de su guía con el movimiento más reciente.
@@ -1156,10 +1169,10 @@ class MapaGuias extends StatelessWidget {
               coordinates: puntos,
               // Arriba más aire: la etiqueta de la unidad (nombre y hora)
               // va sobre su punto y no debe cortarse en el borde.
-              // En el recorrido, cada sitio lleva su etiqueta arriba y la
-              // leyenda va abajo: más aire en ambos bordes.
+              // En el recorrido, arriba va el selector de fechas y abajo
+              // la leyenda.
               padding: recorrido
-                  ? const EdgeInsets.fromLTRB(60, 90, 60, 110)
+                  ? const EdgeInsets.fromLTRB(36, 86, 36, 62)
                   : const EdgeInsets.fromLTRB(56, 100, 56, 56),
               maxZoom: 15,
             ),
@@ -1174,30 +1187,36 @@ class MapaGuias extends StatelessWidget {
           );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(Ipesa.radio),
+      borderRadius: BorderRadius.circular(esquinas ? Ipesa.radio : 0),
       child: Stack(
         children: [
           FlutterMap(
             key: ValueKey(puntos.length),
             options: opciones,
             children: [
-              ...capasBaseMapa(),
+              ...capasBaseMapa(gris: recorrido),
               for (final s in sucursales) capaPerimetro(s),
               if (camino.length >= 2)
                 PolylineLayer(
                   polylines: [
                     Polyline(
                       points: camino,
-                      strokeWidth: 3,
-                      color: _colorRecorrido,
-                      pattern: StrokePattern.dashed(segments: const [10, 7]),
+                      strokeWidth: 3.5,
+                      color: Ipesa.verde,
                     ),
                   ],
                 ),
               MarkerLayer(
                 markers: [
-                  for (final lugar in lugares)
-                    _marcadorLugar(context, lugar, conEtiqueta: recorrido),
+                  if (recorrido)
+                    ..._marcadoresRuta(
+                      context,
+                      guias,
+                      lugares,
+                      camino.lastOrNull,
+                    )
+                  else
+                    for (final lugar in lugares) _marcadorLugar(context, lugar),
                   for (final MapEntry(key: nombre, value: (g, p))
                       in unidades.entries)
                     Marker(
@@ -1220,56 +1239,45 @@ class MapaGuias extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (camino.isNotEmpty)
-                    Marker(
-                      point: camino.last,
-                      width: 34,
-                      height: 34,
-                      child: Tooltip(
-                        message: 'Última ubicación conocida',
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Ipesa.negro,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2.5),
-                          ),
-                          child: const Icon(
-                            Icons.local_shipping_rounded,
-                            size: 17,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
               atribucionMapa,
             ],
           ),
-          Positioned(
-            left: 16,
-            bottom: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(Ipesa.radio),
-              ),
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  const _Leyenda(color: Color(0xFF2459A8), texto: 'En ruta'),
-                  const _Leyenda(color: Color(0xFF1D6B41), texto: 'Entregado'),
-                  if (recojos.isNotEmpty)
+          if (recorrido)
+            Positioned(
+              left: 12,
+              bottom: 12,
+              child: _LeyendaRuta(conRecojo: lugares.isNotEmpty),
+            )
+          else
+            Positioned(
+              left: 16,
+              bottom: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
+                ),
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    const _Leyenda(color: Color(0xFF2459A8), texto: 'En ruta'),
                     const _Leyenda(
-                      color: _colorRecojo,
-                      texto: 'Recogida',
-                      anillo: true,
+                      color: Color(0xFF1D6B41),
+                      texto: 'Entregado',
                     ),
-                  if (recorrido)
-                    const _Leyenda(color: _colorRecorrido, texto: 'Recorrido')
-                  else ...[
+                    if (recojos.isNotEmpty)
+                      const _Leyenda(
+                        color: _colorRecojo,
+                        texto: 'Recogida',
+                        anillo: true,
+                      ),
                     const _Leyenda(
                       color: Ipesa.negro,
                       texto: 'Unidad (última posición)',
@@ -1280,10 +1288,9 @@ class MapaGuias extends StatelessWidget {
                       anillo: true,
                     ),
                   ],
-                ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1312,15 +1319,14 @@ class _Lugar {
   int get cantidad => {for (final g in todas) g.clave}.length;
 }
 
-const _cerca = 0.0004; // ~40 m
+bool _juntos(LatLng a, LatLng b) =>
+    mismoSitio(a.latitude, a.longitude, b.latitude, b.longitude);
 
 List<_Lugar> _agrupar(List<(Guia, LatLng, _Que)> eventos) {
   final lugares = <_Lugar>[];
   for (final (g, p, que) in eventos) {
     var lugar = lugares.cast<_Lugar?>().firstWhere(
-      (l) =>
-          (l!.punto.latitude - p.latitude).abs() < _cerca &&
-          (l.punto.longitude - p.longitude).abs() < _cerca,
+      (l) => _juntos(l!.punto, p),
       orElse: () => null,
     );
     if (lugar == null) {
@@ -1349,8 +1355,6 @@ String _horas(Iterable<DateTime> fechas) {
   return desde == hasta ? desde : '$desde–$hasta';
 }
 
-DateTime _cuandoEntrego(Guia g) => g.fechaCierre ?? g.fechaActualizacion;
-
 /// Lo que dice la etiqueta del sitio: "Recogió 6 · 08:37–08:39",
 /// "Entregó 2 · 10:37".
 List<String> _resumenLugar(_Lugar l) => [
@@ -1359,67 +1363,163 @@ List<String> _resumenLugar(_Lugar l) => [
         '${_horas(l.salieron.map((g) => g.fechaCreacion))}',
   if (l.entregadas.isNotEmpty)
     'Entregó ${l.entregadas.length} · '
-        '${_horas(l.entregadas.map(_cuandoEntrego))}',
+        '${_horas(l.entregadas.map(cuandoCerro))}',
 ];
 
-Marker _marcadorLugar(
+/// Qué pasó en el sitio y con qué guías, al pasar el mouse.
+String _mensajeLugar(_Lugar l) => [
+  ..._resumenLugar(l),
+  for (final g in l.todas.take(8)) '${g.numeroGuia} · ${g.destinatario}',
+  if (l.todas.length > 8) '… y ${l.todas.length - 8} más',
+].join('\n');
+
+void _abrirLugar(BuildContext context, _Lugar l) => l.cantidad == 1
+    ? abrirGuiaAdmin(context, l.todas.first)
+    : _verLugar(context, l);
+
+/// La última posición conocida, si es en una de sus paradas.
+Parada? ultimaParada(
   BuildContext context,
-  _Lugar l, {
-  required bool conEtiqueta,
-}) {
+  List<Guia> guias,
+  List<Parada> paradas,
+) {
+  final fin = MapaGuias._camino(context.read<AppState>(), guias).lastOrNull;
+  if (fin == null) return null;
+  return paradas
+      .where((p) => p.numero != null && _juntos(LatLng(p.lat, p.lng), fin))
+      .firstOrNull;
+}
+
+/// El recorrido de un transportista: cada parada con su número y, donde
+/// solo recogió, un almacén. La última posición, en verde y encima.
+List<Marker> _marcadoresRuta(
+  BuildContext context,
+  List<Guia> guias,
+  List<_Lugar> recojos,
+  LatLng? fin,
+) {
+  final libres = [...recojos];
+  final sitios = <(LatLng, _Lugar, int?)>[];
+  for (final p in paradasDe(guias)) {
+    if (p.numero == null) continue;
+    final punto = LatLng(p.lat, p.lng);
+    final lugar = _Lugar(punto)..entregadas.addAll(p.guias);
+    // Si ahí también recogió, va en el mismo punto.
+    for (final r in recojos.where((r) => _juntos(r.punto, punto))) {
+      if (!libres.remove(r)) continue;
+      lugar.recogidas.addAll(r.recogidas);
+      lugar.abiertas.addAll(r.abiertas);
+    }
+    sitios.add((punto, lugar, p.numero));
+  }
+  sitios.insertAll(0, [for (final r in libres) (r.punto, r, null)]);
+  bool esUltimo(LatLng p) => fin != null && _juntos(p, fin);
+  Marker marcador((LatLng, _Lugar, int?) sitio) {
+    final (punto, lugar, numero) = sitio;
+    final ultimo = esUltimo(punto);
+    return Marker(
+      point: punto,
+      width: 40,
+      height: 40,
+      child: Tooltip(
+        message: [
+          if (ultimo) 'Última posición',
+          if (numero != null) 'Parada $numero',
+          _mensajeLugar(lugar),
+        ].join('\n'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _abrirLugar(context, lugar),
+          child: Center(
+            child: numero == null
+                ? _PuntoAlmacen(ultimo: ultimo)
+                : NumeroParada(numero: numero, ultima: ultimo, enMapa: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  return [
+    for (final s in sitios)
+      if (!esUltimo(s.$1)) marcador(s),
+    for (final s in sitios)
+      if (esUltimo(s.$1)) marcador(s),
+  ];
+}
+
+/// Dónde recogió, en el mapa del recorrido.
+class _PuntoAlmacen extends StatelessWidget {
+  const _PuntoAlmacen({this.ultimo = false, this.tamano = 28});
+
+  final bool ultimo;
+  final double tamano;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: tamano,
+    height: tamano,
+    decoration: BoxDecoration(
+      color: ultimo ? Ipesa.verde : Colors.white,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+      border: Border.all(color: Ipesa.negro, width: tamano > 20 ? 2 : 0),
+    ),
+    child: Icon(Icons.warehouse_rounded, size: tamano * .6, color: Ipesa.negro),
+  );
+}
+
+/// Qué es cada marca del recorrido, sin tapar el mapa.
+class _LeyendaRuta extends StatelessWidget {
+  const _LeyendaRuta({required this.conRecojo});
+
+  final bool conRecojo;
+
+  @override
+  Widget build(BuildContext context) {
+    const estilo = TextStyle(fontSize: 12.5, color: Colors.white);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Ipesa.negro.withValues(alpha: .85),
+        borderRadius: BorderRadius.circular(Ipesa.radio),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (conRecojo) ...const [
+            _PuntoAlmacen(tamano: 16),
+            SizedBox(width: 6),
+            Text('Recogida', style: estilo),
+            SizedBox(width: 14),
+          ],
+          const CircleAvatar(radius: 6, backgroundColor: Ipesa.verde),
+          const SizedBox(width: 6),
+          const Text('Última posición', style: estilo),
+        ],
+      ),
+    );
+  }
+}
+
+Marker _marcadorLugar(BuildContext context, _Lugar l) {
   final cantidad = l.cantidad;
   final Widget icono = l.entregadas.isNotEmpty
       ? pinMapa(const Color(0xFF1D6B41))
       : l.abiertas.isNotEmpty
       ? pinMapa(l.abiertas.first.estado.color)
       : const SizedBox(width: 26, height: 26, child: _PuntoRecojo());
-  final resumen = _resumenLugar(l);
   return Marker(
     point: l.punto,
-    width: conEtiqueta ? 170 : 48,
-    height: conEtiqueta ? 44.0 + 18 * resumen.length : 44,
+    width: 48,
+    height: 44,
     alignment: Alignment.topCenter,
     child: Tooltip(
-      message: [
-        ...resumen,
-        for (final g in l.todas.take(8)) '${g.numeroGuia} · ${g.destinatario}',
-        if (l.todas.length > 8) '… y ${l.todas.length - 8} más',
-      ].join('\n'),
+      message: _mensajeLugar(l),
       child: GestureDetector(
-        onTap: () => cantidad == 1
-            ? abrirGuiaAdmin(context, l.todas.first)
-            : _verLugar(context, l),
+        onTap: () => _abrirLugar(context, l),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            if (conEtiqueta)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                margin: const EdgeInsets.only(bottom: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(Ipesa.radio),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 3),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final linea in resumen)
-                      Text(
-                        linea,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Ipesa.negro,
-                          height: 1.3,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             SizedBox(
               width: 44,
               height: 40,
@@ -1482,7 +1582,7 @@ void _verLugar(BuildContext context, _Lugar l) {
           ),
           for (final (g, que, cuando) in [
             for (final g in l.salieron) (g, 'Recogida', g.fechaCreacion),
-            for (final g in l.entregadas) (g, 'Entregada', _cuandoEntrego(g)),
+            for (final g in l.entregadas) (g, 'Entregada', cuandoCerro(g)),
           ])
             ListTile(
               dense: true,
@@ -1507,8 +1607,6 @@ void _verLugar(BuildContext context, _Lugar l) {
   );
 }
 
-// Se ve sobre el mapa oscuro.
-const _colorRecorrido = Color(0xFF7FD1C7);
 const _colorRecojo = Color(0xFF2459A8);
 
 /// Dónde se recogió una guía ya entregada: un anillo pequeño, para no

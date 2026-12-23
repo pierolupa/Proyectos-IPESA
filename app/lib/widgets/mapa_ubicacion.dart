@@ -13,15 +13,29 @@ const fondoMapa = Color(0xFF1E2327);
 
 /// Capas base de OpenStreetMap (gratis, sin API key) en modo oscuro: los
 /// mismos cuadros de siempre con los colores invertidos en el celular.
-/// El filtro va sobre toda la capa (uno solo), no sobre cada cuadro.
-List<Widget> capasBaseMapa() => [
+/// El filtro va sobre toda la capa (uno solo), no sobre cada cuadro. Con
+/// [gris], casi sin color, para que resalte lo que va encima.
+List<Widget> capasBaseMapa({bool gris = false}) => [
   Builder(
-    builder: (context) => darkModeTilesContainerBuilder(
-      context,
-      TileLayer(urlTemplate: _tileUrl, userAgentPackageName: _userAgent),
-    ),
+    builder: (context) {
+      final cuadros = TileLayer(
+        urlTemplate: _tileUrl,
+        userAgentPackageName: _userAgent,
+      );
+      return gris
+          ? ColorFiltered(colorFilter: _oscuroGris, child: cuadros)
+          : darkModeTilesContainerBuilder(context, cuadros);
+    },
   ),
 ];
+
+/// El modo oscuro de siempre, con un cuarto de su color.
+const _oscuroGris = ColorFilter.matrix(<double>[
+  -0.126, -0.886, -0.139, 0, 307.5, // R
+  -0.376, -0.636, -0.139, 0, 307.5, // G
+  -0.376, -0.886, 0.111, 0, 307.5, // B
+  0, 0, 0, 1, 0, // A
+]);
 
 /// Pin del mapa con un halo claro para que se vea sobre el fondo oscuro.
 Widget pinMapa(Color color) => Icon(

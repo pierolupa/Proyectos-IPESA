@@ -343,12 +343,18 @@ void main() {
     await tester.tap(find.text('Ana Díaz'));
     await tester.pumpAndSettle();
 
-    // 2 de sus 3 guías cerradas, las 2 entregadas.
-    expect(find.text('Cierre · Eficiencia 67 %'), findsOneWidget);
-    expect(find.text('Pendientes · 1'), findsOneWidget);
-    expect(find.text('Entregadas · 2'), findsOneWidget);
+    // Entregó 2 de sus 3 guías, a dos clientes.
+    expect(find.text('2 de 3'), findsOneWidget);
+    expect(find.text('67 %'), findsOneWidget);
+    expect(find.text('Sus paradas · 2'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pendientes · 1'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('T001-3'), findsOneWidget);
-    expect(find.text('T001-4'), findsOneWidget);
+    expect(find.text('Cliente T001-4'), findsOneWidget);
     expect(find.text('T001-1'), findsNothing);
     expect(tester.takeException(), isNull);
   });

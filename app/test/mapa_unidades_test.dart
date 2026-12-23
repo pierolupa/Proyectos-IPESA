@@ -161,20 +161,23 @@ void main() {
     expect(find.byType(PolylineLayer), findsNothing);
   });
 
-  testWidgets(
-    'Varias guías en el mismo sitio van juntas, con su número y hora',
-    (tester) async {
-      // Recogió 3 en el almacén (una sigue en ruta) y entregó 2 en el mismo
-      // cliente: antes quedaban una encima de otra y no se veían.
-      await _mapa(tester, [
-        entregada(geoLat: -12.00, numero: 'T1'),
-        entregada(geoLat: -12.00, numero: 'T2'),
-        _guia('T3', 'Oscar Aspur', 0, -12.00),
-      ], recorrido: true);
-      expect(find.text('3'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(find.textContaining('Recogió 3'), findsOneWidget);
-      expect(find.textContaining('Entregó 2'), findsOneWidget);
-    },
-  );
+  testWidgets('Varias guías en el mismo sitio son una sola parada numerada', (
+    tester,
+  ) async {
+    // Recogió 3 en el almacén (una sigue en ruta) y entregó 2 en el mismo
+    // cliente: antes quedaban una encima de otra y no se veían.
+    await _mapa(tester, [
+      entregada(geoLat: -12.00, numero: 'T1'),
+      entregada(geoLat: -12.00, numero: 'T2'),
+      _guia('T3', 'Oscar Aspur', 0, -12.00),
+    ], recorrido: true);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsNothing);
+    final mensajes = tester
+        .widgetList<Tooltip>(find.byType(Tooltip))
+        .map((t) => t.message ?? '');
+    expect(mensajes.where((m) => m.contains('Recogió 3')), hasLength(1));
+    final parada = mensajes.where((m) => m.contains('Entregó 2')).single;
+    expect(parada, startsWith('Última posición\nParada 1'));
+  });
 }

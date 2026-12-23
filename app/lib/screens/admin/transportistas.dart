@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../models/estado_guia.dart';
 import '../../models/guia.dart';
+import '../../models/parada.dart';
 import '../../state/app_state.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/estado_badge.dart';
 import 'admin_dashboard_screen.dart';
+import 'ruta_transportista.dart';
 
 /// Qué guías cuentan en el resumen: hoy o un rango de fechas (de inicio a
 /// fin, inclusive).
@@ -800,9 +802,7 @@ class _TransportistaDetalleScreenState
 
     return Scaffold(
       appBar: BarraIpesa(title: Text(widget.nombre)),
-      body: ancho >= 1000
-          ? _vistaAncha(resumen)
-          : _vistaAngosta(resumen, ancho >= 700),
+      body: ancho >= 1000 ? _vistaAncha(resumen) : _vistaAngosta(resumen),
     );
   }
 
@@ -828,11 +828,10 @@ class _TransportistaDetalleScreenState
     String pct(int n) => '${total == 0 ? 0 : (n * 100 / total).round()} %';
     return [
       for (final g in GrupoEstado.values)
-        _Cifra(grupo: g, cantidad: r.cuantas(g)),
+        _Indicador(valor: '${r.cuantas(g)}', etiqueta: g.etiqueta),
       _Indicador(
         valor: pct(cerradas),
         etiqueta: 'Cierre',
-        color: Ipesa.negro,
         detalle: 'Eficiencia ${pct(entregadas)}',
       ),
     ];
@@ -1045,76 +1044,87 @@ class _TransportistaDetalleScreenState
     );
   }
 
-  /// Celular o ventana angosta: todo en una columna que se desplaza.
-  Widget _vistaAngosta(ResumenTransportista? resumen, bool media) {
-    final contenido = <Widget>[
-      Align(alignment: Alignment.centerLeft, child: _selector),
-      const SizedBox(height: 16),
-    ];
+  /// Celular o ventana angosta: su ruta en el mapa, el avance y, debajo,
+  /// cada parada con el mismo número del mapa.
+  Widget _vistaAngosta(ResumenTransportista? resumen) {
     if (resumen == null) {
-      contenido.add(_sinGuias);
-    } else {
-      final motivos = <String, int>{};
-      for (final g in resumen.de([GrupoEstado.rechazado])) {
-        final motivo = g.motivoRechazo.split(':').first.trim();
-        final clave = motivo.isEmpty ? 'Sin motivo' : motivo;
-        motivos[clave] = (motivos[clave] ?? 0) + 1;
-      }
-      contenido.addAll([
-        GridView.count(
-          crossAxisCount: media ? 5 : 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: media ? 1.6 : 1.9,
-          children: _indicadores(resumen),
-        ),
-        const SizedBox(height: 14),
-        _Linea(
-          icono: Icons.schedule,
-          texto: 'Última actividad ${haceCuanto(resumen.ultimaActividad!)}',
-        ),
-        if (motivos.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Motivos de rechazo', style: Ipesa.titulo(16)),
-          const SizedBox(height: 6),
-          for (final e in motivos.entries)
-            _Linea(
-              icono: Icons.block,
-              color: EstadoGuia.rechazado.color,
-              texto: '${e.key} · ${e.value}',
-            ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+        children: [
+          Align(alignment: Alignment.centerLeft, child: _selector),
+          _sinGuias,
         ],
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 300,
-          child: MapaGuias(guias: resumen.guias, recorrido: true),
-        ),
-        for (final p in _Pestana.values)
-          if (resumen.de(p.grupos) case final guias when guias.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text('${p.titulo} · ${guias.length}', style: Ipesa.titulo(17)),
-            const SizedBox(height: 8),
-            for (final g in guias)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TarjetaGuiaAdmin(guia: g, mostrarTransportista: false),
-              ),
-          ],
-      ]);
+      );
     }
+    final paradas = paradasDe(resumen.guias);
+    final ultima = ultimaParada(context, resumen.guias, paradas);
+    final pendientes = resumen.de(_Pestana.pendientes.grupos);
     return RefreshIndicator(
       onRefresh: () => context.read<AppState>().cargarGuias(),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-            children: contenido,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          SizedBox(
+            height: 320,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: MapaGuias(
+                    guias: resumen.guias,
+                    recorrido: true,
+                    esquinas: false,
+                  ),
+                ),
+                Positioned(left: 16, top: 14, child: _selector),
+              ],
+            ),
           ),
-        ),
+          AvanceTransportista(resumen: resumen),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (paradas.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Text(
+                        'Sus paradas · ${paradas.length}',
+                        style: Ipesa.titulo(17),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final p in paradas)
+                        TarjetaParada(
+                          key: ValueKey(p.guias.first.clave),
+                          parada: p,
+                          conFecha: !_periodo.unDia,
+                          ultima: identical(p, ultima),
+                        ),
+                    ],
+                    if (pendientes.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Text(
+                        'Pendientes · ${pendientes.length}',
+                        style: Ipesa.titulo(17),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final g in pendientes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: TarjetaGuiaAdmin(
+                            guia: g,
+                            mostrarTransportista: false,
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1378,31 +1388,11 @@ class _LineaDelDia extends StatelessWidget {
   }
 }
 
-class _Cifra extends StatelessWidget {
-  const _Cifra({required this.grupo, required this.cantidad});
-
-  final GrupoEstado grupo;
-  final int cantidad;
-
-  @override
-  Widget build(BuildContext context) => _Indicador(
-    valor: '$cantidad',
-    etiqueta: grupo.etiqueta,
-    color: _estadoDe(grupo).color,
-  );
-}
-
 class _Indicador extends StatelessWidget {
-  const _Indicador({
-    required this.valor,
-    required this.etiqueta,
-    required this.color,
-    this.detalle,
-  });
+  const _Indicador({required this.valor, required this.etiqueta, this.detalle});
 
   final String valor;
   final String etiqueta;
-  final Color color;
   final String? detalle;
 
   @override
@@ -1421,44 +1411,13 @@ class _Indicador extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(valor, style: Ipesa.titulo(26, color: color)),
+            child: Text(valor, style: Ipesa.titulo(26)),
           ),
           Text(
             detalle == null ? etiqueta : '$etiqueta · $detalle',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Linea extends StatelessWidget {
-  const _Linea({required this.icono, required this.texto, this.color});
-
-  final IconData icono;
-  final String texto;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Icon(icono, size: 18, color: color ?? Ipesa.textoSuave),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              texto,
-              style: TextStyle(fontSize: 15, color: color ?? Ipesa.texto),
-            ),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
           ),
         ],
       ),
