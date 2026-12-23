@@ -387,3 +387,19 @@ describe('lectura rápida', () => {
     expect(mockGenerateContent.mock.calls[2][0].config.thinkingConfig).toBeUndefined();
   });
 });
+
+describe('esGuiaDeIpesa (transporte tercero)', () => {
+  const { esGuiaDeIpesa } = require('./ocrAgente');
+  const responde = (datos) => mockGenerateContent.mockResolvedValue({ text: JSON.stringify(datos) });
+
+  it('solo acepta guías de remisión que emite IPESA', async () => {
+    responde({ es_guia_de_remision: true, emisor: null, emisor_ruc: '20101639275' });
+    expect(await esGuiaDeIpesa('AA', 'image/jpeg')).toBe(true);
+    responde({ es_guia_de_remision: true, emisor: 'IPESA S.A.C.', emisor_ruc: null });
+    expect(await esGuiaDeIpesa('AA', 'image/jpeg')).toBe(true);
+    responde({ es_guia_de_remision: true, emisor: 'OTRA EMPRESA S.A.', emisor_ruc: '20000000001' });
+    expect(await esGuiaDeIpesa('AA', 'image/jpeg')).toBe(false);
+    responde({ es_guia_de_remision: false, emisor: 'IPESA S.A.C.', emisor_ruc: '20101639275' });
+    expect(await esGuiaDeIpesa('AA', 'image/jpeg')).toBe(false);
+  });
+});

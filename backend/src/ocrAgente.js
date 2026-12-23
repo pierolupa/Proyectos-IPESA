@@ -536,8 +536,35 @@ ve el número de guía con confianza, usa null en vez de inventarlo.`,
   return { numero_guia: igual || leido, ...comprobante };
 }
 
+const PROMPT_ES_GUIA = `Mira esta foto. ¿Es una GUÍA DE REMISIÓN (guía de \
+traslado de mercadería, formato SUNAT) emitida por la empresa IPESA (RUC \
+${RUC_IPESA})? El emisor es el del logo de arriba y el RUC del recuadro de \
+arriba a la derecha, junto a "GUÍA DE REMISIÓN ELECTRÓNICA". No vale si IPESA \
+solo aparece como cliente o destinatario, ni una factura, una boleta, el \
+comprobante de una agencia, la guía de otra empresa u otra cosa.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional: \
+{"es_guia_de_remision": boolean, "emisor": string|null, "emisor_ruc": \
+string|null}. En emisor y emisor_ruc copia lo que está impreso; si no se \
+ve, null.`;
+
+/**
+ * ¿La foto es de una guía de remisión emitida por IPESA? Para el transporte
+ * tercero, que no tiene cuenta: solo puede registrar esas.
+ */
+async function esGuiaDeIpesa(imagenBase64, mediaType) {
+  const datos = jsonDeLaIA(await generarRapido([
+    { inlineData: { mimeType: mediaType, data: imagenBase64 } },
+    { text: PROMPT_ES_GUIA },
+  ]));
+  if (datos?.es_guia_de_remision !== true) return false;
+  const ruc = String(datos.emisor_ruc ?? '').replace(/\D/g, '');
+  return ruc === RUC_IPESA || /\bipesa\b/i.test(String(datos.emisor ?? ''));
+}
+
 module.exports = {
   leerGuiaConIA,
+  esGuiaDeIpesa,
   pedidoValido,
   leerNumeroGuia,
   leerComprobante,

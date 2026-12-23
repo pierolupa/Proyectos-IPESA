@@ -100,6 +100,9 @@ class AppState extends ChangeNotifier {
 
   final GuiasApi _api;
 
+  /// Para el transporte tercero, que no tiene sesión (ver TerceroScreen).
+  GuiasApi get api => _api;
+
   /// Por qué se cerró la sesión sin que el usuario lo pidiera (la pantalla
   /// de ingreso lo muestra una vez y lo borra).
   String? avisoSesion;

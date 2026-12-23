@@ -14,6 +14,7 @@ import '../widgets/splash_ipesa.dart';
 import '../services/splash_html.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'comercial/rastreo_screen.dart';
+import 'tercero/tercero_screen.dart';
 import 'transportista/task_list_screen.dart';
 
 /// Pantalla de inicio de la app: ingreso por nombre + PIN. El backend
@@ -406,6 +407,15 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        // Quien no es de la empresa: entra sin cuenta.
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TerceroScreen()),
+          ),
+          icon: const Icon(Icons.local_shipping_outlined),
+          label: const Text('Soy transporte tercero'),
         ),
       ],
     );

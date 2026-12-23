@@ -12,6 +12,7 @@ const {
 const repo = require('./sheetsRepository');
 const {
   leerGuiaConIA,
+  esGuiaDeIpesa,
   leerNumeroGuia,
   leerComprobante,
   comprobanteDe,
@@ -23,6 +24,7 @@ const { hacenFaltaArchivo, corteMaximo } = require('./archivo');
 const { claveGuia, despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = require('./despachos');
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
+const tercero = require('./tercero');
 const avisos = require('./avisos');
 
 const app = express();
@@ -42,8 +44,18 @@ app.use(cors({ origin: true, maxAge: 86400 }));
 app.use(express.json({ limit: '8mb' }));
 
 // Rutas que no piden sesión: el login, el chequeo de salud y el archivo
-// automático (que tiene su propia clave, CRON_SECRET).
-const RUTAS_PUBLICAS = new Set(['/health', '/auth/login', '/cron/archivo', '/cron/recordatorio']);
+// automático (que tiene su propia clave, CRON_SECRET). Las del transporte
+// tercero no tienen cuenta: ven y tocan solo sus guías (ver tercero.js).
+const RUTAS_PUBLICAS = new Set([
+  '/health',
+  '/auth/login',
+  '/cron/archivo',
+  '/cron/recordatorio',
+  '/tercero/leer',
+  '/tercero/guias',
+  '/tercero/pendientes',
+  '/tercero/entregar',
+]);
 
 // Toda otra ruta exige el token del login (ver auth.js). El equipo
 // comercial solo consulta: no puede cambiar nada.
@@ -357,6 +369,11 @@ app.post('/ocr/numero-guia', async (req, res) => {
   }
 });
 
+/** La IP real del que se conecta (Vercel la pone primera). */
+function ipDe(req) {
+  return String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+}
+
 // Login simple contra la hoja "Usuarios" (ver nota de seguridad arriba).
 app.post('/auth/login', async (req, res, next) => {
   try {
@@ -364,8 +381,7 @@ app.post('/auth/login', async (req, res, next) => {
     if (!nombre || !pin) {
       return res.status(400).json({ error: 'Faltan nombre y/o pin.' });
     }
-    // La IP real del que se conecta (Vercel la pone primera).
-    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+    const ip = ipDe(req);
     const demasiados = () =>
       res.status(429).json({
         error: 'Demasiados intentos con un PIN equivocado. Espera 15 minutos.',
@@ -2366,6 +2382,202 @@ app.delete('/guias/:numeroGuia/foto', soloAdministradores, async (req, res, next
     guia.fecha_actualizacion = new Date().toISOString();
     await repo.actualizarGuia(guia._row, guia);
     res.json({ ...sinCamposInternos(guia), ...(aviso && { aviso_foto: aviso }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/*
+ * Transporte tercero (ver tercero.js): sin cuenta ni sesión. Estas rutas
+ * solo muestran y tocan guías de terceros.
+ */
+
+/** Tope de pedidos por conexión y hora, porque cualquiera puede entrar. */
+const conTope = (tipo) => (req, res, next) => {
+  if (tercero.permitido(tipo, ipDe(req))) return next();
+  res.status(403).json({ error: 'Demasiados intentos seguidos. Espera un rato o avisa al almacén.' });
+};
+
+/** Lo único que el tercero ve de una guía. */
+const guiaParaTercero = (g) => ({
+  numero_guia: g.numero_guia,
+  destinatario: g.destinatario,
+  destino: g.destino,
+});
+
+/** Qué pasa con [numero] si se lo lleva un tercero (ver revisarGuia). */
+async function situacionTercero(numero) {
+  const [guias, sucursales, usuarios] = await Promise.all([
+    repo.listarGuias({ fresco: true }),
+    sucursalesParaRegistro(),
+    repo.listarUsuarios(),
+  ]);
+  const almacenes = usuarios.filter((u) => u.almacenero).map((u) => u.nombre);
+  return tercero.revisarGuia(guias, {
+    numero,
+    sucursales,
+    // Lo que escanea una cuenta de almacén al despachar lo lleva otro.
+    esAlmacen: (nombre) => /^\s*almac[eé]n\s/i.test(String(nombre ?? ''))
+      || almacenes.some((a) => mismoNombre(a, nombre)),
+  });
+}
+
+const avisoOcupada = (guia) => ({
+  error: ESTADOS_FINALES.has(guia.estado)
+    ? `La guía ${guia.numero_guia} ya figura entregada. Avisa al almacén.`
+    : `La guía ${guia.numero_guia} ya la tiene otro transportista. Avisa al almacén.`,
+});
+
+// Recoger, paso 1: la IA comprueba que sea una guía de IPESA y la lee.
+// Todavía no registra nada: devuelve los datos y el pase para registrarla.
+app.post('/tercero/leer', conTope('leer'), async (req, res, next) => {
+  const { imagenBase64, mediaType } = req.body || {};
+  if (typeof imagenBase64 !== 'string' || !imagenBase64) {
+    return res.status(400).json({ error: 'Falta la foto.' });
+  }
+  let esGuia;
+  let datos;
+  try {
+    const tipo = mediaType || 'image/jpeg';
+    [esGuia, datos] = await Promise.all([
+      esGuiaDeIpesa(imagenBase64, tipo),
+      leerGuiaConIA(imagenBase64, tipo),
+    ]);
+  } catch (err) {
+    return responderFalloIA(res, err);
+  }
+  if (!esGuia) {
+    return res.status(422).json({
+      error: 'Esa foto no es de una guía de IPESA. Toma la foto a la guía completa.',
+    });
+  }
+  const numero = tercero.numeroLimpio(datos.numero_guia);
+  if (!numero) {
+    return res.status(422).json({
+      error: 'No se ve bien el número de la guía. Acércate y toma otra foto.',
+    });
+  }
+  try {
+    const r = await situacionTercero(numero);
+    if (r.situacion === 'ocupada') return res.status(409).json(avisoOcupada(r.guia));
+    res.json({
+      ...guiaParaTercero({ ...datos, ...(r.guia || {}), numero_guia: numero }),
+      pase: tercero.crearPase({ ...datos, numero_guia: numero }),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Recoger, paso 2: la registra "en ruta" a su nombre, sin ubicación.
+app.post('/tercero/guias', async (req, res, next) => {
+  try {
+    const datos = tercero.leerPase(req.body?.pase);
+    if (!datos) return res.status(400).json({ error: 'Vuelve a tomar la foto de la guía.' });
+    const nombre = tercero.limpio(req.body.nombre, 60);
+    if (nombre.length < 3) return res.status(400).json({ error: 'Escribe tu nombre.' });
+    const transportista = tercero.nombreTercero(
+      nombre,
+      tercero.limpio(req.body.placa, 12).toUpperCase(),
+    );
+
+    const { situacion, guia } = await situacionTercero(datos.numero_guia);
+    if (situacion === 'ocupada') return res.status(409).json(avisoOcupada(guia));
+    // Ya estaba registrada: se queda la que existía.
+    if (situacion === 'suya') return res.json(guiaParaTercero(guia));
+
+    const ahora = new Date().toISOString();
+    if (situacion === 'tomar') {
+      // El almacén ya la había escaneado: es esa misma, que ahora lleva él.
+      Object.assign(guia, {
+        transbordo_estado: TRANSBORDO.ACEPTADO,
+        transbordo_a: '',
+        transbordo_de: guia.transportista,
+        transportista,
+        fecha_actualizacion: ahora,
+      });
+      await repo.actualizarGuia(guia._row, guia);
+      return res.status(201).json(guiaParaTercero(guia));
+    }
+    const comprobante = {
+      razonSocial: datos.agencia_razon_social,
+      ruc: datos.agencia_ruc,
+      monto: datos.agencia_monto,
+      numero: datos.agencia_comprobante,
+    };
+    const nueva = {
+      numero_guia: datos.numero_guia,
+      estado: ESTADOS.EN_RUTA,
+      tipo_entrega: tipoSegunComprobante(undefined, comprobante),
+      origen: datos.origen || 'Sin leer',
+      destino: datos.destino || 'Sin leer',
+      transportista,
+      destinatario: datos.destinatario || 'Sin leer',
+      geo_lat: '',
+      geo_lng: '',
+      corregido_por_admin: false,
+      fecha_creacion: ahora,
+      fecha_actualizacion: ahora,
+      numero_pedido: datos.numero_pedido || '',
+      numero_entrega: datos.numero_entrega || '',
+      ...columnasComprobante(comprobante),
+    };
+    await repo.crearGuias([nueva]);
+    res.status(201).json(guiaParaTercero(nueva));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Entregar, paso 1: el buscador (o las que recogió con ese celular).
+app.post('/tercero/pendientes', conTope('buscar'), async (req, res, next) => {
+  try {
+    const { buscar, numeros } = req.body || {};
+    const guias = tercero.buscarPendientes(await repo.listarGuias(), { buscar, numeros });
+    res.json({ guias: guias.map(guiaParaTercero) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Entregar, paso 2: la cierra con la foto que tenga (la guía firmada o el
+// comprobante). No se compara con nada ni se pide la ubicación.
+app.post('/tercero/entregar', conTope('entregar'), async (req, res, next) => {
+  try {
+    const { numeroGuia, foto } = req.body || {};
+    const suyas = (await repo.listarGuias({ fresco: true })).filter(
+      (g) => g.numero_guia === String(numeroGuia ?? '').trim() && tercero.esDeTercero(g),
+    );
+    const guia = suyas.find((g) => !ESTADOS_CERRADOS.has(g.estado));
+    if (!guia) {
+      // Reintento: ya había quedado cerrada (la respuesta no llegó).
+      const cerrada = suyas.find((g) => ESTADOS_FINALES.has(g.estado) && g.foto_entrega_url);
+      if (cerrada) return res.json(guiaParaTercero(cerrada));
+      return res.status(404).json({ error: 'Esa guía ya no está pendiente.' });
+    }
+    if (!fotos.esFotoValida(foto)) {
+      return res.status(400).json({ error: 'Falta la foto de la entrega.' });
+    }
+    // Si es el comprobante de una agencia, la entrega dice "en agencia".
+    const [guardada, comprobante] = await Promise.all([
+      intentarGuardarFoto(guia.numero_guia, foto),
+      comprobanteDeEntrega(null, foto),
+    ]);
+    if (!guardada.url) {
+      return res.status(503).json({ error: 'No se pudo guardar la foto. Vuelve a intentarlo.' });
+    }
+    if (comprobante) {
+      Object.assign(guia, comprobante, { tipo_entrega: TIPOS_ENTREGA.AGENCIA });
+    }
+    guia.foto_entrega_url = guardada.url;
+    guia.estado = comprobante ? ESTADOS.FINALIZADO : ESTADOS.ENTREGADO;
+    guia.fecha_actualizacion = new Date().toISOString();
+    guia.fecha_cierre = guia.fecha_actualizacion;
+    guia.eliminacion = '';
+    guia.motivo_eliminacion = '';
+    limpiarTransbordoAbierto(guia);
+    await repo.actualizarGuia(guia._row, guia);
+    res.json(guiaParaTercero(guia));
   } catch (err) {
     next(err);
   }

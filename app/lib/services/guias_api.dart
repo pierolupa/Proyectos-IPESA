@@ -212,6 +212,25 @@ typedef RevisionRecepcion = ({SituacionRecepcion situacion, Guia? guia});
 /// Las tareas y las salidas de una misma guía.
 typedef HistoriaGuia = ({List<Guia> guias, List<Despacho> despachos});
 
+/// Lo que un transporte tercero ve de una guía.
+class GuiaTercero {
+  const GuiaTercero({
+    required this.numero,
+    required this.destinatario,
+    required this.destino,
+  });
+
+  factory GuiaTercero.fromJson(Map<String, dynamic> json) => GuiaTercero(
+    numero: json['numero_guia'] as String,
+    destinatario: '${json['destinatario'] ?? ''}'.trim(),
+    destino: '${json['destino'] ?? ''}'.trim(),
+  );
+
+  final String numero;
+  final String destinatario;
+  final String destino;
+}
+
 class GuiasApi {
   GuiasApi({http.Client? client}) {
     _client = _ClienteConSesion(client ?? http.Client(), this);
@@ -548,6 +567,61 @@ class GuiasApi {
     if (res.statusCode != 200) _lanzarError(res);
     return DatosGuiaLeida.fromJson(_decodeBody(res));
   }
+
+  /// Transporte tercero: sin sesión (ver TerceroScreen).
+  Future<Map<String, dynamic>> _tercero(
+    String ruta,
+    Map<String, dynamic> cuerpo,
+  ) async {
+    final res = await _client.post(
+      Uri.parse('$apiBaseUrl/tercero/$ruta'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(cuerpo),
+    );
+    if (res.statusCode >= 300) _lanzarError(res);
+    return _decodeBody(res);
+  }
+
+  /// La IA comprueba que la foto sea de una guía de IPESA y la lee. No
+  /// registra nada: el pase es para [registrarGuiaTercero].
+  Future<({GuiaTercero guia, String pase})> leerGuiaTercero(
+    Uint8List foto,
+  ) async {
+    final json = await _tercero('leer', {
+      'imagenBase64': base64Encode(foto),
+      'mediaType': tipoImagen(foto),
+    });
+    return (guia: GuiaTercero.fromJson(json), pase: json['pase'] as String);
+  }
+
+  /// Registra la guía que se lleva: queda en ruta a su nombre.
+  Future<GuiaTercero> registrarGuiaTercero(
+    String pase, {
+    required String nombre,
+    required String placa,
+  }) async => GuiaTercero.fromJson(
+    await _tercero('guias', {'pase': pase, 'nombre': nombre, 'placa': placa}),
+  );
+
+  /// Las pendientes de terceros cuyo número tiene los dígitos de [buscar]
+  /// (4 o más); sin buscar, las de [numeros] que sigan pendientes.
+  Future<List<GuiaTercero>> pendientesTercero({
+    String buscar = '',
+    List<String> numeros = const [],
+  }) async {
+    final json = await _tercero('pendientes', {
+      'buscar': buscar,
+      'numeros': numeros,
+    });
+    return [
+      for (final g in json['guias'] as List<dynamic>)
+        GuiaTercero.fromJson(g as Map<String, dynamic>),
+    ];
+  }
+
+  /// Cierra una guía con la foto que tenga.
+  Future<void> entregarTercero(String numero, Uint8List foto) =>
+      _tercero('entregar', {'numeroGuia': numero, 'foto': _fotoJson(foto)});
 
   /// Entrega inteligente: lee el número de guía de una foto de entrega (y
   /// el comprobante de agencia, si viene pegado). La IA lo compara con
