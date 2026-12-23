@@ -629,7 +629,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       appBar: BarraIpesa(
         title: Text(
           _conTransporte
-              ? 'Transporte de carga'
+              ? 'Traslado proveedor'
               : widget.despachoCorte
               ? 'Despacho Corte${_codigoCorte == null ? '' : ' · $_codigoCorte'}'
               : 'Nuevas guías · Asignación',

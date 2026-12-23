@@ -24,7 +24,7 @@ final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
-const _opcion = 'Enviar con transporte de carga';
+const _opcion = 'Traslado proveedor';
 
 Map<String, dynamic> _guia(String numero, {String transporte = ''}) {
   final ahora = DateTime.now().toUtc().toIso8601String();
@@ -206,8 +206,26 @@ void main() {
     expect(find.text('Otro transporte'), findsOneWidget);
   });
 
+  Future<void> abrirMenu(WidgetTester tester) async {
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('también está en el menú', (tester) async {
+    await abrir(tester);
+    await abrirMenu(tester);
+    await tester.tap(
+      find.descendant(of: find.byType(Drawer), matching: find.text(_opcion)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('¿Con qué transporte se van?'), findsOneWidget);
+  });
+
   testWidgets('a los transportistas no les sale', (tester) async {
     await abrir(tester, almacenero: false);
+    expect(find.text(_opcion), findsNothing);
+    await abrirMenu(tester);
+    expect(find.text('Entrega inteligente'), findsOneWidget);
     expect(find.text(_opcion), findsNothing);
   });
 

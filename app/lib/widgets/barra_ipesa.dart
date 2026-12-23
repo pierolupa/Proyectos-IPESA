@@ -80,7 +80,7 @@ class BarraIpesa extends StatelessWidget implements PreferredSizeWidget {
       // El título termina antes del verde.
       padding: EdgeInsets.only(
         left: Navigator.of(context).canPop() ? 0 : 20,
-        right: actions.isEmpty ? 118 : 70,
+        right: actions.isEmpty ? 134 : 70,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,

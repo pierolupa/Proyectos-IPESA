@@ -73,7 +73,7 @@ class _TransporteCargaScreenState extends State<TransporteCargaScreen> {
 
     return Scaffold(
       backgroundColor: Ipesa.fondo,
-      appBar: const BarraIpesa(title: Text('Transporte de carga')),
+      appBar: const BarraIpesa(title: Text('Traslado proveedor')),
       body: AnchoComodo(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),

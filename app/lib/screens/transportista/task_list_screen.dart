@@ -187,6 +187,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
         drawer: _MenuTransportista(
           nombre: nombre,
           onRecepcionar: appState.esAlmacenero ? _recepcionar : null,
+          onTransporteDeCarga: appState.esAlmacenero
+              ? _transporteDeCarga
+              : null,
           onEntregaConIA: faltaKm == null ? _entregaConIA : null,
           onRastrear: _rastrear,
           onCerrarSesion: _cerrarSesion,
@@ -464,6 +467,7 @@ class _MenuTransportista extends StatelessWidget {
   const _MenuTransportista({
     required this.nombre,
     required this.onRecepcionar,
+    required this.onTransporteDeCarga,
     required this.onEntregaConIA,
     required this.onRastrear,
     required this.onCerrarSesion,
@@ -473,6 +477,9 @@ class _MenuTransportista extends StatelessWidget {
 
   /// Recepcionar guías: solo los almaceneros (null para los demás).
   final VoidCallback? onRecepcionar;
+
+  /// Traslado proveedor: también solo los almaceneros.
+  final VoidCallback? onTransporteDeCarga;
 
   /// null mientras le falta su kilometraje del día.
   final VoidCallback? onEntregaConIA;
@@ -545,6 +552,13 @@ class _MenuTransportista extends StatelessWidget {
         children: [
           const CabeceraMenu(),
           const SizedBox(height: 8),
+          if (onTransporteDeCarga case final enviar?)
+            opcion(
+              Icons.local_shipping_outlined,
+              'Traslado proveedor',
+              'Despacha guías con un transporte de carga',
+              enviar,
+            ),
           if (onRecepcionar case final recepcionar?)
             opcion(
               Icons.move_to_inbox_outlined,
@@ -684,7 +698,7 @@ class _OpcionTransporteCarga extends StatelessWidget {
             SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Enviar con transporte de carga',
+                'Traslado proveedor',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
