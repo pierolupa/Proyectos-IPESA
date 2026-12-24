@@ -9,7 +9,9 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:ipesa_guias/models/despacho.dart';
 import 'package:ipesa_guias/models/estado_guia.dart';
+import 'package:ipesa_guias/models/filtros_rastreo.dart';
 import 'package:ipesa_guias/models/guia.dart';
 import 'package:ipesa_guias/models/linea_tiempo.dart';
 import 'package:ipesa_guias/screens/admin/dashboard.dart';
@@ -45,11 +47,32 @@ Map<String, dynamic> _guia(String numero, {String transporte = ''}) {
   };
 }
 
+Map<String, dynamic> _traslado(
+  String numero,
+  String transporte, [
+  Map<String, dynamic> datos = const {},
+]) => {
+  'numero_guia': numero,
+  'cliente': 'Cliente Demo',
+  'fecha': DateTime.now().toUtc().toIso8601String(),
+  'numero_pedido': '',
+  'numero_entrega': '',
+  'sucursal': '',
+  'transporte': transporte,
+  'origen': 'traslado',
+  'bultos': datos['bultos'],
+  'peso': datos['peso'],
+  'destino': 'Arequipa',
+  'almacen': 'Almacen Chiclayo',
+};
+
 void main() {
   late List<String> transportes;
   late List<Map<String, dynamic>> despachos;
   late List<Map<String, dynamic>> enHoja;
   late List<String> leidas;
+  late List<Map<String, dynamic>> hoy;
+  late List<Map<String, dynamic>> medidas;
   var caida = false;
 
   setUp(() {
@@ -57,6 +80,11 @@ void main() {
     despachos = [];
     enHoja = [_guia('T100')];
     leidas = ['T200', 'T201'];
+    hoy = [];
+    medidas = [
+      {'bultos': 1, 'peso': 0.3},
+      {'bultos': 3, 'peso': 12.5},
+    ];
     caida = false;
     Ubicacion.olvidarUltima();
     Ubicacion.permisoConcedido = () async => false;
@@ -87,7 +115,7 @@ void main() {
     if (ruta.endsWith('/transportes')) {
       return caida
           ? json({'error': 'cuota'}, 500)
-          : json({'transportes': transportes});
+          : json({'transportes': transportes, 'hoy': hoy});
     }
     if (ruta.endsWith('/ocr/leer-guia')) {
       return json({
@@ -95,6 +123,9 @@ void main() {
         'destinatario': 'Cliente Demo',
         'destino': 'Arequipa',
         'origen': 'Chiclayo',
+        // Solo si la app los pide.
+        if ((jsonDecode(r.body) as Map)['medidas'] == true)
+          ...medidas.removeAt(0),
       });
     }
     if (ruta.endsWith('/despachos-transporte')) {
@@ -102,6 +133,9 @@ void main() {
       despachos.add(cuerpo);
       final t = cuerpo['transporte'] as String;
       if (!transportes.contains(t)) transportes = [...transportes, t];
+      for (final g in (cuerpo['guias'] as List).cast<Map<String, dynamic>>()) {
+        hoy.insert(0, _traslado(g['numeroGuia'] as String, t, g));
+      }
       return json({
         'transporte': t,
         'resultados': [
@@ -155,7 +189,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(despachos.single['transporte'], 'CARGO DEMO');
-    expect(despachos.single['guias'], hasLength(2));
+    final guias = (despachos.single['guias'] as List).cast<Map>();
+    expect(
+      [for (final g in guias) (g['bultos'], g['peso'])],
+      [(1, 0.3), (3, 12.5)],
+    );
+    expect(find.text('1 bulto · 0.3 kg'), findsOneWidget);
     // Vuelve al ambiente, con lo que despachó hoy.
     expect(find.text('Despachadas hoy · 2'), findsOneWidget);
     expect(find.text('2 guías hoy'), findsOneWidget);
@@ -172,6 +211,7 @@ void main() {
     tester,
   ) async {
     leidas = ['T100'];
+    medidas = [{}];
     await abrir(tester);
     await tester.tap(find.text(_opcion));
     await tester.pumpAndSettle();
@@ -185,13 +225,31 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Galería'));
     await tester.pumpAndSettle();
-    // Ya la tenía pendiente: no pregunta si la repite, la despacha.
+    // La IA no leyó el peso ni los bultos: avisa y él los escribe.
+    expect(find.textContaining('Faltan bultos y peso'), findsOneWidget);
     await tester.tap(find.text('Despachar guía'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completa bultos y peso'), findsOneWidget);
+    expect(despachos, isEmpty);
+    Finder campo(String etiqueta) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(TextField, etiqueta),
+    );
+    await tester.enterText(campo('Bultos'), '2');
+    await tester.enterText(campo('Peso kg'), '4,x');
+    await tester.pump();
+    expect(find.textContaining('Revisa el peso'), findsWidgets);
+    await tester.enterText(campo('Peso kg'), '4,5');
+    await tester.pump();
+    // Ya la tenía pendiente: no pregunta si la repite, la despacha.
+    await tester.tap(find.widgetWithText(FilledButton, 'Despachar'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('Tarea repetida'), findsNothing);
     expect(despachos.single['transporte'], 'NORTE CARGA');
+    final guia = (despachos.single['guias'] as List).single as Map;
+    expect((guia['bultos'], guia['peso']), (2, 4.5));
     expect(find.text('NORTE CARGA'), findsOneWidget);
   });
 
@@ -250,5 +308,41 @@ void main() {
       ahora: DateTime.now(),
     );
     expect((r.total, r.entregadas, r.pendientes), (1, 0, 1));
+  });
+
+  test('el traslado y la tarea que cerró son una sola guía, un solo paso', () {
+    final g = Guia.fromJson(_guia('T1', transporte: 'CARGO DEMO'));
+    final d = Despacho.fromJson(
+      _traslado('T1', 'CARGO DEMO', {'bultos': 2, 'peso': 15}),
+    );
+    final union = unirDespachos([g], [d]);
+    expect(union.sueltos, isEmpty);
+    expect(trasladoDe(g, union.deGuia[g.clave]!), same(d));
+    final pasos = pasosDeGuia(
+      'T1',
+      [g],
+      [d],
+      lugarEntrega: (_) => 'Cliente',
+      enAgencia: (_) => false,
+    );
+    expect(pasos.map((p) => p.titulo), ['Despachada']);
+    expect(pasos.single.datos, contains(('Peso', '15 kg')));
+    expect(pasos.single.datos, contains(('Salió de', 'Chiclayo')));
+    // Sin tarea, sale sola en Rastrear.
+    final suelto = const FiltrosRastreo().buscar(const [], [d, d]);
+    expect(suelto.despachos, [d]);
+    expect(d.medidas, '2 bultos · 15 kg');
+  });
+
+  test('peso y bultos como los escriben', () {
+    expect(['0.3', '0,3', '12.5 kg', '1,200', '140'].map(pesoEscrito), [
+      0.3,
+      0.3,
+      12.5,
+      1200,
+      140,
+    ]);
+    expect(['', '0', '1/2', 'P'].map(pesoEscrito), [null, null, null, null]);
+    expect(['1', '02', '1.5'].map(bultosEscritos), [1, 2, null]);
   });
 }

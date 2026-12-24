@@ -139,9 +139,15 @@ tercero no se les pide. Ver `src/kilometraje.js`.
 
 **Pestaña "Transportes"** (la crea el servidor): los transportes de carga que
 eligen los almaceneros, un nombre por fila en la columna `nombre`; se edita a
-mano, y uno nuevo que escriban al despachar se agrega solo. Las guías que se
-van así quedan `finalizado` con el nombre en `transporte_carga` (AJ). Ver
-`src/transporteCarga.js`.
+mano, y uno nuevo que escriban al despachar se agrega solo.
+
+**Pestaña "Traslados"** (la crea el servidor con el primero): una fila por
+guía que un almacén manda con uno de esos transportes ("Traslado proveedor"):
+fecha, hora, guía, transporte, bultos, peso en kg, cliente, destino, pedido,
+entrega, almacén y ubicación. Va aparte para que la hoja de guías no pese más;
+Rastrear y la recepción la leen como una hoja de despachos. Solo si el almacén
+ya tenía la guía pendiente, esa tarea queda además `finalizado` con el nombre
+en `transporte_carga` (AJ). Ver `src/transporteCarga.js`.
 
 ### Fotos en Google Drive (recomendado, gratis)
 

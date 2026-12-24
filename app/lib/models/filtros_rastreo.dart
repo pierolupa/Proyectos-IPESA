@@ -123,7 +123,16 @@ class FiltrosRastreo {
         encontradas.add(g);
       }
     }
-    return (guias: encontradas, despachos: aplicarDespachos(union.sueltos));
+    // Una guía que salió por dos hojas es una sola: la última salida (las
+    // demás están en su línea de tiempo).
+    final vistas = <String>{};
+    return (
+      guias: encontradas,
+      despachos: [
+        for (final d in aplicarDespachos(union.sueltos))
+          if (vistas.add(d.numeroGuia.trim().toUpperCase())) d,
+      ],
+    );
   }
 
   /// Guías que pasan los filtros, de la más reciente a la más antigua.

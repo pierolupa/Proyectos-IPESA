@@ -469,7 +469,12 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
 
   /// Lo que dice la hoja de despachos de una guía.
   List<Widget> _datosDespacho(Despacho d) => [
-    _Dato('Sucursal IPESA', d.sucursal),
+    if (d.esTraslado) ...[
+      _Dato('Destino', d.destino),
+      _hueco,
+      _par(_Dato('Bultos', d.bultosTexto), _Dato('Peso', d.pesoTexto)),
+    ] else
+      _Dato('Sucursal IPESA', d.sucursal),
     _hueco,
     _par(_Dato('Recogida en', d.almacen), _Dato('Entregada a', d.transporte)),
     _hueco,
@@ -572,6 +577,8 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
           _hueco,
           if (guia.soloRecepcion && salidas.isNotEmpty)
             ..._datosDespacho(salidas.first)
+          else if (trasladoDe(guia, salidas) case final d?)
+            ..._datosDespacho(d)
           else
             ..._datosGuia(guia),
         ],

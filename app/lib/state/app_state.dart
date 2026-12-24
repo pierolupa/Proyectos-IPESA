@@ -961,8 +961,10 @@ class AppState extends ChangeNotifier {
   /// Lee los datos de la foto de una guía con IA (ver
   /// ../services/guias_api.dart). No toca `_guias`/no notifica — es solo
   /// para pre-llenar el formulario de asignación.
-  Future<DatosGuiaLeida> leerGuiaConIA(Uint8List fotoBytes) =>
-      _api.leerGuiaConIA(fotoBytes);
+  Future<DatosGuiaLeida> leerGuiaConIA(
+    Uint8List fotoBytes, {
+    bool medidas = false,
+  }) => _api.leerGuiaConIA(fotoBytes, medidas: medidas);
 
   /// Almacenero: si la guía ya está en la app, es nueva o ya la recibió.
   Future<RevisionRecepcion> revisarRecepcion(String numero) =>
@@ -1063,29 +1065,28 @@ class AppState extends ChangeNotifier {
     if (creadas.isNotEmpty) {
       // La que ya tenía pendiente y ahora despachó es el mismo registro.
       final claves = {for (final g in creadas) g.clave};
+      final suyas = {
+        for (final g in _guias)
+          if (claves.contains(g.clave)) g.clave,
+      };
       _guias.removeWhere((g) => claves.contains(g.clave));
-      _guias.insertAll(0, creadas.reversed);
+      _guias.insertAll(0, [
+        // Las que se van con un transporte no están en la lista de guías
+        // (se guardan aparte), salvo la que ya tenía como tarea.
+        for (final g in creadas.reversed)
+          if (transporteCarga == null || suyas.contains(g.clave)) g,
+      ]);
+      // Que Rastrear las traiga la próxima vez.
+      if (transporteCarga != null) _despachosLeidos = null;
       notifyListeners();
     }
     return carga;
   }
 
-  /// Los transportes de carga entre los que elige el almacenero.
-  Future<List<String>> transportesDeCarga() => _api.transportesDeCarga();
-
-  /// Lo que este almacén despachó hoy con transportes de carga, lo último
-  /// primero.
-  List<Guia> get despachadasHoy {
-    final hoy = DateTime.now();
-    return guiasDelTransportista(transportistaActual)
-        .where(
-          (g) =>
-              g.estado == EstadoGuia.despachado &&
-              mismoDiaPeru(g.fechaCierre ?? g.fechaActualizacion, hoy),
-        )
-        .toList()
-      ..sort((a, b) => b.fechaActualizacion.compareTo(a.fechaActualizacion));
-  }
+  /// Los transportes de carga entre los que elige el almacenero y lo que ya
+  /// despachó hoy con ellos.
+  Future<({List<String> transportes, List<Despacho> hoy})>
+  transportesDeCarga() => _api.transportesDeCarga();
 
   /// Llegada de un Despacho Corte: todas sus guías en camino quedan
   /// entregadas a la vez. Devuelve cuántas.

@@ -11,7 +11,7 @@
  * fecha y sus datos, y Rastrear los muestra como una sola guía.
  */
 const { ESTADOS } = require('./columns');
-const { claveGuia, fuenteDespachos } = require('./despachos');
+const { claveGuia, almacenDeDespacho } = require('./despachos');
 
 const texto = (v) => String(v ?? '').trim();
 const mismo = (a, b) => texto(a).toLowerCase() === texto(b).toLowerCase();
@@ -77,7 +77,7 @@ function despachoQueLlega(despachos, guias, numero, quien, ahoraMs = Date.now())
       return t <= ahoraMs && t > recibido;
     })
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  return posibles.find((d) => !mismo(fuenteDespachos(d.origen).almacen, quien))
+  return posibles.find((d) => !mismo(almacenDeDespacho(d), quien))
     || posibles[0] || null;
 }
 

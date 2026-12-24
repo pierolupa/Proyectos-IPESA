@@ -241,7 +241,8 @@ class _Evento {
       pasos = [
         // Si nadie la escaneó en la app, el despacho ya es el detalle.
         for (final d in g.soloRecepcion ? salidas.skip(1) : salidas)
-          (Icons.local_shipping_outlined, _despacho(d)),
+          if (d != trasladoDe(g, salidas))
+            (Icons.local_shipping_outlined, _despacho(d)),
         if (g.recepcionFecha case final f?)
           (
             Icons.move_to_inbox_outlined,
@@ -251,7 +252,10 @@ class _Evento {
       ],
       detalle = g.soloRecepcion && salidas.isNotEmpty
           ? _salida(salidas.first)
-          : _detalleGuia(context, g),
+          : switch (trasladoDe(g, salidas)) {
+              final d? => _salida(d),
+              null => _detalleGuia(context, g),
+            },
       numeros = _numeros(g.numeroPedido, g.numeroEntrega),
       abrir = ((c) => _abrirGuia(c, g));
 
@@ -259,7 +263,11 @@ class _Evento {
     : fecha = d.fecha.toLocal(),
       numero = d.numeroGuia,
       cliente = d.cliente,
-      estado = d.esSantaClara ? d.hoja : 'Despachado',
+      estado = d.esTraslado
+          ? EstadoGuia.despachado.etiqueta
+          : d.esSantaClara
+          ? d.hoja
+          : 'Despachado',
       pasos = const [],
       detalle = _salida(d),
       numeros = _numeros(d.numeroPedido, d.numeroEntrega),
@@ -288,7 +296,9 @@ class _Evento {
     d.tieneHora
         ? 'Salió ${_hora.format(d.fecha.toLocal())} de ${d.almacen}'
         : 'Salió de ${d.almacen}',
-    if (d.transporte.isNotEmpty) 'Entregada a ${d.transporte}',
+    if (d.transporte.isNotEmpty)
+      d.esTraslado ? 'Con ${d.transporte}' : 'Entregada a ${d.transporte}',
+    if (d.medidas.isNotEmpty) d.medidas,
     if (d.sucursal.isNotEmpty) d.sucursal,
   ].join(' · ');
 
@@ -296,6 +306,7 @@ class _Evento {
     'Despachada de ${d.almacen}',
     (d.tieneHora ? _diaHora : _dia).format(d.fecha.toLocal()),
     if (d.transporte.isNotEmpty) d.transporte,
+    if (d.medidas.isNotEmpty) d.medidas,
   ].join(' · ');
 
   static String _detalleGuia(BuildContext context, Guia g) {

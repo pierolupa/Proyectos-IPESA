@@ -37,6 +37,10 @@ String _numero(String numero) =>
 
 /// La tarea que continúa el despacho [d], entre las de su mismo número.
 Guia? _tareaDe(Despacho d, List<Guia> tareas) {
+  // La que el almacén tenía pendiente y cerró con ese mismo traslado.
+  for (final g in tareas) {
+    if (_cerradaPor(g, d)) return g;
+  }
   // La primera que salió o se recepcionó después del despacho (tras un
   // rechazo la guía vuelve a salir: cada despacho va con su salida).
   Guia? siguiente;
@@ -63,6 +67,21 @@ Guia? _tareaDe(Despacho d, List<Guia> tareas) {
     }
   }
   return siguiente;
+}
+
+/// ¿El traslado [d] es el que cerró la tarea [g]? (Se guardan a la vez.)
+bool _cerradaPor(Guia g, Despacho d) =>
+    d.esTraslado &&
+    g.estado == EstadoGuia.despachado &&
+    (g.fechaCierre ?? g.fechaActualizacion).difference(d.fecha).abs() <
+        const Duration(minutes: 2);
+
+/// El traslado con el que se cerró la tarea [g], si está en [salidas].
+Despacho? trasladoDe(Guia g, Iterable<Despacho> salidas) {
+  for (final d in salidas) {
+    if (_cerradaPor(g, d)) return d;
+  }
+  return null;
 }
 
 DateTime _diaPeru(DateTime f) {
@@ -148,6 +167,11 @@ List<PasoGuia> pasosDeGuia(
           datos: [
             ('Salió de', d.almacen),
             ('Transporte', d.transporte),
+            if (d.esTraslado) ...[
+              ('Bultos', d.bultosTexto),
+              ('Peso', d.pesoTexto),
+              ('Destino', d.destino),
+            ],
             ('Registrada en', d.hoja),
           ],
         ),
@@ -298,6 +322,8 @@ Iterable<(DateTime, PasoGuia)> _pasosDeTarea(
         ),
       );
     case EstadoGuia.despachado:
+      // Ya está el paso del traslado, con sus bultos y su peso.
+      if (trasladoDe(g, salidas) != null) return;
       yield (
         cierre,
         PasoGuia(

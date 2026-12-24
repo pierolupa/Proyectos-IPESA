@@ -751,7 +751,7 @@ describe('POST /ocr/leer-guia', () => {
       .send({ imagenBase64: 'ZmFrZQ==', mediaType: 'image/png' });
     expect(res.status).toBe(200);
     expect(res.body.numero_guia).toBe('T028-130133');
-    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/png');
+    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/png', { medidas: false });
   });
 
   it('usa image/jpeg por defecto si no se manda mediaType', async () => {
@@ -763,7 +763,7 @@ describe('POST /ocr/leer-guia', () => {
       numero_entrega: null,
     });
     await request(app).post('/ocr/leer-guia').send({ imagenBase64: 'ZmFrZQ==' });
-    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/jpeg');
+    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/jpeg', { medidas: false });
   });
 
   it('propaga un error de la IA como 500 con el mensaje real', async () => {
@@ -1734,6 +1734,7 @@ describe('GET /guias/:numeroGuia/historia', () => {
     repo.listarGuiasArchivadas.mockResolvedValue([guia({ numero_guia: 'T001-1' }), guia({ numero_guia: 'T001-9' })]);
     repo.listarDespachos.mockImplementation(async ({ fuente }) => {
       if (fuente === 'santa_clara') throw new Error('sin permiso');
+      if (fuente === 'traslado') return [];
       return [salida('T001-1', fecha), salida('T001-9', fecha)];
     });
     const res = await request(app).get('/guias/T001-1/historia').query({ fecha });
@@ -1783,7 +1784,7 @@ describe('GET /despachos (hoja Despachos Ate)', () => {
   it('Santa Clara trae todas, aunque ya estén en la app', async () => {
     repo.listarDespachos.mockImplementation(async ({ fuente }) => (fuente === 'santa_clara'
       ? [{ ...despacho('T001-1', '2026-10-10T17:00:00.000Z'), origen: 'santa_clara' }]
-      : [{ ...despacho('T001-1', '2026-10-10T15:00:00.000Z'), origen: 'ate' }]));
+      : [{ ...despacho('T001-1', '2026-10-10T15:00:00.000Z'), origen: 'ate' }]).filter((d) => d.origen === fuente));
     repo.listarGuias.mockResolvedValue([guia({ numero_guia: 'T001-1' })]);
     const res = await request(app).get('/despachos').query({ desde: '2026-10-10T05:00:00.000Z' });
     expect(res.status).toBe(200);
@@ -1793,6 +1794,7 @@ describe('GET /despachos (hoja Despachos Ate)', () => {
   it('si solo falla una hoja, devuelve la otra', async () => {
     repo.listarDespachos.mockImplementation(async ({ fuente }) => {
       if (fuente === 'santa_clara') throw new Error('The caller does not have permission');
+      if (fuente === 'traslado') return [];
       return [despacho('T001-2', '2026-10-10T16:00:00.000Z')];
     });
     repo.listarGuias.mockResolvedValue([]);

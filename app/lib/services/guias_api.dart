@@ -171,10 +171,16 @@ class DatosGuiaLeida {
     this.numeroPedido,
     this.numeroEntrega,
     this.comprobante,
+    this.bultos,
+    this.peso,
   });
 
   /// El comprobante de agencia pegado en la guía (null si no hay).
   final ComprobanteAgencia? comprobante;
+
+  /// Lo anotado a mano en la guía (B y P), si se pidió leerlo.
+  final int? bultos;
+  final double? peso;
 
   final String? numeroGuia;
   final String? destinatario;
@@ -194,6 +200,8 @@ class DatosGuiaLeida {
       numeroPedido: json['numero_pedido'] as String?,
       numeroEntrega: json['numero_entrega'] as String?,
       comprobante: ComprobanteAgencia.desdeIA(json),
+      bultos: (json['bultos'] as num?)?.toInt(),
+      peso: (json['peso'] as num?)?.toDouble(),
     );
   }
 }
@@ -612,13 +620,18 @@ class GuiasApi {
     return res.bodyBytes;
   }
 
-  Future<DatosGuiaLeida> leerGuiaConIA(Uint8List fotoBytes) async {
+  /// Con [medidas], también el peso (P) y los bultos (B) anotados a mano.
+  Future<DatosGuiaLeida> leerGuiaConIA(
+    Uint8List fotoBytes, {
+    bool medidas = false,
+  }) async {
     final res = await _client.post(
       Uri.parse('$apiBaseUrl/ocr/leer-guia'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'imagenBase64': base64Encode(fotoBytes),
         'mediaType': tipoImagen(fotoBytes),
+        if (medidas) 'medidas': true,
       }),
     );
     if (res.statusCode != 200) _lanzarError(res);
@@ -752,13 +765,19 @@ class GuiasApi {
     );
   }
 
-  /// Los transportes de carga de la hoja (solo para los almaceneros).
-  Future<List<String>> transportesDeCarga() async {
+  /// Los transportes de carga de la hoja y lo que ese almacén ya despachó
+  /// hoy con ellos, lo último primero (solo para los almaceneros).
+  Future<({List<String> transportes, List<Despacho> hoy})>
+  transportesDeCarga() async {
     final res = await _client.get(Uri.parse('$apiBaseUrl/transportes'));
     if (res.statusCode != 200) _lanzarError(res);
-    return [
-      for (final t in _decodeBody(res)['transportes'] as List<dynamic>) '$t',
-    ];
+    final cuerpo = _decodeBody(res);
+    return (
+      transportes: [
+        for (final t in cuerpo['transportes'] as List<dynamic>) '$t',
+      ],
+      hoy: _despachosValidos(cuerpo['hoy'] as List<dynamic>? ?? const []),
+    );
   }
 
   /// Carga masiva: registra hasta [maxGuiasPorCarga] guías con un solo
@@ -1318,6 +1337,8 @@ class GuiaNueva {
     this.numeroEntrega = '',
     this.comprobante,
     this.confirmarRepetida = false,
+    this.bultos,
+    this.peso,
   });
 
   final String numeroGuia;
@@ -1337,6 +1358,10 @@ class GuiaNueva {
   /// Ya la registró hoy y confirmó que quiere registrarla otra vez.
   final bool confirmarRepetida;
 
+  /// Solo en "Traslado proveedor" (null si no se puso).
+  final int? bultos;
+  final double? peso;
+
   Map<String, dynamic> toJson() => {
     'numeroGuia': numeroGuia,
     'tipoEntrega': tipoEntrega.valorApi,
@@ -1349,6 +1374,8 @@ class GuiaNueva {
     if (numeroEntrega.isNotEmpty) 'numeroEntrega': numeroEntrega,
     if (comprobante case final c?) 'comprobante': c.toJson(),
     if (confirmarRepetida) 'confirmarRepetida': true,
+    'bultos': ?bultos,
+    'peso': ?peso,
   };
 }
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/guia.dart';
+import '../../models/despacho.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/barra_ipesa.dart';
@@ -11,8 +11,8 @@ import 'capture_flow_screen.dart';
 String _guias(int n) => n == 1 ? '1 guía hoy' : '$n guías hoy';
 
 /// Transporte de carga (solo los almaceneros): lo que se lleva un transporte
-/// de fuera. Eligen con cuál se va, fotografían las guías y ahí termina: no
-/// hay entrega ni queda nada pendiente.
+/// de fuera. Eligen con cuál se va, fotografían las guías (con sus bultos y
+/// su peso) y ahí termina: no hay entrega ni queda nada pendiente.
 class TransporteCargaScreen extends StatefulWidget {
   const TransporteCargaScreen({super.key});
 
@@ -22,6 +22,7 @@ class TransporteCargaScreen extends StatefulWidget {
 
 class _TransporteCargaScreenState extends State<TransporteCargaScreen> {
   List<String> _transportes = const [];
+  List<Despacho> _despachadas = const [];
   bool _cargando = true;
   bool _fallo = false;
 
@@ -38,7 +39,12 @@ class _TransporteCargaScreenState extends State<TransporteCargaScreen> {
     });
     try {
       final lista = await context.read<AppState>().transportesDeCarga();
-      if (mounted) setState(() => _transportes = lista);
+      if (mounted) {
+        setState(() {
+          _transportes = lista.transportes;
+          _despachadas = lista.hoy;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _fallo = _transportes.isEmpty);
     } finally {
@@ -66,9 +72,9 @@ class _TransporteCargaScreenState extends State<TransporteCargaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final despachadas = context.watch<AppState>().despachadasHoy;
+    final despachadas = _despachadas;
     int cuantas(String t) => despachadas
-        .where((g) => g.transporteCarga.toLowerCase() == t.toLowerCase())
+        .where((g) => g.transporte.toLowerCase() == t.toLowerCase())
         .length;
 
     return Scaffold(
@@ -124,7 +130,7 @@ class _TransporteCargaScreenState extends State<TransporteCargaScreen> {
                 style: Ipesa.titulo(16, color: Ipesa.texto),
               ),
               const SizedBox(height: 8),
-              for (final g in despachadas) _Despachada(guia: g),
+              for (final g in despachadas) _Despachada(g),
             ],
           ],
         ),
@@ -191,9 +197,9 @@ class _Fila extends StatelessWidget {
 }
 
 class _Despachada extends StatelessWidget {
-  const _Despachada({required this.guia});
+  const _Despachada(this.guia);
 
-  final Guia guia;
+  final Despacho guia;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -217,16 +223,24 @@ class _Despachada extends StatelessWidget {
                 ),
               ),
               Text(
-                '${guia.destinatario} · ${guia.transporteCarga}',
+                '${guia.cliente} · ${guia.transporte}',
                 style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
               ),
+              if (guia.medidas.isNotEmpty)
+                Text(
+                  guia.medidas,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Ipesa.etiqueta,
+                  ),
+                ),
             ],
           ),
         ),
         const SizedBox(width: 12),
         Text(
-          DateFormat('HH:mm')
-              .format((guia.fechaCierre ?? guia.fechaActualizacion).toLocal()),
+          DateFormat('HH:mm').format(guia.fecha.toLocal()),
           style: const TextStyle(fontSize: 13, color: Ipesa.textoSuave),
         ),
       ],

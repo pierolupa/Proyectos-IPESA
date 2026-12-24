@@ -102,7 +102,10 @@ const {
   FUENTES_DESPACHOS,
   claveGuia: claveNumero,
   fuenteDespachos,
+  COLUMNAS_TRASLADO,
   columnasDespachos,
+  columnasTraslados,
+  filaDeTraslado,
   filasADespachos,
   filasDelRango,
 } = require('./despachos');
@@ -1478,7 +1481,17 @@ async function pestanaPorGid(sheets, spreadsheetId, gid) {
   return hoja.properties.title;
 }
 
-async function listarDespachos({ desde = null, hasta = null, fuente = 'ate' } = {}) {
+async function listarDespachos(opciones = {}) {
+  try {
+    return await leerDespachos(opciones);
+  } catch (err) {
+    // La pestaña "Traslados" la crea el primer traslado.
+    if (fuenteDespachos(opciones.fuente).propia && esSinPestana(err)) return [];
+    throw err;
+  }
+}
+
+async function leerDespachos({ desde = null, hasta = null, fuente = 'ate', fresco = false } = {}) {
   const sheets = await getSheetsClient();
   const origen = fuenteDespachos(fuente);
   const spreadsheetId = origen.sheetId();
@@ -1491,13 +1504,15 @@ async function listarDespachos({ desde = null, hasta = null, fuente = 'ate' } = 
     ).data.values?.[0] || [];
     cache = {
       pestana: `'${titulo}'`,
-      cols: columnasDespachos(encabezado, origen.nombre, titulo),
+      cols: origen.propia
+        ? columnasTraslados(encabezado)
+        : columnasDespachos(encabezado, origen.nombre, titulo),
       vence: Date.now() + TTL_ENCABEZADO_MS,
     };
     cacheDespachos.set(origen.id, cache);
   }
   const { cols, pestana } = cache;
-  if (!cache.fechas || cache.fechasVencen <= Date.now()) {
+  if (fresco || !cache.fechas || cache.fechasVencen <= Date.now()) {
     const letra = letraColumna(cols.fecha + 1);
     const leidas = (
       await sheets.spreadsheets.values.get({
@@ -1529,6 +1544,7 @@ async function listarDespachos({ desde = null, hasta = null, fuente = 'ate' } = 
 // en ese rato.
 const DESPACHOS_RECIENTES_MS = 30 * 24 * 60 * 60 * 1000;
 const TTL_INDICE_DESPACHOS_MS = 5 * 60 * 1000;
+const TRASLADOS_ID = 20261225;
 const indiceDespachos = new Map(); // id → { vence, porNumero: Promise<Map> }
 
 function despachosPorNumero(fuente) {
@@ -1553,9 +1569,34 @@ function despachosPorNumero(fuente) {
   return porNumero;
 }
 
+/** Guarda los traslados al final de su pestaña (la crea si hace falta). */
+async function crearTraslados(traslados) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, {
+    titulo: fuenteDespachos('traslado').pestana, id: TRASLADOS_ID, columnas: COLUMNAS_TRASLADO,
+  });
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          appendCells: {
+            sheetId,
+            rows: traslados.map((t) => ({ values: filaDeTraslado(t).map(celdaNueva) })),
+            fields: 'userEnteredValue',
+          },
+        },
+      ],
+    },
+  });
+  cacheDespachos.delete('traslado');
+  indiceDespachos.delete('traslado');
+}
+
 /**
- * Los despachos de una guía en las hojas externas (Ate y Santa Clara) de los
- * últimos 30 días. Si una hoja no se puede leer, salen los de la otra.
+ * Los despachos de una guía en las hojas de despachos (Ate, Santa Clara y
+ * los traslados) de los últimos 30 días. Si una hoja no se puede leer, salen los de la otra.
  */
 async function buscarDespachos(numero) {
   const clave = claveNumero(numero);
@@ -1571,6 +1612,7 @@ module.exports = {
   getAuthOptions,
   buscarDespachos,
   listarDespachos,
+  crearTraslados,
   listarGuiasArchivadas,
   infoArchivo,
   archivarGuias,

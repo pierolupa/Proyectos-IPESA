@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/despacho.dart';
 import '../../models/sucursal.dart';
 import '../../models/tipo_entrega.dart';
 import '../../services/guias_api.dart';
@@ -68,6 +69,23 @@ class _Borrador {
   final pedido = TextEditingController();
   final entrega = TextEditingController();
 
+  /// Solo en "Traslado proveedor": lo anotado a mano en la guía (B y P).
+  final bultos = TextEditingController();
+  final peso = TextEditingController();
+
+  bool get sinMedidas => bultos.text.trim().isEmpty || peso.text.trim().isEmpty;
+
+  /// Lo que está mal escrito en los bultos o el peso (vacíos no es error).
+  String? get errorMedidas {
+    if (bultos.text.trim().isNotEmpty && bultosEscritos(bultos.text) == null) {
+      return 'Revisa los bultos: solo un número entero.';
+    }
+    if (peso.text.trim().isNotEmpty && pesoEscrito(peso.text) == null) {
+      return 'Revisa el peso: solo el número, en kg.';
+    }
+    return null;
+  }
+
   /// El comprobante de agencia pegado en la guía, si la IA lo encontró.
   ComprobanteAgencia? comprobante;
 
@@ -97,7 +115,16 @@ class _Borrador {
   DateTime? registrada;
 
   void dispose() {
-    for (final c in [numero, destinatario, destino, origen, pedido, entrega]) {
+    for (final c in [
+      numero,
+      destinatario,
+      destino,
+      origen,
+      pedido,
+      entrega,
+      bultos,
+      peso,
+    ]) {
       c.dispose();
     }
   }
@@ -202,6 +229,23 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     return seguir ?? false;
   }
 
+  /// Con un transporte: lo que la IA no leyó con seguridad se pide aquí,
+  /// todo junto (pueden ser 30 fotos). false si cerró sin despachar.
+  Future<bool> _confirmarSinMedidas(List<_Borrador> listas) async {
+    if (!_conTransporte) return true;
+    final faltan = [
+      for (final b in listas)
+        if (b.sinMedidas) b,
+    ];
+    if (faltan.isEmpty) return true;
+    final seguir = await showDialog<bool>(
+      context: context,
+      builder: (_) => _CompletarMedidas(faltan),
+    );
+    if (mounted) setState(() {});
+    return seguir ?? false;
+  }
+
   Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendoFotos = true);
     try {
@@ -275,6 +319,10 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
         llenar(b.origen, datos.origen);
         llenar(b.pedido, datos.numeroPedido);
         llenar(b.entrega, datos.numeroEntrega);
+        if (_conTransporte) {
+          llenar(b.bultos, datos.bultos?.toString());
+          llenar(b.peso, datos.peso == null ? null : numeroCorto(datos.peso!));
+        }
         b.comprobante ??= datos.comprobante;
         if (datos.numeroGuia == null) {
           b.avisoLectura = 'No se leyó el número: escríbelo.';
@@ -304,7 +352,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
   ) async {
     for (var intento = 0; ; intento++) {
       try {
-        return await appState.leerGuiaConIA(b.foto);
+        return await appState.leerGuiaConIA(b.foto, medidas: _conTransporte);
       } on ApiException catch (e) {
         if (!e.esLimiteTemporal || intento >= esperasIAOcupada.length) {
           rethrow;
@@ -340,7 +388,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
       return 'Falta el punto de partida.';
     }
     if (b.destino.text.trim().isEmpty) return 'Falta el destino.';
-    return null;
+    return b.errorMedidas;
   }
 
   /// Registra a la vez todas las que están listas; las que fallan se
@@ -353,6 +401,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     ];
     if (listas.isEmpty || !gpsActivo) return;
     if (!await _confirmarAproximada() || !mounted) return;
+    if (!await _confirmarSinMedidas(listas) || !mounted) return;
     // ¿Alguna ya la registró hoy? Que él decida si la repite.
     // Con transporte de carga lo decide el servidor: una que ya tenía
     // pendiente no se repite, se despacha esa misma.
@@ -564,6 +613,8 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
               numeroEntrega: b.entrega.text.trim(),
               comprobante: b.comprobante,
               confirmarRepetida: b.repetidaConfirmada,
+              bultos: bultosEscritos(b.bultos.text),
+              peso: pesoEscrito(b.peso.text),
             ),
         ],
       );
@@ -812,6 +863,158 @@ class _TransporteElegido extends StatelessWidget {
   );
 }
 
+void _verFoto(BuildContext context, Uint8List foto) => showDialog<void>(
+  context: context,
+  builder: (_) => Dialog(
+    insetPadding: const EdgeInsets.all(12),
+    clipBehavior: Clip.antiAlias,
+    child: InteractiveViewer(
+      maxScale: 5,
+      child: Image.memory(foto, fit: BoxFit.contain),
+    ),
+  ),
+);
+
+/// Los bultos (B) y el peso (P) de una guía, uno al lado del otro.
+class _CamposMedidas extends StatelessWidget {
+  const _CamposMedidas({
+    required this.borrador,
+    required this.activo,
+    required this.onCambio,
+  });
+
+  final _Borrador borrador;
+  final bool activo;
+  final VoidCallback onCambio;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget campo(TextEditingController c, String etiqueta, bool decimal) =>
+        Expanded(
+          child: TextField(
+            controller: c,
+            enabled: activo,
+            keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => onCambio(),
+            decoration: InputDecoration(labelText: etiqueta, isDense: true),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          campo(borrador.bultos, 'Bultos', false),
+          const SizedBox(width: 8),
+          campo(borrador.peso, 'Peso kg', true),
+        ],
+      ),
+    );
+  }
+}
+
+/// Antes de despachar: las guías a las que les falta el peso o los bultos,
+/// juntas, para escribirlos mirando cada foto.
+class _CompletarMedidas extends StatefulWidget {
+  const _CompletarMedidas(this.guias);
+
+  final List<_Borrador> guias;
+
+  @override
+  State<_CompletarMedidas> createState() => _CompletarMedidasState();
+}
+
+class _CompletarMedidasState extends State<_CompletarMedidas> {
+  @override
+  Widget build(BuildContext context) {
+    final guias = widget.guias;
+    final malos = guias.any((b) => b.errorMedidas != null);
+    final completas = !malos && !guias.any((b) => b.sinMedidas);
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      title: const Text('Completa bultos y peso'),
+      content: SizedBox(
+        width: 480,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Text(
+              guias.length == 1
+                  ? 'En esta guía no se leyeron con seguridad.'
+                  : 'En estas ${guias.length} guías no se leyeron con '
+                        'seguridad.',
+              style: const TextStyle(color: Ipesa.textoSuave),
+            ),
+            for (final b in guias)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Ver la foto de ${b.numero.text.trim()}',
+                      child: GestureDetector(
+                        onTap: () => _verFoto(context, b.foto),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(Ipesa.radio),
+                          child: Image.memory(
+                            b.foto,
+                            width: 56,
+                            height: 76,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            b.numero.text.trim(),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          _CamposMedidas(
+                            borrador: b,
+                            activo: true,
+                            onCambio: () => setState(() {}),
+                          ),
+                          if (b.errorMedidas case final e?)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                e,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.red[700],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: malos ? null : () => Navigator.of(context).pop(true),
+          child: const Text('Dejar vacío'),
+        ),
+        FilledButton(
+          onPressed: completas ? () => Navigator.of(context).pop(true) : null,
+          child: const Text('Despachar'),
+        ),
+      ],
+    );
+  }
+}
+
 class _TarjetaBorrador extends StatelessWidget {
   const _TarjetaBorrador({
     super.key,
@@ -831,20 +1034,6 @@ class _TarjetaBorrador extends StatelessWidget {
   final String? sucursalAqui;
   final VoidCallback onCambio;
   final VoidCallback? onQuitar;
-
-  void _verFoto(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        clipBehavior: Clip.antiAlias,
-        child: InteractiveViewer(
-          maxScale: 5,
-          child: Image.memory(borrador.foto, fit: BoxFit.contain),
-        ),
-      ),
-    );
-  }
 
   /// Foto → Leída por IA → Verificada → Registrada.
   List<PasoRegistro> _pasos() {
@@ -948,7 +1137,7 @@ class _TarjetaBorrador extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 GestureDetector(
-                  onTap: () => _verFoto(context),
+                  onTap: () => _verFoto(context, b.foto),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(Ipesa.radio),
                     child: Image.memory(
@@ -1010,6 +1199,42 @@ class _TarjetaBorrador extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (conTransporte) ...[
+                    _CamposMedidas(
+                      borrador: b,
+                      activo: !ocupado,
+                      onCambio: onCambio,
+                    ),
+                    if (!ocupado && b.sinMedidas)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.edit_outlined,
+                              size: 16,
+                              color: Color(0xFF8A4F00),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                b.bultos.text.trim().isNotEmpty
+                                    ? 'Falta el peso: tócalo y escríbelo.'
+                                    : b.peso.text.trim().isNotEmpty
+                                    ? 'Faltan los bultos: tócalo y escríbelo.'
+                                    : 'Faltan bultos y peso: tócalos y '
+                                          'escríbelos.',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF8A4F00),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   if (sucursalAqui != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),

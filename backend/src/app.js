@@ -21,7 +21,15 @@ const {
 const fotos = require('./fotos');
 const { documentoCliente, DOC_POR_CORREO } = require('./documentoCliente');
 const { hacenFaltaArchivo, corteMaximo } = require('./archivo');
-const { claveGuia, despachosNuevos, FUENTES_DESPACHOS, fuenteDespachos } = require('./despachos');
+const {
+  claveGuia,
+  despachosNuevos,
+  sinRepetirTraslados,
+  almacenDeDespacho,
+  bultosDe,
+  pesoDe,
+  FUENTES_DESPACHOS,
+} = require('./despachos');
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
 const auth = require('./auth');
 const tercero = require('./tercero');
@@ -343,7 +351,9 @@ app.post('/ocr/leer-guia', async (req, res) => {
     if (!imagenBase64) {
       return res.status(400).json({ error: 'Falta imagenBase64.' });
     }
-    const datos = await leerGuiaConIA(imagenBase64, mediaType || 'image/jpeg');
+    const datos = await leerGuiaConIA(imagenBase64, mediaType || 'image/jpeg', {
+      medidas: req.body.medidas === true,
+    });
     res.json(datos);
   } catch (err) {
     responderFalloIA(res, err);
@@ -905,7 +915,7 @@ app.get('/despachos', async (req, res, next) => {
       const enApp = fuente.todos ? [] : await numerosEnApp();
       todos.push(...despachosNuevos(despachos, enApp, desde, hasta, { todos: fuente.todos }));
     }
-    res.json(todos.sort((a, b) => b.fecha.localeCompare(a.fecha)));
+    res.json(sinRepetirTraslados(todos).sort((a, b) => b.fecha.localeCompare(a.fecha)));
   } catch (err) {
     next(err);
   }
@@ -1848,7 +1858,9 @@ app.get('/guias/:numeroGuia/historia', async (req, res, next) => {
       guias: [...activas, ...archivadas]
         .filter((g) => claveGuia(g.numero_guia) === clave)
         .map(sinCamposInternos),
-      despachos: despachos.filter((d) => claveGuia(d.numero_guia) === clave),
+      despachos: sinRepetirTraslados(
+        despachos.filter((d) => claveGuia(d.numero_guia) === clave),
+      ),
     });
   } catch (err) {
     next(err);
@@ -1894,19 +1906,34 @@ function soloAlmaceneros(req, res, next) {
   res.status(403).json({ error: 'Solo un almacenero puede hacer esto.' });
 }
 
-// ── Transporte de carga (ver transporteCarga.js) ───────────────────────
-app.get('/transportes', soloAlmaceneros, async (_req, res, next) => {
+// ── Traslado proveedor (ver transporteCarga.js) ────────────────────────
+/** Lo que [almacen] ya mandó hoy con transportes de carga, en orden. */
+async function trasladosDeHoy(almacen) {
+  const hoy = Date.parse(`${diaPeru(Date.now())}T00:00:00-05:00`);
+  const lista = await repo.listarDespachos({ desde: hoy, fuente: 'traslado', fresco: true });
+  return (lista || []).filter((d) => mismoNombre(d.almacen, almacen));
+}
+
+app.get('/transportes', soloAlmaceneros, async (req, res, next) => {
   try {
-    res.json({ transportes: await repo.listarTransportes() });
+    const [transportes, traslados] = await Promise.all([
+      repo.listarTransportes(),
+      // Si no se pueden leer, la lista de transportes sale igual.
+      trasladosDeHoy(req.usuario.nombre).catch((err) => {
+        console.error(err);
+        return [];
+      }),
+    ]);
+    res.json({ transportes, hoy: traslados.reverse() });
   } catch (err) {
     next(err);
   }
 });
 
-// El almacén despacha varias guías con un transporte de carga: quedan
-// cerradas en el mismo paso. Si alguna estaba pendiente a nombre de ese
-// almacén (la había escaneado como tarea), se cierra ese registro en vez de
-// crear otro. Responde como la carga masiva: { transporte, resultados }.
+// El almacén despacha varias guías con un transporte de carga: quedan en la
+// pestaña "Traslados", con sus bultos y su peso. Si alguna estaba pendiente
+// a nombre de ese almacén (la había escaneado como tarea), además se cierra
+// esa tarea. Responde como la carga masiva: { transporte, resultados }.
 app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
   try {
     const { guias } = req.body || {};
@@ -1917,16 +1944,18 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       return res.status(400).json({ error: `Máximo ${MAX_GUIAS_POR_LOTE} guías por despacho.` });
     }
     const quien = req.usuario.nombre;
-    const [lista, existentes, sucursales] = await Promise.all([
+    const [lista, enHoja, sucursales, deHoy] = await Promise.all([
       repo.listarTransportes(),
       repo.listarGuias({ fresco: true }),
       sucursalesParaRegistro(),
+      trasladosDeHoy(quien),
     ]);
+    const existentes = [...enHoja, ...deHoy.map(transporteCarga.comoGuia)];
     const transporte = transporteCarga.nombreDeTransporte(req.body.transporte, lista);
     if (!transporte) return res.status(400).json({ error: 'Elige con qué transporte se van.' });
 
     const resultados = [];
-    const nuevas = [];
+    const traslados = [];
     const cerradas = [];
     const vistas = new Set();
     for (const datos of guias) {
@@ -1937,6 +1966,12 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       }
       const abierta = existentes.find((g) => claveGuia(g.numero_guia) === numero
         && mismoNombre(g.transportista, quien) && !ESTADOS_CERRADOS.has(g.estado));
+      const { bultos, peso } = datos || {};
+      const escrito = (v) => v !== undefined && v !== null && v !== '';
+      if ((escrito(bultos) && bultosDe(bultos) === null) || (escrito(peso) && pesoDe(peso) === null)) {
+        resultados.push({ error: 'Revisa los bultos y el peso: solo números.' });
+        continue;
+      }
       const preparada = prepararGuia(
         {
           ...datos,
@@ -1954,21 +1989,24 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       const cierre = transporteCarga.cierreConTransporte(
         transporte, datos.geo, preparada.guia.fecha_creacion,
       );
+      const traslado = transporteCarga.trasladoDe(preparada.guia, transporte, { bultos, peso });
+      traslados.push(traslado);
+      const medidas = { bultos: traslado.bultos, peso: traslado.peso };
       if (abierta) {
         Object.assign(abierta, cierre, { eliminacion: '', motivo_eliminacion: '' });
         limpiarTransbordoAbierto(abierta);
         cerradas.push(abierta);
-        resultados.push({ guia: sinCamposInternos(abierta) });
+        resultados.push({ guia: { ...sinCamposInternos(abierta), ...medidas } });
       } else {
-        const nueva = { ...preparada.guia, ...cierre };
-        nuevas.push(nueva);
-        resultados.push({ guia: nueva });
+        resultados.push({ guia: { ...preparada.guia, ...cierre, ...medidas } });
       }
     }
+    // Primero el traslado: si falla al cerrar la tarea, al reintentar sigue
+    // pendiente y se cierra.
+    if (traslados.length > 0) await repo.crearTraslados(traslados);
     if (cerradas.length > 0) await repo.actualizarGuias(cerradas);
-    if (nuevas.length > 0) await repo.crearGuias(nuevas);
     // Un transporte nuevo queda en la lista para la próxima vez.
-    if (cerradas.length + nuevas.length > 0 && !transporteCarga.enLista(transporte, lista)) {
+    if (traslados.length > 0 && !transporteCarga.enLista(transporte, lista)) {
       try {
         await repo.crearTransporte(transporte);
       } catch (err) {
@@ -2013,8 +2051,10 @@ const guiaDeDespacho = (d) => ({
   numero_guia: d.numero_guia,
   estado: ESTADOS.RECEPCION_SUCURSAL,
   tipo_entrega: TIPOS_ENTREGA.CLIENTE_FINAL,
-  origen: fuenteDespachos(d.origen).almacen,
-  destino: d.sucursal,
+  origen: d.origen === 'traslado'
+    ? almacenDeDespacho(d).replace(/^\s*almac[eé]n\s+/i, '')
+    : almacenDeDespacho(d),
+  destino: d.sucursal || d.destino || '',
   transportista: '',
   destinatario: d.cliente,
   corregido_por_admin: false,
@@ -2536,13 +2576,16 @@ const guiaParaTercero = (g) => ({
 
 /** Qué pasa con [numero] si se lo lleva un tercero (ver revisarGuia). */
 async function situacionTercero(numero) {
-  const [guias, sucursales, usuarios] = await Promise.all([
+  const [guias, sucursales, usuarios, despachos] = await Promise.all([
     repo.listarGuias({ fresco: true }),
     sucursalesParaRegistro(),
     repo.listarUsuarios(),
+    repo.buscarDespachos(numero),
   ]);
   const almacenes = usuarios.filter((u) => u.almacenero).map((u) => u.nombre);
-  return tercero.revisarGuia(guias, {
+  // También las que van en camino con un traslado (no están en la hoja).
+  const conTraslados = [...guias, ...transporteCarga.enCamino(despachos || [], guias)];
+  return tercero.revisarGuia(conTraslados, {
     numero,
     sucursales,
     // Lo que escanea una cuenta de almacén al despachar lo lleva otro.

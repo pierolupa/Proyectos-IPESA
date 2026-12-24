@@ -38,9 +38,31 @@ const FUENTES_DESPACHOS = Object.freeze([
     gid: () => Number(process.env.DESPACHOS_SC_GID || 2110343510),
     todos: true,
   }),
+  // "Traslado proveedor" (ver transporteCarga.js): lo que cada almacén manda
+  // con un transporte de fuera. Es una pestaña de la propia base, aparte de
+  // la de guías para que esa no pese más, y aquí sí escribe la app. El
+  // almacén va en cada fila.
+  Object.freeze({
+    id: 'traslado',
+    nombre: 'Traslado proveedor',
+    almacen: '',
+    sheetId: () => process.env.SHEET_ID,
+    pestana: 'Traslados',
+    propia: true,
+    todos: true,
+  }),
+]);
+
+/** Las columnas de la pestaña "Traslados", en orden. */
+const COLUMNAS_TRASLADO = Object.freeze([
+  'Fecha', 'Hora', 'Guía', 'Transporte', 'Bultos', 'Peso (kg)', 'Cliente', 'Destino',
+  'Pedido', 'Entrega', 'Almacén', 'Latitud', 'Longitud',
 ]);
 
 const fuenteDespachos = (id) => FUENTES_DESPACHOS.find((f) => f.id === id) || FUENTES_DESPACHOS[0];
+
+/** El almacén del que salió un despacho. */
+const almacenDeDespacho = (d) => d.almacen || fuenteDespachos(d.origen).almacen;
 
 const normalizar = (t) =>
   String(t ?? '')
@@ -78,6 +100,19 @@ function columnasDespachos(encabezado, hoja = 'Despachos Ate', pestana = DESPACH
     );
   }
   return cols;
+}
+
+/** Las de "Traslados": las de siempre y además bultos, peso, destino y almacén. */
+function columnasTraslados(encabezado) {
+  const { nombre, pestana } = fuenteDespachos('traslado');
+  const buscar = (n) => encabezado.findIndex((h) => normalizar(h).startsWith(n));
+  return {
+    ...columnasDespachos(encabezado, nombre, pestana),
+    bultos: buscar('bultos'),
+    peso: buscar('peso'),
+    destino: buscar('destino'),
+    almacen: buscar('almacen'),
+  };
 }
 
 // Perú está en UTC-5 todo el año.
@@ -132,6 +167,34 @@ function textoDe(valor) {
 }
 
 /**
+ * Un peso o una cantidad de bultos: 0.3, "0,3", "12 kg", "1,200" (mil
+ * doscientos). null si no es un número mayor que cero.
+ */
+function medida(valor) {
+  if (typeof valor === 'number') return Number.isFinite(valor) && valor > 0 ? valor : null;
+  let t = String(valor ?? '').trim().toLowerCase().replace(/\s*(kgs?|kilos?|bultos?)\.?$/, '');
+  t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  if (!/^(\d+(\.\d+)?|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n : null;
+}
+
+const MAX_BULTOS = 9999;
+const MAX_PESO_KG = 99999;
+
+/** Los bultos: un entero; null si no se sabe. */
+function bultosDe(valor) {
+  const n = medida(valor);
+  return n !== null && Number.isInteger(n) && n <= MAX_BULTOS ? n : null;
+}
+
+/** El peso en kg, hasta con 3 decimales; null si no se sabe. */
+function pesoDe(valor) {
+  const n = medida(valor);
+  return n !== null && n <= MAX_PESO_KG ? Math.round(n * 1000) / 1000 || null : null;
+}
+
+/**
  * Las filas leídas → despachos { numero_guia, cliente, fecha, numero_pedido,
  * numero_entrega, sucursal, transporte }.
  */
@@ -150,9 +213,37 @@ function filasADespachos(filas, cols, origen = 'ate') {
       sucursal: cols.sucursal >= 0 ? textoDe(f[cols.sucursal]) : '',
       transporte: cols.transporte >= 0 ? textoDe(f[cols.transporte]) : '',
       origen,
+      ...(origen === 'traslado' && {
+        bultos: cols.bultos >= 0 ? medida(f[cols.bultos]) : null,
+        peso: cols.peso >= 0 ? medida(f[cols.peso]) : null,
+        destino: cols.destino >= 0 ? textoDe(f[cols.destino]) : '',
+        almacen: cols.almacen >= 0 ? textoDe(f[cols.almacen]) : '',
+      }),
     });
   }
   return lista;
+}
+
+/** La fila de un traslado, en el orden de COLUMNAS_TRASLADO. */
+function filaDeTraslado(t) {
+  const peru = new Date(Date.parse(t.fecha) - DESFASE_PERU_MS).toISOString();
+  const [anio, mes, dia] = peru.slice(0, 10).split('-');
+  return [
+    `${dia}/${mes}/${anio}`, peru.slice(11, 19), t.numero_guia, t.transporte,
+    t.bultos ?? '', t.peso ?? '', t.cliente, t.destino, t.numero_pedido, t.numero_entrega,
+    t.almacen, t.lat, t.lng,
+  ];
+}
+
+/**
+ * Los despachos sin los que un mismo almacén anotó también en su hoja
+ * externa: si ese día ya está como traslado, sale solo el traslado.
+ */
+function sinRepetirTraslados(despachos) {
+  const dia = (d) => serialDeDia(Date.parse(d.fecha));
+  const claveDe = (d) => [claveGuia(d.numero_guia), dia(d), normalizar(almacenDeDespacho(d))].join('|');
+  const traslados = new Set(despachos.filter((d) => d.origen === 'traslado').map(claveDe));
+  return despachos.filter((d) => d.origen === 'traslado' || !traslados.has(claveDe(d)));
 }
 
 /** El día (serial de Sheets) de un instante, en hora de Perú. */
@@ -219,7 +310,14 @@ module.exports = {
   fuenteDespachos,
   serialDe,
   despachosSheetId,
+  COLUMNAS_TRASLADO,
+  almacenDeDespacho,
   columnasDespachos,
+  columnasTraslados,
+  filaDeTraslado,
+  sinRepetirTraslados,
+  bultosDe,
+  pesoDe,
   filasADespachos,
   filasDelRango,
   despachosNuevos,
