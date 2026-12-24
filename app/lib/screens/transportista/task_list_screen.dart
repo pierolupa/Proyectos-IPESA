@@ -254,10 +254,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   nombre: nombre,
                   pendientes: pendientes.length,
                   onMenu: () => _scaffold.currentState?.openDrawer(),
-                  onRastrear: _rastrear,
                 ),
-                if (appState.esAlmacenero)
-                  _OpcionTransporteCarga(onTap: _transporteDeCarga),
                 if (kmHoy != null)
                   BarraKm(
                     hoy: kmHoy,
@@ -599,11 +596,9 @@ class _Cabecera extends StatelessWidget {
     required this.nombre,
     required this.pendientes,
     required this.onMenu,
-    required this.onRastrear,
   });
 
   final VoidCallback onMenu;
-  final VoidCallback onRastrear;
   final String nombre;
   final int pendientes;
 
@@ -651,67 +646,10 @@ class _Cabecera extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            // Rastrear guía (como el comercial): ahí también ve los
-            // comunicados.
-            Tooltip(
-              message: 'Rastrear guía',
-              child: OutlinedButton(
-                onPressed: onRastrear,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0x66FFFFFF), width: 1.5),
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  textStyle: const TextStyle(
-                    fontFamily: Ipesa.fuenteTexto,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: const Text('Rastrear'),
-              ),
-            ),
           ],
         ),
       ),
     ],
-  );
-}
-
-/// Solo los almaceneros: el otro ambiente, para lo que se lleva un
-/// transporte de carga.
-class _OpcionTransporteCarga extends StatelessWidget {
-  const _OpcionTransporteCarga({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Ipesa.verdeClaro,
-    child: InkWell(
-      onTap: onTap,
-      child: const Padding(
-        padding: EdgeInsets.fromLTRB(16, 14, 12, 14),
-        child: Row(
-          children: [
-            Icon(Icons.local_shipping_outlined, color: Ipesa.negro),
-            SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Traslado proveedor',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Ipesa.negro,
-                ),
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: Ipesa.negro),
-          ],
-        ),
-      ),
-    ),
   );
 }
 

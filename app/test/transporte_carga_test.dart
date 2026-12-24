@@ -238,6 +238,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Está solo en el menú, no en la pantalla principal.
+  Future<void> abrirTraslado(WidgetTester tester) async {
+    expect(find.text(_opcion), findsNothing);
+    await tocar(tester, find.byTooltip('Menú'));
+    await tocar(tester, find.text(_opcion));
+  }
+
   /// De la lista de tareas hasta las fotos de una hoja nueva.
   Future<void> nuevaHoja(
     WidgetTester tester, {
@@ -270,7 +277,7 @@ void main() {
     ]);
     await abrir(tester);
     expect(find.text('Pendientes · 1'), findsOneWidget);
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
     await nuevaHoja(tester);
     expect(find.text('Se van con'), findsOneWidget);
@@ -333,7 +340,7 @@ void main() {
       _lectura('T001-3'),
     ]);
     await abrir(tester);
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     await nuevaHoja(tester);
     await tocar(tester, find.text('Galería · 0/50'));
     expect(find.text('Lista para despachar'), findsOneWidget);
@@ -386,7 +393,7 @@ void main() {
         _lectura('T001-3', bultos: 1, peso: 1),
       ]);
       await abrir(tester);
-      await tocar(tester, find.text(_opcion));
+      await abrirTraslado(tester);
       await nuevaHoja(tester);
       await tocar(tester, find.text('Galería · 0/50'));
       expect(find.text('Foto borrosa'), findsOneWidget);
@@ -416,7 +423,7 @@ void main() {
   testWidgets('si falla la conexión no se culpa a la foto', (tester) async {
     fotos = 1;
     await abrir(tester);
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     await nuevaHoja(tester);
     servidor.caida = true;
     await tocar(tester, find.text('Galería · 0/50'));
@@ -451,7 +458,7 @@ void main() {
       ),
     ]);
     await abrir(tester);
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     await nuevaHoja(tester, consolidado: true);
     await tocar(tester, find.text('Galería · 0/25'));
     await tester.enterText(campo('Bultos'), '5');
@@ -479,7 +486,7 @@ void main() {
     };
     servidor.lecturas.add(_lectura('T001-1', bultos: 1, peso: 1));
     await abrir(tester);
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     await nuevaHoja(tester);
     await tocar(tester, find.text('Tomar foto'));
     await tocar(tester, find.text('Despachar 1 guía'));
@@ -494,7 +501,7 @@ void main() {
   testWidgets('sin conexión se puede reintentar', (tester) async {
     await abrir(tester);
     servidor.caida = true;
-    await tocar(tester, find.text(_opcion));
+    await abrirTraslado(tester);
     servidor.caida = false;
     await tocar(tester, find.text('Reintentar'));
     expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
