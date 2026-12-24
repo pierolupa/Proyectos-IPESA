@@ -110,47 +110,50 @@ class BarraMarca extends StatelessWidget {
   final bool conRpa;
 
   /// El QR para el transporte tercero, en la pantalla principal de cada
-  /// usuario.
+  /// usuario (en el celular va en el menú, ver [PieMenu]).
   final bool conQr;
 
   /// Sin contar la barra de estado del celular.
   static const alto = 64.0;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: alto + MediaQuery.paddingOf(context).top,
-    child: Stack(
-      children: [
-        const Positioned.fill(child: FranjaIpesa()),
-        Positioned.fill(
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              // El QR es alto: termina antes del corte en diagonal.
-              padding: EdgeInsets.only(left: 8, right: conQr ? 144 : 126),
-              child: Row(
-                children: [
-                  ...inicio,
-                  if (conRpa) ...[
-                    const SizedBox(width: 6),
-                    const Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: MarcaRpa(tamano: 42, claro: true),
+  Widget build(BuildContext context) {
+    final conQr = this.conQr && !BotonQrTercero.vaEnMenu(context);
+    return SizedBox(
+      height: alto + MediaQuery.paddingOf(context).top,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: FranjaIpesa()),
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                // El QR es alto: termina antes del corte en diagonal.
+                padding: EdgeInsets.only(left: 8, right: conQr ? 144 : 126),
+                child: Row(
+                  children: [
+                    ...inicio,
+                    if (conRpa) ...[
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: MarcaRpa(tamano: 42, claro: true),
+                        ),
                       ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  if (conQr) const BotonQrTercero(),
-                ],
+                    ] else
+                      const Spacer(),
+                    if (conQr) const BotonQrTercero(),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// Un botón de [BarraMarca], en blanco sobre el negro.
@@ -230,6 +233,9 @@ class PieMenu extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, color: Ipesa.textoSuave),
           ),
+          trailing: BotonQrTercero.vaEnMenu(context)
+              ? const BotonQrTercero(enMenu: true)
+              : null,
           onTap: onCerrarSesion,
         ),
       ),

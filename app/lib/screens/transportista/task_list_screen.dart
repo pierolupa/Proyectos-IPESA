@@ -1041,11 +1041,10 @@ class _TarjetaTarea extends StatelessWidget {
     final sucursal = g.tipoEntrega == TipoEntrega.entreSucursales
         ? context.read<AppState>().sucursalPorNombre(g.destino)
         : null;
-    final hora = DateFormat('HH:mm');
-    final meta = [
-      g.tipoEntrega.etiqueta,
-      if (g.salioDe.isNotEmpty) 'Sale de ${g.salioDe}',
-      hora.format(g.fechaCreacion.toLocal()),
+
+    final numeros = [
+      if (g.numeroPedido.isNotEmpty) 'Pedido ${g.numeroPedido}',
+      if (g.numeroEntrega.isNotEmpty) 'Entrega ${g.numeroEntrega}',
     ].join(' · ');
 
     return Material(
@@ -1058,77 +1057,47 @@ class _TarjetaTarea extends StatelessWidget {
       child: InkWell(
         onTap: () => _abrirDetalle(context),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Text(g.numeroGuia, style: Ipesa.titulo(18)),
-                    EstadoBadge(estado: g.estado, custodia: g.enCustodia),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                g.destinatario,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                ),
-              ),
-              const SizedBox(height: 6),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 1),
-                    child: Icon(
-                      Icons.location_on_outlined,
-                      size: 17,
-                      color: Ipesa.verdeTexto,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      g.destino,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Ipesa.etiqueta,
-                      ),
+                  Expanded(child: Text(g.numeroGuia, style: Ipesa.titulo(17))),
+                  const SizedBox(width: 8),
+                  Text(
+                    DateFormat('dd/MM/yyyy · HH:mm')
+                        .format(g.fechaCreacion.toLocal()),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Ipesa.textoSuave,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
-                entregada
-                    ? [
-                        'Entregada',
-                        if (context.read<AppState>().sucursalPorNombre(
-                              g.destino,
-                            ) !=
-                            null)
-                          'en ${g.destino}',
-                        'a las ${hora.format(g.fechaActualizacion.toLocal())}',
-                      ].join(' ')
-                    : meta,
-                maxLines: 2,
+                g.destinatario,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: entregada ? FontWeight.w700 : FontWeight.w400,
-                  color: entregada ? Ipesa.verdeTexto : Ipesa.textoSuave,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
+              // La dirección y lo demás se ven al tocar la tarjeta.
+              if (numeros.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  numeros,
+                  style: const TextStyle(fontSize: 13, color: Ipesa.etiqueta),
+                ),
+              ],
+              // "En ruta" ya se sabe por la lista: solo si dice algo más.
+              if (g.estado != EstadoGuia.enRuta || g.enCustodia) ...[
+                const SizedBox(height: 6),
+                EstadoBadge(estado: g.estado, custodia: g.enCustodia),
+              ],
               if (g.estado == EstadoGuia.enProcesoTrasbordo)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -1194,13 +1163,15 @@ class _TarjetaTarea extends StatelessWidget {
                   ),
                 ),
               if (paso != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
+                          minimumSize: const Size.fromHeight(42),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(Ipesa.radio),
                           ),
@@ -1287,7 +1258,7 @@ class _TarjetaTarea extends StatelessWidget {
                       ],
                       child: Container(
                         width: 46,
-                        height: 46,
+                        height: 42,
                         decoration: BoxDecoration(
                           border: Border.all(color: Ipesa.borde),
                           borderRadius: BorderRadius.circular(Ipesa.radio),

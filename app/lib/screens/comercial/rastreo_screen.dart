@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/filtros_rastreo.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/qr_tercero.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
@@ -313,9 +314,12 @@ class _RastreoScreenState extends State<RastreoScreen> {
           ),
           PopupMenuItem(
             value: _cerrarSesion,
-            child: const ListTile(
-              leading: Icon(Icons.logout),
-              title: Text('Cerrar sesión'),
+            child: ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Cerrar sesión'),
+              trailing: BotonQrTercero.vaEnMenu(context)
+                  ? const BotonQrTercero(enMenu: true)
+                  : null,
               contentPadding: EdgeInsets.zero,
             ),
           ),

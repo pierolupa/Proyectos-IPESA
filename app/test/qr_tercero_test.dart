@@ -48,9 +48,21 @@ void main() {
     ]) {
       testWidgets('$nombre lo tienen y se agranda en $equipo', (tester) async {
         await abrir(tester, pantalla, tamano);
+        // En el celular está en el menú, al costado de "Cerrar sesión".
+        if (equipo == 'celular') {
+          expect(find.byType(BotonQrTercero), findsNothing);
+          final menu = find.byTooltip('Menú');
+          await tester.tap(
+            menu.evaluate().isEmpty ? find.byTooltip('Opciones') : menu,
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Cerrar sesión'), findsOneWidget);
+        }
         await tester.tap(find.byType(BotonQrTercero));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Cerrar sesión'), findsNothing);
         expect(find.byType(PantallaQrTercero), findsOneWidget);
         expect(tester.getSize(find.byType(PantallaQrTercero)), tamano);
         await tester.tap(find.byTooltip('Cerrar'));

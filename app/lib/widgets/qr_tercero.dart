@@ -51,11 +51,29 @@ const _qr = [
   '1111111000110010111100100111000101111',
 ];
 
-/// El QR para el transporte tercero, en chico, a un lado de la barra de
-/// todos los usuarios. Al tocarlo ocupa toda la pantalla para que el tercero
+/// El QR para el transporte tercero, en chico: en el celular va en el menú,
+/// al costado de "Cerrar sesión"; en pantallas más anchas, en la barra. Al tocarlo ocupa toda la pantalla para que el tercero
 /// lo escanee con su celular.
 class BotonQrTercero extends StatelessWidget {
-  const BotonQrTercero({super.key});
+  const BotonQrTercero({super.key, this.enMenu = false});
+
+  /// Sobre blanco, y al abrirlo se cierra el menú.
+  final bool enMenu;
+
+  static bool vaEnMenu(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
+
+  void _abrir(BuildContext context) {
+    final navegador = Navigator.of(context);
+    if (enMenu) navegador.pop();
+    navegador.push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const PantallaQrTercero(),
+        transitionsBuilder: (_, animacion, _, child) =>
+            FadeTransition(opacity: animacion, child: child),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -65,13 +83,7 @@ class BotonQrTercero extends StatelessWidget {
       label: 'QR para transporte tercero',
       child: InkWell(
         borderRadius: BorderRadius.circular(Ipesa.radio),
-        onTap: () => Navigator.of(context).push(
-          PageRouteBuilder<void>(
-            pageBuilder: (_, _, _) => const PantallaQrTercero(),
-            transitionsBuilder: (_, animacion, _, child) =>
-                FadeTransition(opacity: animacion, child: child),
-          ),
-        ),
+        onTap: () => _abrir(context),
         child: Padding(
           padding: const EdgeInsets.all(3),
           child: Container(
@@ -80,6 +92,7 @@ class BotonQrTercero extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: Colors.white,
+              border: enMenu ? Border.all(color: Ipesa.borde) : null,
               borderRadius: BorderRadius.circular(Ipesa.radio),
             ),
             child: const CustomPaint(painter: _PintorQr()),
