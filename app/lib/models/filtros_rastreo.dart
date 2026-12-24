@@ -53,6 +53,11 @@ class FiltrosRastreo {
   static String _normalizar(String texto) =>
       texto.toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
+  /// Los pedidos y entregas se imprimen con ceros de relleno ("0188169878")
+  /// y en unas hojas se guardan sin ellos: se buscan sin los ceros.
+  static String _sinCeros(String buscado) =>
+      buscado.trim().replaceFirst(RegExp(r'^0+(?=\d)'), '');
+
   static bool _contiene(String valor, String buscado) =>
       buscado.trim().isEmpty ||
       _normalizar(valor).contains(_normalizar(buscado));
@@ -72,8 +77,8 @@ class FiltrosRastreo {
   bool acepta(Guia guia) {
     if (!_contiene(guia.numeroGuia, numeroGuia)) return false;
     if (!_contiene(guia.destinatario, cliente)) return false;
-    if (!_contiene(guia.numeroEntrega, numeroEntrega)) return false;
-    if (!_contiene(guia.numeroPedido, numeroPedido)) return false;
+    if (!_contiene(guia.numeroEntrega, _sinCeros(numeroEntrega))) return false;
+    if (!_contiene(guia.numeroPedido, _sinCeros(numeroPedido))) return false;
     if (grupo != null && guia.estado.grupo != grupo) return false;
     if (tieneRango) {
       final fecha = fechaDe(guia);
@@ -90,8 +95,8 @@ class FiltrosRastreo {
   bool aceptaDespacho(Despacho d) {
     if (!_contiene(d.numeroGuia, numeroGuia)) return false;
     if (!_contiene(d.cliente, cliente)) return false;
-    if (!_contiene(d.numeroEntrega, numeroEntrega)) return false;
-    if (!_contiene(d.numeroPedido, numeroPedido)) return false;
+    if (!_contiene(d.numeroEntrega, _sinCeros(numeroEntrega))) return false;
+    if (!_contiene(d.numeroPedido, _sinCeros(numeroPedido))) return false;
     if (grupo != null || campoFecha != CampoFecha.salida) return false;
     if (tieneRango) {
       final fecha = d.fecha.toLocal();

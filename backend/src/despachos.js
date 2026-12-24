@@ -55,9 +55,13 @@ const FUENTES_DESPACHOS = Object.freeze([
 
 /** Las columnas de la pestaña "Traslados", en orden. */
 const COLUMNAS_TRASLADO = Object.freeze([
-  'Fecha', 'Hora', 'Guía', 'Transporte', 'Bultos', 'Peso (kg)', 'Cliente', 'Destino',
-  'Pedido', 'Entrega', 'Almacén', 'Latitud', 'Longitud',
+  'Fecha', 'Hora', 'Guía', 'Cliente', 'RUC', 'Partida', 'Destino', 'Pedido', 'Entrega',
+  'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Hoja', 'Consolidado', 'Sucursal IPESA', 'Reescaneo',
+  'Latitud', 'Longitud', 'Escaneo',
 ]);
+
+/** Lo que va en bultos y peso de una guía de un consolidado (el total está en "Consolidados"). */
+const EN_CONSOLIDADO = 'Conso';
 
 const fuenteDespachos = (id) => FUENTES_DESPACHOS.find((f) => f.id === id) || FUENTES_DESPACHOS[0];
 
@@ -112,6 +116,9 @@ function columnasTraslados(encabezado) {
     peso: buscar('peso'),
     destino: buscar('destino'),
     almacen: buscar('almacen'),
+    consolidado: buscar('consolidado'),
+    hoja: buscar('hoja'),
+    escaneo: buscar('escaneo'),
   };
 }
 
@@ -218,20 +225,44 @@ function filasADespachos(filas, cols, origen = 'ate') {
         peso: cols.peso >= 0 ? medida(f[cols.peso]) : null,
         destino: cols.destino >= 0 ? textoDe(f[cols.destino]) : '',
         almacen: cols.almacen >= 0 ? textoDe(f[cols.almacen]) : '',
+        consolidado: cols.consolidado >= 0 ? textoDe(f[cols.consolidado]) : '',
+        hoja: cols.hoja >= 0 ? textoDe(f[cols.hoja]) : '',
+        // Una fila agregada a mano no trae código de escaneo.
+        escaneo: (cols.escaneo >= 0 && textoDe(f[cols.escaneo])) || `${claveGuia(numero)}@${t}`,
       }),
     });
   }
   return lista;
 }
 
+/** Un instante en hora de Perú: { dia: "24/12/2026", hora: "10:05:09", iso: "2026-12-24" }. */
+function partesPeru(fecha) {
+  const peru = new Date(Date.parse(fecha) - DESFASE_PERU_MS).toISOString();
+  const iso = peru.slice(0, 10);
+  return { iso, dia: iso.split('-').reverse().join('/'), hora: peru.slice(11, 19) };
+}
+
+/** Los tres tramos "DISTRITO - PROVINCIA - DEPARTAMENTO" del final de una dirección, o null. */
+function ubigeoDe(direccion) {
+  const m = /([^,-]+?)\s+-\s+([^,-]+?)\s+-\s+([^,-]+)$/.exec(String(direccion ?? '').trim());
+  if (!m || /[:.#]|\b(MZ|LT|LOTE|NRO|KM|INT)\b/i.test(m[1])) return null;
+  return [m[1], m[2], m[3]].map((x) => x.replace(/\s+/g, ' ').trim());
+}
+
+const distritoDe = (direccion) => ubigeoDe(direccion)?.[0] || '';
+
+/** Solo si la guía va a una sucursal de IPESA: a cuál ("SANTA ANITA - LIMA - LIMA"). */
+const sucursalIpesa = (cliente, destino) =>
+  (/^\s*ipesa\b/i.test(cliente) && ubigeoDe(destino)?.join(' - ')) || '';
+
 /** La fila de un traslado, en el orden de COLUMNAS_TRASLADO. */
 function filaDeTraslado(t) {
-  const peru = new Date(Date.parse(t.fecha) - DESFASE_PERU_MS).toISOString();
-  const [anio, mes, dia] = peru.slice(0, 10).split('-');
+  const { dia, hora } = partesPeru(t.fecha);
   return [
-    `${dia}/${mes}/${anio}`, peru.slice(11, 19), t.numero_guia, t.transporte,
-    t.bultos ?? '', t.peso ?? '', t.cliente, t.destino, t.numero_pedido, t.numero_entrega,
-    t.almacen, t.lat, t.lng,
+    dia, hora, t.numero_guia, t.cliente, t.ruc, t.partida, t.destino, t.numero_pedido,
+    t.numero_entrega, t.consolidado ? EN_CONSOLIDADO : t.bultos, t.consolidado ? EN_CONSOLIDADO : t.peso,
+    t.transporte, t.almacen, t.hoja, t.consolidado || '', sucursalIpesa(t.cliente, t.destino),
+    t.reescaneo || '', t.lat, t.lng, t.escaneo,
   ];
 }
 
@@ -315,6 +346,9 @@ module.exports = {
   columnasDespachos,
   columnasTraslados,
   filaDeTraslado,
+  partesPeru,
+  distritoDe,
+  sucursalIpesa,
   sinRepetirTraslados,
   bultosDe,
   pesoDe,

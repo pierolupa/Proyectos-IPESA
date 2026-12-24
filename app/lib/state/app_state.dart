@@ -12,6 +12,7 @@ import '../models/guia.dart';
 import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
+import '../models/traslado.dart';
 import '../models/tipo_entrega.dart';
 import '../services/guias_api.dart';
 import '../services/notificador.dart';
@@ -961,10 +962,8 @@ class AppState extends ChangeNotifier {
   /// Lee los datos de la foto de una guía con IA (ver
   /// ../services/guias_api.dart). No toca `_guias`/no notifica — es solo
   /// para pre-llenar el formulario de asignación.
-  Future<DatosGuiaLeida> leerGuiaConIA(
-    Uint8List fotoBytes, {
-    bool medidas = false,
-  }) => _api.leerGuiaConIA(fotoBytes, medidas: medidas);
+  Future<DatosGuiaLeida> leerGuiaConIA(Uint8List fotoBytes) =>
+      _api.leerGuiaConIA(fotoBytes);
 
   /// Almacenero: si la guía ya está en la app, es nueva o ya la recibió.
   Future<RevisionRecepcion> revisarRecepcion(String numero) =>
@@ -1050,43 +1049,60 @@ class AppState extends ChangeNotifier {
     List<GuiaNueva> guias, {
     bool despachoCorte = false,
     String? codigoCorte,
-    String? transporteCarga,
   }) async {
     final carga = await _api.asignarLote(
       guias,
       despachoCorte: despachoCorte,
       codigoCorte: codigoCorte,
-      transporteCarga: transporteCarga,
     );
     final creadas = [
       for (final r in carga.resultados)
         if (r.guia != null) r.guia!,
     ];
     if (creadas.isNotEmpty) {
-      // La que ya tenía pendiente y ahora despachó es el mismo registro.
-      final claves = {for (final g in creadas) g.clave};
-      final suyas = {
-        for (final g in _guias)
-          if (claves.contains(g.clave)) g.clave,
-      };
-      _guias.removeWhere((g) => claves.contains(g.clave));
-      _guias.insertAll(0, [
-        // Las que se van con un transporte no están en la lista de guías
-        // (se guardan aparte), salvo la que ya tenía como tarea.
-        for (final g in creadas.reversed)
-          if (transporteCarga == null || suyas.contains(g.clave)) g,
-      ]);
-      // Que Rastrear las traiga la próxima vez.
-      if (transporteCarga != null) _despachosLeidos = null;
+      _guias.insertAll(0, creadas.reversed);
       notifyListeners();
     }
     return carga;
   }
 
-  /// Los transportes de carga entre los que elige el almacenero y lo que ya
-  /// despachó hoy con ellos.
-  Future<({List<String> transportes, List<Despacho> hoy})>
-  transportesDeCarga() => _api.transportesDeCarga();
+  /// Los transportes de carga entre los que elige el almacenero.
+  Future<List<String>> transportesDeCarga() => _api.transportesDeCarga();
+
+  Future<LecturaTraslado> leerTraslado(Uint8List fotoBytes) =>
+      _api.leerTraslado(fotoBytes);
+
+  /// Despacha con un transporte. No entran a la lista de guías (se guardan
+  /// aparte), salvo la que ya tenía como tarea: esa queda cerrada.
+  Future<ResultadoTraslado> despacharTraslado(
+    List<GuiaTraslado> guias, {
+    required String hoja,
+    required String transporte,
+    Consolidado? consolidado,
+  }) async {
+    final r = await _api.despacharTraslado(
+      guias,
+      hoja: hoja,
+      transporte: transporte,
+      consolidado: consolidado,
+    );
+    for (final g in r.cerradas) {
+      final i = _guias.indexWhere((x) => x.clave == g.clave);
+      if (i >= 0) _guias[i] = g;
+    }
+    // Que Rastrear los traiga la próxima vez.
+    _despachosLeidos = null;
+    notifyListeners();
+    return r;
+  }
+
+  Future<List<HojaDespacho>> hojasDespacho(String dia) =>
+      _api.hojasDespacho(dia);
+
+  Future<void> anularHojaDespacho(String codigo) async {
+    await _api.anularHojaDespacho(codigo);
+    _despachosLeidos = null;
+  }
 
   /// Llegada de un Despacho Corte: todas sus guías en camino quedan
   /// entregadas a la vez. Devuelve cuántas.

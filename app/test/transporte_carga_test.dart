@@ -13,12 +13,16 @@ import 'package:ipesa_guias/models/despacho.dart';
 import 'package:ipesa_guias/models/estado_guia.dart';
 import 'package:ipesa_guias/models/filtros_rastreo.dart';
 import 'package:ipesa_guias/models/guia.dart';
+import 'package:ipesa_guias/models/hoja_impresa.dart';
 import 'package:ipesa_guias/models/linea_tiempo.dart';
+import 'package:ipesa_guias/models/traslado.dart';
 import 'package:ipesa_guias/screens/admin/dashboard.dart';
 import 'package:ipesa_guias/screens/admin/transportistas.dart';
-import 'package:ipesa_guias/screens/transportista/capture_flow_screen.dart';
 import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
+import 'package:ipesa_guias/screens/transportista/traslado/captura_traslado_screen.dart';
+import 'package:ipesa_guias/screens/transportista/traslado/hoja_despacho_screen.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
+import 'package:ipesa_guias/services/nitidez.dart';
 import 'package:ipesa_guias/services/ubicacion.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
@@ -66,28 +70,128 @@ Map<String, dynamic> _traslado(
   'almacen': 'Almacen Chiclayo',
 };
 
-void main() {
-  late List<String> transportes;
-  late List<Map<String, dynamic>> despachos;
-  late List<Map<String, dynamic>> enHoja;
-  late List<String> leidas;
-  late List<Map<String, dynamic>> hoy;
-  late List<Map<String, dynamic>> medidas;
+/// Un servidor de mentira: guarda las hojas que se van despachando.
+class _Servidor {
+  var transportes = ['CARGO DEMO', 'EXPRESO EJEMPLO'];
+  final enHoja = [_guia('T100')];
+  final despachos = <Map<String, dynamic>>[];
+  final hojas = <Map<String, dynamic>>[];
+
+  /// Lo que lee la IA de cada foto, en orden.
+  final lecturas = <Map<String, dynamic>>[];
   var caida = false;
 
+  static http.Response json(Object o, [int codigo = 200]) =>
+      http.Response.bytes(
+        utf8.encode(jsonEncode(o)),
+        codigo,
+        headers: {'content-type': 'application/json'},
+      );
+
+  Future<http.Response> responder(http.Request r) async {
+    final ruta = r.url.path;
+    if (caida) return json({'error': 'cuota'}, 500);
+    if (ruta.endsWith('/transportes')) {
+      return json({'transportes': transportes});
+    }
+    if (ruta.endsWith('/ocr/leer-traslado')) return json(lecturas.removeAt(0));
+    if (ruta.endsWith('/anular')) {
+      hojas.removeWhere((h) => ruta.contains(h['codigo'] as String));
+      return json({'ok': true});
+    }
+    if (ruta.endsWith('/hojas-despacho')) {
+      return json({
+        'hojas': r.url.queryParameters['dia'] == hoyEnPeru()
+            ? hojas.reversed.toList()
+            : <Object>[],
+      });
+    }
+    if (ruta.endsWith('/despachos-transporte')) {
+      return json(_despachar(jsonDecode(r.body) as Map<String, dynamic>));
+    }
+    if (ruta.endsWith('/kilometraje')) return json({'aplica': false});
+    if (ruta.endsWith('/guias')) return json(enHoja);
+    return json(<Object>[]);
+  }
+
+  Map<String, dynamic> _despachar(Map<String, dynamic> cuerpo) {
+    despachos.add(cuerpo);
+    final guias = (cuerpo['guias'] as List).cast<Map<String, dynamic>>();
+    final lote = cuerpo['consolidado'] as Map<String, dynamic>?;
+    var hoja = hojas.where((h) => h['id'] == cuerpo['hoja']).firstOrNull;
+    if (hoja == null) {
+      hoja = {
+        'id': cuerpo['hoja'],
+        'codigo': 'DESP-000${hojas.length + 1}',
+        'dia': hoyEnPeru(),
+        'transporte': cuerpo['transporte'],
+        'almacen': 'Almacen Chiclayo',
+        'filas': <Map<String, dynamic>>[],
+      };
+      hojas.add(hoja);
+    }
+    hoja['fecha'] = DateTime.now().toUtc().toIso8601String();
+    Map<String, dynamic> fila(List<Map<String, dynamic>> gs, Map m) => {
+      'codigo': lote == null ? '' : 'CONS-0001',
+      'cliente': gs.first['cliente'],
+      'distrito': 'CAYMA',
+      'guias': [for (final g in gs) g['numeroGuia']],
+      'texto': [for (final g in gs) g['numeroGuia']].join(' - '),
+      'bultos': m['bultos'],
+      'peso': m['peso'],
+    };
+    (hoja['filas'] as List<Map<String, dynamic>>).addAll([
+      if (lote != null)
+        fila(guias, lote)
+      else
+        for (final g in guias) fila([g], g),
+    ]);
+    return {
+      'hoja': hoja,
+      'codigo': lote == null ? null : 'CONS-0001',
+      'resultados': [
+        for (final g in guias)
+          {
+            'numero_guia': g['numeroGuia'],
+            if (g['numeroGuia'] == 'T001-9') 'aviso': 'Se registró DE NUEVO.',
+          },
+      ],
+      'cerradas': <Object>[],
+    };
+  }
+}
+
+Map<String, dynamic> _lectura(
+  String numero, {
+  int? bultos,
+  double? peso,
+  String ruc = '20123456789',
+  Map<String, dynamic>? error,
+}) => {
+  'numero_guia': numero,
+  'cliente': 'Cliente Demo',
+  'ruc': ruc,
+  'partida': 'Chiclayo',
+  'destino': 'Arequipa',
+  'numero_pedido': '',
+  'numero_entrega': '',
+  'bultos': bultos,
+  'peso': peso,
+  'error': ?error,
+};
+
+void main() {
+  late _Servidor servidor;
+
+  /// Cuántas fotos da la galería y la cámara.
+  late int fotos;
+
   setUp(() {
-    transportes = ['CARGO DEMO'];
-    despachos = [];
-    enHoja = [_guia('T100')];
-    leidas = ['T200', 'T201'];
-    hoy = [];
-    medidas = [
-      {'bultos': 1, 'peso': 0.3},
-      {'bultos': 3, 'peso': 12.5},
-    ];
-    caida = false;
+    servidor = _Servidor();
+    fotos = 2;
     Ubicacion.olvidarUltima();
-    Ubicacion.permisoConcedido = () async => false;
+    // Ya dio permiso: el GPS se enciende solo.
+    Ubicacion.permisoConcedido = () async => true;
     Ubicacion.leer = () async => Position(
       latitude: -6.77,
       longitude: -79.84,
@@ -100,53 +204,11 @@ void main() {
       speed: 0,
       speedAccuracy: 0,
     );
-    CaptureFlowScreen.elegirFotos = () async => [
-      for (final _ in leidas) Uint8List.fromList(_png),
+    Nitidez.medir = (_) async => 500;
+    CapturaTrasladoScreen.elegirFotos = () async => [
+      for (var i = 0; i < fotos; i++) Uint8List.fromList(_png),
     ];
-  });
-
-  final client = MockClient((r) async {
-    http.Response json(Object o, [int codigo = 200]) => http.Response.bytes(
-      utf8.encode(jsonEncode(o)),
-      codigo,
-      headers: {'content-type': 'application/json'},
-    );
-    final ruta = r.url.path;
-    if (ruta.endsWith('/transportes')) {
-      return caida
-          ? json({'error': 'cuota'}, 500)
-          : json({'transportes': transportes, 'hoy': hoy});
-    }
-    if (ruta.endsWith('/ocr/leer-guia')) {
-      return json({
-        'numero_guia': leidas.removeAt(0),
-        'destinatario': 'Cliente Demo',
-        'destino': 'Arequipa',
-        'origen': 'Chiclayo',
-        // Solo si la app los pide.
-        if ((jsonDecode(r.body) as Map)['medidas'] == true)
-          ...medidas.removeAt(0),
-      });
-    }
-    if (ruta.endsWith('/despachos-transporte')) {
-      final cuerpo = jsonDecode(r.body) as Map<String, dynamic>;
-      despachos.add(cuerpo);
-      final t = cuerpo['transporte'] as String;
-      if (!transportes.contains(t)) transportes = [...transportes, t];
-      for (final g in (cuerpo['guias'] as List).cast<Map<String, dynamic>>()) {
-        hoy.insert(0, _traslado(g['numeroGuia'] as String, t, g));
-      }
-      return json({
-        'transporte': t,
-        'resultados': [
-          for (final g in cuerpo['guias'] as List)
-            {'guia': _guia((g as Map)['numeroGuia'] as String, transporte: t)},
-        ],
-      });
-    }
-    if (ruta.endsWith('/kilometraje')) return json({'aplica': false});
-    if (ruta.endsWith('/guias')) return json(enHoja);
-    return json(<Object>[]);
+    CapturaTrasladoScreen.tomarFoto = () async => [Uint8List.fromList(_png)];
   });
 
   Future<void> abrir(WidgetTester tester, {bool almacenero = true}) async {
@@ -158,7 +220,9 @@ void main() {
       'sesion_rol': 'transportista',
       'sesion_almacenero': almacenero,
     });
-    final appState = AppState(api: GuiasApi(client: client));
+    final appState = AppState(
+      api: GuiasApi(client: MockClient(servidor.responder)),
+    );
     await appState.restaurarSesion();
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
@@ -169,36 +233,88 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('elige el transporte, fotografía las guías y ahí termina', (
-    tester,
-  ) async {
+  Future<void> tocar(WidgetTester tester, Finder f) async {
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
+  /// De la lista de tareas hasta las fotos de una hoja nueva.
+  Future<void> nuevaHoja(
+    WidgetTester tester, {
+    bool consolidado = false,
+    String transporte = 'CARGO DEMO',
+  }) async {
+    await tocar(tester, find.text('Nueva hoja de despacho'));
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Empezar a escanear'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tocar(tester, find.byType(DropdownMenu<String>));
+    await tocar(tester, find.text(transporte).last);
+    if (consolidado) await tocar(tester, find.text('Consolidado'));
+    await tocar(tester, find.text('Empezar a escanear'));
+  }
+
+  Finder campo(String etiqueta, [int i = 0]) =>
+      find.widgetWithText(TextField, etiqueta).at(i);
+
+  testWidgets('hoja nueva, abrirla y agregarle guías', (tester) async {
+    servidor.lecturas.addAll([
+      _lectura('T001-1', bultos: 1, peso: 0.3),
+      _lectura('T001-2', bultos: 3, peso: 12.5),
+      _lectura('T001-3', bultos: 1, peso: 2),
+    ]);
     await abrir(tester);
     expect(find.text('Pendientes · 1'), findsOneWidget);
-    await tester.tap(find.text(_opcion));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CARGO DEMO'));
-    await tester.pumpAndSettle();
+    await tocar(tester, find.text(_opcion));
+    expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
+    await nuevaHoja(tester);
     expect(find.text('Se van con'), findsOneWidget);
-    await tester.tap(find.text('GPS activo'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Galería'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Despachar 2 guías'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    // Con el GPS encendido no estorba su tarjeta.
+    expect(find.text('GPS activo'), findsNothing);
+    await tocar(tester, find.text('Galería · 0/50'));
+    await tocar(tester, find.text('Despachar 2 guías'));
 
-    expect(despachos.single['transporte'], 'CARGO DEMO');
-    final guias = (despachos.single['guias'] as List).cast<Map>();
+    final d = servidor.despachos.single;
+    expect(d['transporte'], 'CARGO DEMO');
+    final guias = (d['guias'] as List).cast<Map>();
     expect(
       [for (final g in guias) (g['bultos'], g['peso'])],
       [(1, 0.3), (3, 12.5)],
     );
-    expect(find.text('1 bulto · 0.3 kg'), findsOneWidget);
-    // Vuelve al ambiente, con lo que despachó hoy.
-    expect(find.text('Despachadas hoy · 2'), findsOneWidget);
-    expect(find.text('2 guías hoy'), findsOneWidget);
-    expect(find.textContaining('despachadas con CARGO DEMO'), findsOneWidget);
+    // Queda abierta su hoja.
+    expect(find.text('Van en esta hoja'), findsOneWidget);
+    expect(find.text('4 bultos · 12.8 kg'), findsOneWidget);
+
+    // Sale, y al entrar está en la lista: la abre y le agrega otra.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('2 guías · 4 bultos · 12.8 kg'), findsOneWidget);
+    await tocar(tester, find.text('CARGO DEMO'));
+    await tocar(tester, find.text('Agregar guías'));
+    expect(find.text('DESP-0001 · CARGO DEMO'), findsOneWidget);
+    await tocar(tester, find.text('Empezar a escanear'));
+    expect(find.text('Se agregan a DESP-0001'), findsOneWidget);
+    await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Despachar 1 guía'));
+    expect(servidor.despachos.last['hoja'], d['hoja']);
+    expect(find.text('3 guías'), findsOneWidget);
+    expect(find.text('DESP-0001'), findsOneWidget);
+
+    // Otro escaneo es otra hoja, aunque sea el mismo transporte.
+    servidor.lecturas.add(_lectura('T001-4', bultos: 1, peso: 1));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Despachar 1 guía'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('CARGO DEMO'), findsNWidgets(2));
 
     // Lo normal sigue igual: ni pendientes ni entregadas de más.
     await tester.pageBack();
@@ -207,61 +323,181 @@ void main() {
     expect(find.text('Entregadas hoy · 0'), findsOneWidget);
   });
 
-  testWidgets('otro transporte: lo escribe y queda en la lista', (
+  testWidgets('sin peso o bultos claros, los escribe mirando la foto', (
     tester,
   ) async {
-    leidas = ['T100'];
-    medidas = [{}];
+    fotos = 3;
+    servidor.lecturas.addAll([
+      _lectura('T001-1', bultos: 1, peso: 0.3),
+      _lectura('T001-2', bultos: 2),
+      _lectura('T001-3'),
+    ]);
     await abrir(tester);
-    await tester.tap(find.text(_opcion));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Otro transporte'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), ' norte  carga ');
-    await tester.pump();
-    await tester.tap(find.text('Tomar fotos'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('GPS activo'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Galería'));
-    await tester.pumpAndSettle();
-    // La IA no leyó el peso ni los bultos: avisa y él los escribe.
+    await tocar(tester, find.text(_opcion));
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.text('Lista para despachar'), findsOneWidget);
+    expect(find.textContaining('Falta el peso: toca la foto'), findsOneWidget);
     expect(find.textContaining('Faltan bultos y peso'), findsOneWidget);
-    await tester.tap(find.text('Despachar guía'));
-    await tester.pumpAndSettle();
-    expect(find.text('Completa bultos y peso'), findsOneWidget);
-    expect(despachos, isEmpty);
-    Finder campo(String etiqueta) => find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.widgetWithText(TextField, etiqueta),
+    // Puede mandar las que están y seguir con las demás.
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+
+    await tocar(tester, find.byIcon(Icons.zoom_in).at(1));
+    expect(find.text('2 de 3'), findsOneWidget);
+    final guardar = find.text('Guardar y ver la siguiente');
+    await tocar(tester, guardar);
+    expect(find.text('2 de 3'), findsOneWidget, reason: 'falta el peso');
+    await tester.enterText(campo('Peso kg'), '12,5');
+    await tester.pump();
+    await tocar(tester, guardar);
+    expect(find.text('3 de 3'), findsOneWidget);
+    await tester.enterText(campo('Bultos'), '4');
+    await tester.enterText(campo('Peso kg'), '7x');
+    await tester.pump();
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('3 de 3'), findsOneWidget, reason: 'no es un número');
+    await tester.enterText(campo('Peso kg'), '7');
+    await tester.pump();
+    await tocar(tester, find.text('Guardar'));
+    await tocar(tester, find.text('Despachar 3 guías'));
+    final guias = (servidor.despachos.single['guias'] as List).cast<Map>();
+    expect(
+      [for (final g in guias) (g['bultos'], g['peso'])],
+      [(1, 0.3), (2, 12.5), (4, 7)],
     );
-    await tester.enterText(campo('Bultos'), '2');
-    await tester.enterText(campo('Peso kg'), '4,x');
-    await tester.pump();
-    expect(find.textContaining('Revisa el peso'), findsWidgets);
-    await tester.enterText(campo('Peso kg'), '4,5');
-    await tester.pump();
-    // Ya la tenía pendiente: no pregunta si la repite, la despacha.
-    await tester.tap(find.widgetWithText(FilledButton, 'Despachar'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.text('Tarea repetida'), findsNothing);
-    expect(despachos.single['transporte'], 'NORTE CARGA');
-    final guia = (despachos.single['guias'] as List).single as Map;
-    expect((guia['bultos'], guia['peso']), (2, 4.5));
-    expect(find.text('NORTE CARGA'), findsOneWidget);
   });
 
-  testWidgets('sin la lista igual puede escribir el transporte', (
+  testWidgets(
+    'borrosa, número dudoso y repetida: se repite la foto o se quita',
+    (tester) async {
+      fotos = 4;
+      var n = 0;
+      Nitidez.medir = (_) async => n++ == 0 ? 12 : 500;
+      servidor.lecturas.addAll([
+        _lectura(
+          'T001-2',
+          error: {
+            'motivo': 'Lectura dudosa',
+            'msg': 'Repite la foto.',
+            'lecturas': ['T001-2', 'T001-7'],
+          },
+        ),
+        _lectura('T001-3', bultos: 1, peso: 1),
+        _lectura('T001-3', bultos: 1, peso: 1),
+      ]);
+      await abrir(tester);
+      await tocar(tester, find.text(_opcion));
+      await nuevaHoja(tester);
+      await tocar(tester, find.text('Galería · 0/50'));
+      expect(find.text('Foto borrosa'), findsOneWidget);
+      expect(find.text('Número dudoso'), findsOneWidget);
+      expect(find.text('Una lectura dice T001-2 y la otra T001-7'), findsOne);
+      expect(find.text('Está dos veces en esta lista.'), findsOneWidget);
+      expect(find.text('Despachar 1 guía'), findsOneWidget);
+
+      servidor.lecturas.add(_lectura('T001-9', bultos: 1, peso: 1));
+      await tocar(tester, find.text('Repetir foto').first);
+      expect(find.text('Foto borrosa'), findsNothing);
+      expect(find.text('Despachar 2 guías'), findsOneWidget);
+      await tocar(tester, find.text('Quitar'));
+      await tocar(tester, find.text('Despachar 2 guías'));
+      // Una ya se había escaneado: se guarda y se avisa.
+      expect(find.text('Guía repetida'), findsOneWidget);
+      await tocar(tester, find.text('Entendido'));
+      // Queda la dudosa; al salir pregunta, y la hoja se abre igual.
+      expect(find.text('Número dudoso'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Salir'));
+      expect(find.text('Van en esta hoja'), findsOneWidget);
+    },
+  );
+
+  testWidgets('si falla la conexión no se culpa a la foto', (tester) async {
+    fotos = 1;
+    await abrir(tester);
+    await tocar(tester, find.text(_opcion));
+    await nuevaHoja(tester);
+    servidor.caida = true;
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.text('No se pudo leer'), findsOneWidget);
+    expect(find.text('Repetir foto'), findsNothing);
+    servidor.caida = false;
+    servidor.lecturas.add(_lectura('T001-1', bultos: 1, peso: 1));
+    await tocar(tester, find.text('Reintentar'));
+    servidor.caida = true;
+    await tocar(tester, find.text('Despachar 1 guía'));
+    // Sigue ahí, con el mismo código: reintentar no la guarda dos veces.
+    expect(find.text('T001-1'), findsOneWidget);
+    servidor.caida = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tocar(tester, find.text('Despachar 1 guía'));
+    expect(find.text('Van en esta hoja'), findsOneWidget);
+  });
+
+  testWidgets('consolidado: un solo total, y todas las fotos bien', (
     tester,
   ) async {
-    caida = true;
+    servidor.lecturas.addAll([
+      _lectura('T001-5', bultos: 9, peso: 9),
+      _lectura(
+        'T001-6',
+        ruc: '20999999999',
+        error: {
+          'motivo': 'Borrosa',
+          'msg': 'El número no se ve claro.',
+          'lecturas': <String>[],
+        },
+      ),
+    ]);
     await abrir(tester);
-    await tester.tap(find.text(_opcion));
-    await tester.pumpAndSettle();
-    expect(find.text('Reintentar'), findsOneWidget);
-    expect(find.text('Otro transporte'), findsOneWidget);
+    await tocar(tester, find.text(_opcion));
+    await nuevaHoja(tester, consolidado: true);
+    await tocar(tester, find.text('Galería · 0/25'));
+    await tester.enterText(campo('Bultos'), '5');
+    await tester.enterText(campo('Peso kg'), '48');
+    await tester.pump();
+    await tocar(tester, find.text('Registrar consolidado'));
+    expect(servidor.despachos, isEmpty);
+    servidor.lecturas.add(_lectura('T001-6', ruc: '20999999999'));
+    await tocar(tester, find.text('Repetir foto'));
+    expect(find.textContaining('más de un RUC'), findsOneWidget);
+    await tocar(tester, find.text('Registrar consolidado'));
+    final d = servidor.despachos.single;
+    expect(d['consolidado'], containsPair('peso', 48));
+    // El de cada guía no va: se escribe una sola vez.
+    expect((d['guias'] as List).first, isNot(contains('peso')));
+    expect(find.text('T001-5 - T001-6'), findsOneWidget);
+    expect(find.text('5 bultos · 48 kg'), findsNWidgets(2));
+  });
+
+  testWidgets('imprimir y anular la hoja', (tester) async {
+    final impresas = <String>[];
+    HojaDespachoScreen.imprimir = (html) {
+      impresas.add(html);
+      return true;
+    };
+    servidor.lecturas.add(_lectura('T001-1', bultos: 1, peso: 1));
+    await abrir(tester);
+    await tocar(tester, find.text(_opcion));
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Despachar 1 guía'));
+    await tocar(tester, find.text('Imprimir'));
+    expect(impresas.single, contains('DESP-0001'));
+    await tocar(tester, find.text('Anular hoja'));
+    expect(find.textContaining('deja de figurar'), findsOneWidget);
+    await tocar(tester, find.text('Anular hoja').last);
+    expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
+  });
+
+  testWidgets('sin conexión se puede reintentar', (tester) async {
+    await abrir(tester);
+    servidor.caida = true;
+    await tocar(tester, find.text(_opcion));
+    servidor.caida = false;
+    await tocar(tester, find.text('Reintentar'));
+    expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
   });
 
   Future<void> abrirMenu(WidgetTester tester) async {
@@ -276,7 +512,7 @@ void main() {
       find.descendant(of: find.byType(Drawer), matching: find.text(_opcion)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('¿Con qué transporte se van?'), findsOneWidget);
+    expect(find.text('Hojas de despacho'), findsOneWidget);
   });
 
   testWidgets('a los transportistas no les sale', (tester) async {
@@ -332,6 +568,81 @@ void main() {
     final suelto = const FiltrosRastreo().buscar(const [], [d, d]);
     expect(suelto.despachos, [d]);
     expect(d.medidas, '2 bultos · 15 kg');
+  });
+
+  test('un consolidado y su hoja se ven en Rastrear', () {
+    final d = Despacho.fromJson({
+      ..._traslado('T1', 'CARGO DEMO', {'bultos': 5, 'peso': 48}),
+      'consolidado': 'CONS-0001',
+      'guias_lote': 3,
+      'hoja': 'DESP-0002',
+      'numero_pedido': '188169878',
+    });
+    expect(d.medidas, 'CONS-0001: 5 bultos · 48 kg');
+    final paso = pasosDeGuia(
+      'T1',
+      const [],
+      [d],
+      lugarEntrega: (_) => '',
+      enAgencia: (_) => false,
+    ).single;
+    expect(paso.datos, contains(('Hoja de despacho', 'DESP-0002')));
+    expect(paso.datos, contains(('Consolidado', 'CONS-0001 (3 guías)')));
+    expect(paso.datos, contains(('Peso del lote', '48 kg')));
+    // El pedido se busca con o sin los ceros con que está impreso.
+    for (final buscado in ['188169878', '0188169878']) {
+      final f = FiltrosRastreo(numeroPedido: buscado);
+      expect(f.aplicarDespachos([d]), [d]);
+    }
+  });
+
+  test('la hoja impresa: un consolidado en una fila y todo escapado', () {
+    const fila = FilaHoja(
+      codigo: 'CONS-0001',
+      cliente: 'A & <B>',
+      distrito: 'CAYMA',
+      guias: ['T001-5', 'T001-6'],
+      texto: 'T001-5 - 6',
+      bultos: 5,
+      peso: 48.5,
+    );
+    final html = htmlDeHoja(
+      HojaDespacho(
+        id: 'x',
+        codigo: 'DESP-0002',
+        fecha: DateTime.utc(2026, 12, 25, 2, 30),
+        dia: '2026-12-24',
+        transporte: 'CARGO DEMO',
+        almacen: 'Almacen Chiclayo',
+        filas: [fila],
+      ),
+    );
+    expect(html, contains('A &amp; &lt;B&gt;<small>CAYMA</small>'));
+    expect(html, contains('T001-5 - 6'));
+    expect(html, contains('Sucursal Chiclayo'));
+    // En hora de Perú, aunque el equipo tenga otra.
+    expect(html, contains('24/12/2026'));
+    expect(html, contains('21:30'));
+    expect(html, contains('TOTAL · 2 guías'));
+    expect(html, contains('48.50'));
+    // El código del consolidado se queda en la app.
+    expect(html, isNot(contains('CONS')));
+    expect('<td class="n">25</td>'.allMatches(html), hasLength(1));
+  });
+
+  test('nitidez: lisa no pasa, con bordes sí', () {
+    Uint8List imagen(int Function(int x, int y) gris) => Uint8List.fromList([
+      for (var y = 0; y < 20; y++)
+        for (var x = 0; x < 20; x++) ...[
+          for (var c = 0; c < 3; c++) gris(x, y),
+          255,
+        ],
+    ]);
+    expect(Nitidez.varianza(imagen((x, _) => x * 5), 20, 20), lessThan(1));
+    expect(
+      Nitidez.varianza(imagen((x, y) => (x + y).isEven ? 255 : 0), 20, 20),
+      greaterThan(Nitidez.minima),
+    );
   });
 
   test('peso y bultos como los escriben', () {

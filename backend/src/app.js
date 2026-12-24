@@ -28,6 +28,7 @@ const {
   almacenDeDespacho,
   bultosDe,
   pesoDe,
+  partesPeru,
   FUENTES_DESPACHOS,
 } = require('./despachos');
 const { soloRecibida, revisarRecepcion, despachoQueLlega } = require('./recepcion');
@@ -35,6 +36,8 @@ const auth = require('./auth');
 const tercero = require('./tercero');
 const kilometraje = require('./kilometraje');
 const transporteCarga = require('./transporteCarga');
+const hojaDespacho = require('./hojaDespacho');
+const { leerTraslado } = require('./lecturaTraslado');
 const avisos = require('./avisos');
 
 const app = express();
@@ -351,9 +354,7 @@ app.post('/ocr/leer-guia', async (req, res) => {
     if (!imagenBase64) {
       return res.status(400).json({ error: 'Falta imagenBase64.' });
     }
-    const datos = await leerGuiaConIA(imagenBase64, mediaType || 'image/jpeg', {
-      medidas: req.body.medidas === true,
-    });
+    const datos = await leerGuiaConIA(imagenBase64, mediaType || 'image/jpeg');
     res.json(datos);
   } catch (err) {
     responderFalloIA(res, err);
@@ -1004,6 +1005,9 @@ app.get('/guias/transportista/:nombre', async (req, res, next) => {
 
 // Guías que se pueden registrar de una vez (carga masiva desde la galería).
 const MAX_GUIAS_POR_LOTE = 30;
+// Traslado proveedor: fotos a la vez, una por una o en un consolidado.
+const MAX_TRASLADOS = 50;
+const MAX_CONSOLIDADO = 25;
 
 /**
  * Valida los datos de una guía por registrar y arma su fila, o devuelve
@@ -1906,116 +1910,206 @@ function soloAlmaceneros(req, res, next) {
   res.status(403).json({ error: 'Solo un almacenero puede hacer esto.' });
 }
 
-// ── Traslado proveedor (ver transporteCarga.js) ────────────────────────
-/** Lo que [almacen] ya mandó hoy con transportes de carga, en orden. */
-async function trasladosDeHoy(almacen) {
-  const hoy = Date.parse(`${diaPeru(Date.now())}T00:00:00-05:00`);
-  const lista = await repo.listarDespachos({ desde: hoy, fuente: 'traslado', fresco: true });
-  return (lista || []).filter((d) => mismoNombre(d.almacen, almacen));
+// ── Traslado proveedor (ver transporteCarga.js y hojaDespacho.js) ──────
+const inicioDelDia = (dia) => Date.parse(`${dia}T00:00:00-05:00`);
+const deAlmacen = (lista, almacen) => (lista || []).filter((d) => mismoNombre(d.almacen, almacen));
+
+/** Lo que [almacen] mandó ese día ("2026-12-24"), en orden. */
+async function trasladosDelDia(almacen, dia) {
+  const desde = inicioDelDia(dia);
+  return deAlmacen(await repo.listarDespachos({
+    desde, hasta: desde + DIA_MS, fuente: 'traslado', fresco: true,
+  }), almacen);
 }
+
+// Lee la foto de una guía para un traslado: dos lecturas y las validaciones
+// (ver lecturaTraslado.js). Si hay que repetir la foto, viene en `error`.
+app.post('/ocr/leer-traslado', soloAlmaceneros, async (req, res) => {
+  const { imagenBase64, mediaType } = req.body || {};
+  if (!imagenBase64) return res.status(400).json({ error: 'Falta imagenBase64.' });
+  try {
+    return res.json(await leerTraslado(imagenBase64, mediaType || 'image/jpeg'));
+  } catch (err) {
+    console.error(err.cause || err);
+    return res.status(err.status || 500).json({
+      error: err.status ? err.message : 'Error del sistema. Reintenta.',
+    });
+  }
+});
 
 app.get('/transportes', soloAlmaceneros, async (req, res, next) => {
   try {
-    const [transportes, traslados] = await Promise.all([
-      repo.listarTransportes(),
-      // Si no se pueden leer, la lista de transportes sale igual.
-      trasladosDeHoy(req.usuario.nombre).catch((err) => {
-        console.error(err);
-        return [];
-      }),
-    ]);
-    res.json({ transportes, hoy: traslados.reverse() });
+    res.json({ transportes: await repo.listarTransportes() });
   } catch (err) {
     next(err);
   }
 });
 
-// El almacén despacha varias guías con un transporte de carga: quedan en la
-// pestaña "Traslados", con sus bultos y su peso. Si alguna estaba pendiente
-// a nombre de ese almacén (la había escaneado como tarea), además se cierra
-// esa tarea. Responde como la carga masiva: { transporte, resultados }.
+// Más atrás no se mira si una guía ya se había escaneado.
+const REESCANEO_MS = 90 * DIA_MS;
+
+// El almacén despacha varias guías con un transporte: quedan en la pestaña
+// "Traslados", una fila por guía, en la hoja de despacho `hoja` (su id): si no
+// existe se crea; si existe, se le agregan. Con `consolidado` ({ id, bultos, peso })
+// van todas juntas, con un solo peso. Cada foto trae su código (`escaneo`): si
+// la app repite el pedido porque no le llegó la respuesta, no se guarda dos
+// veces. Si alguna estaba pendiente a nombre de ese almacén, además se cierra
+// esa tarea. Responde { hoja, codigo, resultados, cerradas }.
 app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
   try {
-    const { guias } = req.body || {};
+    const { guias, consolidado } = req.body || {};
     if (!Array.isArray(guias) || guias.length === 0) {
       return res.status(400).json({ error: 'Faltan las guías a despachar.' });
     }
-    if (guias.length > MAX_GUIAS_POR_LOTE) {
-      return res.status(400).json({ error: `Máximo ${MAX_GUIAS_POR_LOTE} guías por despacho.` });
+    const maximo = consolidado ? MAX_CONSOLIDADO : MAX_TRASLADOS;
+    if (guias.length > maximo) {
+      return res.status(400).json({ error: `Máximo ${maximo} guías a la vez.` });
+    }
+    if (guias.some((g) => !transporteCarga.ESCANEO.test(String(g?.escaneo ?? '')))) {
+      return res.status(400).json({ error: 'Cierra la app y vuelve a abrirla: hay una versión nueva.' });
+    }
+    const lote = consolidado && {
+      id: String(consolidado.id ?? ''), bultos: bultosDe(consolidado.bultos), peso: pesoDe(consolidado.peso),
+    };
+    if (lote && (lote.bultos === null || lote.peso === null || !transporteCarga.ESCANEO.test(lote.id))) {
+      return res.status(400).json({ error: 'Escribe los bultos y el peso de todo el consolidado.' });
     }
     const quien = req.usuario.nombre;
-    const [lista, enHoja, sucursales, deHoy] = await Promise.all([
+    const idHoja = String(req.body.hoja ?? '');
+    if (!transporteCarga.ESCANEO.test(idHoja)) {
+      return res.status(400).json({ error: 'Falta la hoja de despacho.' });
+    }
+    const [lista, enHoja, previos, hojas] = await Promise.all([
       repo.listarTransportes(),
       repo.listarGuias({ fresco: true }),
-      sucursalesParaRegistro(),
-      trasladosDeHoy(quien),
+      repo.listarDespachos({ desde: Date.now() - REESCANEO_MS, fuente: 'traslado', fresco: true }),
+      repo.listarHojasDespacho({ fresco: true }),
     ]);
-    const existentes = [...enHoja, ...deHoy.map(transporteCarga.comoGuia)];
-    const transporte = transporteCarga.nombreDeTransporte(req.body.transporte, lista);
-    if (!transporte) return res.status(400).json({ error: 'Elige con qué transporte se van.' });
+    const hoja = deAlmacen(hojas, quien).find((h) => h.id === idHoja && h.codigo);
+    if (hoja && !hojaDespacho.vigente(hoja)) {
+      return res.status(409).json({ error: `La hoja ${hoja.codigo} está anulada.` });
+    }
+    if (hoja && hoja.dia !== diaPeru(Date.now())) {
+      return res.status(409).json({ error: `La hoja ${hoja.codigo} es de otro día. Haz una nueva.` });
+    }
+    const transporte = hoja?.transporte || transporteCarga.nombreDeTransporte(req.body.transporte, lista);
+    if (!transporte) return res.status(400).json({ error: 'Elige el transporte de la lista.' });
 
-    const resultados = [];
-    const traslados = [];
-    const cerradas = [];
+    const fecha = new Date().toISOString();
     const vistas = new Set();
-    for (const datos of guias) {
-      const numero = claveGuia(datos?.numeroGuia);
-      if (numero && vistas.has(numero)) {
-        resultados.push({ error: 'Esta guía está dos veces en la lista.' });
-        continue;
+    const traslados = [];
+    let codigo = null;
+    const resultados = guias.map((datos) => {
+      const ya = (previos || []).find((d) => d.escaneo === datos.escaneo);
+      if (ya) {
+        codigo = codigo || ya.consolidado || null;
+        return { numero_guia: ya.numero_guia };
       }
-      const abierta = existentes.find((g) => claveGuia(g.numero_guia) === numero
-        && mismoNombre(g.transportista, quien) && !ESTADOS_CERRADOS.has(g.estado));
-      const { bultos, peso } = datos || {};
-      const escrito = (v) => v !== undefined && v !== null && v !== '';
-      if ((escrito(bultos) && bultosDe(bultos) === null) || (escrito(peso) && pesoDe(peso) === null)) {
-        resultados.push({ error: 'Revisa los bultos y el peso: solo números.' });
-        continue;
-      }
-      const preparada = prepararGuia(
-        {
-          ...datos,
-          transportista: quien,
-          confirmarRepetida: Boolean(abierta) || datos?.confirmarRepetida,
-        },
-        existentes,
-        sucursales,
-      );
-      if (preparada.error) {
-        resultados.push(errorDeRegistro(preparada));
-        continue;
-      }
-      vistas.add(numero);
-      const cierre = transporteCarga.cierreConTransporte(
-        transporte, datos.geo, preparada.guia.fecha_creacion,
-      );
-      const traslado = transporteCarga.trasladoDe(preparada.guia, transporte, { bultos, peso });
-      traslados.push(traslado);
-      const medidas = { bultos: traslado.bultos, peso: traslado.peso };
-      if (abierta) {
-        Object.assign(abierta, cierre, { eliminacion: '', motivo_eliminacion: '' });
-        limpiarTransbordoAbierto(abierta);
-        cerradas.push(abierta);
-        resultados.push({ guia: { ...sinCamposInternos(abierta), ...medidas } });
-      } else {
-        resultados.push({ guia: { ...preparada.guia, ...cierre, ...medidas } });
-      }
+      const { traslado, error } = transporteCarga.trasladoDe(datos, {
+        transporte, almacen: quien, fecha, enConsolidado: Boolean(lote),
+      });
+      if (error) return { error };
+      const clave = claveGuia(traslado.numero_guia);
+      if (vistas.has(clave)) return { error: 'Esta guía está dos veces en la lista.' };
+      vistas.add(clave);
+      const antes = hojaDespacho.reescaneo(traslado.numero_guia, previos || []);
+      traslados.push({ ...traslado, reescaneo: antes?.nota || '' });
+      return { numero_guia: traslado.numero_guia, ...(antes && { aviso: antes.aviso }) };
+    });
+    // Ya se guardó (la app no recibió la respuesta) y le sumaron otras: su
+    // peso y sus bultos son los de antes, esas van aparte.
+    if (lote && codigo && traslados.length > 0) {
+      return res.status(409).json({
+        error: `Las primeras ya se guardaron en ${codigo}. Quita esas y registra las nuevas en otro consolidado.`,
+      });
     }
-    // Primero el traslado: si falla al cerrar la tarea, al reintentar sigue
-    // pendiente y se cierra.
-    if (traslados.length > 0) await repo.crearTraslados(traslados);
-    if (cerradas.length > 0) await repo.actualizarGuias(cerradas);
-    // Un transporte nuevo queda en la lista para la próxima vez.
-    if (traslados.length > 0 && !transporteCarga.enLista(transporte, lista)) {
-      try {
-        await repo.crearTransporte(transporte);
-      } catch (err) {
-        console.error(err);
-      }
+    // Un consolidado va completo o no va.
+    if (lote && resultados.some((r) => r.error)) {
+      return res.json({
+        hoja: null, codigo: null, cerradas: [], resultados: resultados.map(({ error }) => ({ error: error || null })),
+      });
     }
-    res.json({ transporte, resultados });
+    const suyas = enHoja.filter((g) => vistas.has(claveGuia(g.numero_guia))
+      && mismoNombre(g.transportista, quien) && !ESTADOS_CERRADOS.has(g.estado));
+    // Primero el traslado: si falla al cerrar la tarea, sigue pendiente a la
+    // vista del almacén.
+    if (traslados.length > 0) {
+      const codigoHoja = hoja?.codigo
+        || await repo.crearHojaDespacho({ id: idHoja, fecha, transporte, almacen: quien });
+      for (const t of traslados) t.hoja = codigoHoja;
+      if (lote) codigo = await repo.crearConsolidado(lote, traslados);
+      else await repo.crearTraslados(traslados);
+    }
+    for (const g of suyas) {
+      const { lat, lng } = traslados.find((t) => claveGuia(t.numero_guia) === claveGuia(g.numero_guia));
+      Object.assign(g, transporteCarga.cierreConTransporte(transporte, { lat, lng }, fecha), {
+        eliminacion: '', motivo_eliminacion: '',
+      });
+      limpiarTransbordoAbierto(g);
+    }
+    if (suyas.length > 0) await repo.actualizarGuias(suyas);
+    // Lo despachado ya está guardado: si esto falla, la app vuelve a leerlo.
+    const completa = await hojaAlDia(quien, idHoja, traslados.length > 0).catch((err) => {
+      console.error(err);
+      return null;
+    });
+    return res.json({ hoja: completa, codigo, resultados, cerradas: suyas.map(sinCamposInternos) });
   } catch (err) {
-    next(err);
+    return next(err);
+  }
+});
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Las hojas vigentes de [almacen] ese día, con sus guías; la última primero. */
+async function hojasDelDia(almacen, dia) {
+  const [traslados, hojas] = await Promise.all([
+    trasladosDelDia(almacen, dia), repo.listarHojasDespacho({ fresco: true }),
+  ]);
+  return deAlmacen(hojas, almacen)
+    .filter((h) => h.codigo && h.dia === dia && hojaDespacho.vigente(h))
+    .map((h) => hojaDespacho.hojaConFilas(h, traslados))
+    // Se cortó antes de guardar sus guías: al reintentar se usa la misma.
+    .filter((h) => h.filas.length > 0)
+    .reverse();
+}
+
+/** La hoja de hoy con ese id; con [guardar], pone al día sus totales en el Excel. */
+async function hojaAlDia(almacen, id, guardar) {
+  const hoja = (await hojasDelDia(almacen, diaPeru(Date.now()))).find((h) => h.id === id) || null;
+  if (hoja && guardar) await repo.actualizarHojaDespacho(hoja, hoja.filas).catch(console.error);
+  return hoja;
+}
+
+// Las hojas de despacho de ese almacén en un día ("2026-12-24"), con lo que
+// va en cada una como sale impreso.
+app.get('/hojas-despacho', soloAlmaceneros, async (req, res, next) => {
+  try {
+    const dia = String(req.query.dia ?? '');
+    if (!DIA.test(dia) || Number.isNaN(inicioDelDia(dia))) {
+      return res.status(400).json({ error: 'Falta el día de las hojas.' });
+    }
+    return res.json({ hojas: await hojasDelDia(req.usuario.nombre, dia) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Anula una hoja: sus guías dejan de figurar como despachadas (las filas
+// siguen en el Excel).
+app.post('/hojas-despacho/:codigo/anular', soloAlmaceneros, async (req, res, next) => {
+  try {
+    const quien = req.usuario.nombre;
+    const hoja = deAlmacen(await repo.listarHojasDespacho({ fresco: true }), quien)
+      .find((h) => h.codigo && h.codigo === req.params.codigo);
+    if (!hoja) return res.status(404).json({ error: 'No se encontró esa hoja.' });
+    if (hojaDespacho.vigente(hoja)) {
+      const { dia, hora } = partesPeru(new Date().toISOString());
+      await repo.anularHojaDespacho(hoja.codigo, `ANULADO ${dia} ${hora.slice(0, 5)} por ${quien}`);
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
   }
 });
 

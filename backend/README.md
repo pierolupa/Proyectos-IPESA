@@ -137,17 +137,26 @@ obligatorio: sin el inicial de hoy, el transportista no puede registrar
 guías (`409`, código `falta_kilometraje`). A los almaceneros y al transporte
 tercero no se les pide. Ver `src/kilometraje.js`.
 
-**Pestaña "Transportes"** (la crea el servidor): los transportes de carga que
-eligen los almaceneros, un nombre por fila en la columna `nombre`; se edita a
-mano, y uno nuevo que escriban al despachar se agrega solo.
+**Pestaña "Transportes"** (la crea el servidor): los transportes que eligen
+los almaceneros en "Traslado proveedor", un nombre por fila en la columna
+`nombre`. Se edita a mano; desde la app no se agregan.
 
-**Pestaña "Traslados"** (la crea el servidor con el primero): una fila por
-guía que un almacén manda con uno de esos transportes ("Traslado proveedor"):
-fecha, hora, guía, transporte, bultos, peso en kg, cliente, destino, pedido,
-entrega, almacén y ubicación. Va aparte para que la hoja de guías no pese más;
-Rastrear y la recepción la leen como una hoja de despachos. Solo si el almacén
-ya tenía la guía pendiente, esa tarea queda además `finalizado` con el nombre
-en `transporte_carga` (AJ). Ver `src/transporteCarga.js`.
+**Pestañas "Traslados", "Consolidados" y "Despachos"** (las crea el servidor
+la primera vez): lo que los almacenes mandan con esos transportes. Van aparte
+para que la hoja de guías no pese más, y no guardan fotos.
+
+- `Traslados`: una fila por guía, con sus bultos y peso, su hoja (`DESP-####`)
+  y, si va en un consolidado, su código (`CONS-####`; bultos y peso dicen
+  "Conso"). Una guía repetida se guarda igual y se anota en `Reescaneo`.
+- `Consolidados`: una fila por lote, con los totales.
+- `Despachos`: una fila por hoja de despacho. Se le pueden agregar guías el
+  mismo día; si se anula, sus guías dejan de figurar como despachadas.
+
+Rastrear y la recepción las leen como una hoja de despachos. Si el almacén ya
+tenía la guía pendiente, esa tarea queda además `finalizado` con el nombre en
+`transporte_carga` (AJ). Ver `src/transporteCarga.js`, `src/hojaDespacho.js` y
+`src/lecturaTraslado.js` (el número se lee dos veces: si no coinciden, se pide
+repetir la foto).
 
 ### Fotos en Google Drive (recomendado, gratis)
 
@@ -371,7 +380,10 @@ Al terminar, Vercel te da una URL pública (algo como
 | `GET` | `/api/guias?estado=en_ruta&desde=…&hasta=…` | Lista de guías; filtros opcionales por estado y por fecha de la tarea (`fecha_creacion`, ISO, `desde` incluido y `hasta` excluido). |
 | `GET` | `/api/guias/transportista/:nombre` | Tareas de un transportista, más las que otro le quiere pasar (transbordo pendiente). |
 | `GET` | `/api/transportes` | La lista de transportes de carga (solo almaceneros). |
-| `POST` | `/api/despachos-transporte` | `{ transporte, guias }`: el almacén despacha varias guías con un transporte de carga; quedan cerradas en el mismo paso. Responde como `/api/guias/lote`. |
+| `POST` | `/api/ocr/leer-traslado` | La IA lee la foto de una guía para "Traslado proveedor" (`{ imagenBase64, mediaType }`). No guarda la foto. |
+| `POST` | `/api/despachos-transporte` | `{ hoja, transporte, guias, consolidado? }`: despacha guías en una hoja (`hoja` es el id que genera la app; si ya existe, se le agregan). Repetir el envío no duplica: cada guía lleva su `escaneo`. |
+| `GET` | `/api/hojas-despacho?dia=AAAA-MM-DD` | Las hojas de despacho de ese día del almacén que consulta, la última primero. |
+| `POST` | `/api/hojas-despacho/:codigo/anular` | Anula una hoja de despacho. |
 | `GET` | `/api/kilometraje` | Cómo va el transportista hoy: `{ aplica, dia, hoy, pendiente, ultimo }`. `aplica: false` para almaceneros y los demás perfiles. |
 | `POST` | `/api/kilometraje/inicial` | `{ km, confirmado? }`: el kilometraje inicial de hoy, una vez al día. 409 `falta_kilometraje` si un día anterior quedó sin final; 409 `confirmar_km` si no cuadra con el último (se manda otra vez con `confirmado: true`). |
 | `POST` | `/api/kilometraje/final` | `{ km, dia?, confirmado? }`: el final de hoy (o de `dia`, el que quedó sin cerrar). No puede ser menor que el inicial; el de hoy puede subir, no bajar. |

@@ -11,6 +11,7 @@ import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
 import '../models/tipo_entrega.dart';
+import '../models/traslado.dart';
 
 /// URL base del backend (ver ../../backend/README.md). Desplegado en
 /// Vercel; toda la persistencia real vive en Google Sheets detrás de esta
@@ -171,16 +172,10 @@ class DatosGuiaLeida {
     this.numeroPedido,
     this.numeroEntrega,
     this.comprobante,
-    this.bultos,
-    this.peso,
   });
 
   /// El comprobante de agencia pegado en la guía (null si no hay).
   final ComprobanteAgencia? comprobante;
-
-  /// Lo anotado a mano en la guía (B y P), si se pidió leerlo.
-  final int? bultos;
-  final double? peso;
 
   final String? numeroGuia;
   final String? destinatario;
@@ -200,8 +195,6 @@ class DatosGuiaLeida {
       numeroPedido: json['numero_pedido'] as String?,
       numeroEntrega: json['numero_entrega'] as String?,
       comprobante: ComprobanteAgencia.desdeIA(json),
-      bultos: (json['bultos'] as num?)?.toInt(),
-      peso: (json['peso'] as num?)?.toDouble(),
     );
   }
 }
@@ -620,18 +613,13 @@ class GuiasApi {
     return res.bodyBytes;
   }
 
-  /// Con [medidas], también el peso (P) y los bultos (B) anotados a mano.
-  Future<DatosGuiaLeida> leerGuiaConIA(
-    Uint8List fotoBytes, {
-    bool medidas = false,
-  }) async {
+  Future<DatosGuiaLeida> leerGuiaConIA(Uint8List fotoBytes) async {
     final res = await _client.post(
       Uri.parse('$apiBaseUrl/ocr/leer-guia'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'imagenBase64': base64Encode(fotoBytes),
         'mediaType': tipoImagen(fotoBytes),
-        if (medidas) 'medidas': true,
       }),
     );
     if (res.statusCode != 200) _lanzarError(res);
@@ -765,38 +753,105 @@ class GuiasApi {
     );
   }
 
-  /// Los transportes de carga de la hoja y lo que ese almacén ya despachó
-  /// hoy con ellos, lo último primero (solo para los almaceneros).
-  Future<({List<String> transportes, List<Despacho> hoy})>
-  transportesDeCarga() async {
+  /// Los transportes de carga del Excel (solo para los almaceneros).
+  Future<List<String>> transportesDeCarga() async {
     final res = await _client.get(Uri.parse('$apiBaseUrl/transportes'));
     if (res.statusCode != 200) _lanzarError(res);
-    final cuerpo = _decodeBody(res);
-    return (
-      transportes: [
-        for (final t in cuerpo['transportes'] as List<dynamic>) '$t',
+    return [
+      for (final t in _decodeBody(res)['transportes'] as List<dynamic>) '$t',
+    ];
+  }
+
+  Future<http.Response> _enviar(String ruta, Map<String, dynamic> datos) async {
+    final res = await _client.post(
+      Uri.parse('$apiBaseUrl$ruta'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(datos),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
+    return res;
+  }
+
+  /// Lee la foto de una guía para "Traslado proveedor": con el peso y los
+  /// bultos a mano, y si hay que repetir la foto.
+  Future<LecturaTraslado> leerTraslado(Uint8List fotoBytes) async =>
+      LecturaTraslado.fromJson(
+        _decodeBody(
+          await _enviar('/ocr/leer-traslado', {
+            'imagenBase64': base64Encode(fotoBytes),
+            'mediaType': tipoImagen(fotoBytes),
+          }),
+        ),
+      );
+
+  /// Despacha las guías con ese transporte, en la hoja de despacho [hoja] (su
+  /// id): si no existe se crea; si existe, se le agregan. Con [consolidado],
+  /// todas juntas con un solo peso.
+  Future<ResultadoTraslado> despacharTraslado(
+    List<GuiaTraslado> guias, {
+    required String hoja,
+    required String transporte,
+    Consolidado? consolidado,
+  }) async {
+    final cuerpo = _decodeBody(
+      await _enviar('/despachos-transporte', {
+        'hoja': hoja,
+        'transporte': transporte,
+        'guias': [for (final g in guias) g.toJson()],
+        'consolidado': ?consolidado?.toJson(),
+      }),
+    );
+    final completa = cuerpo['hoja'] as Map<String, dynamic>?;
+    return ResultadoTraslado(
+      hoja: completa == null ? null : HojaDespacho.fromJson(completa),
+      codigo: cuerpo['codigo'] as String? ?? '',
+      guias: [
+        for (final r
+            in (cuerpo['resultados'] as List).cast<Map<String, dynamic>>())
+          (
+            error: r['error'] as String?,
+            aviso: r['aviso'] as String?,
+            guardada: r['numero_guia'] != null,
+          ),
       ],
-      hoy: _despachosValidos(cuerpo['hoy'] as List<dynamic>? ?? const []),
+      cerradas: [
+        for (final g
+            in (cuerpo['cerradas'] as List).cast<Map<String, dynamic>>())
+          Guia.fromJson(g),
+      ],
     );
   }
+
+  /// Las hojas de despacho de ese almacén en un día ("2026-12-24"), la última
+  /// primero.
+  Future<List<HojaDespacho>> hojasDespacho(String dia) async {
+    final res = await _client.get(
+      Uri.parse('$apiBaseUrl/hojas-despacho?dia=$dia'),
+    );
+    if (res.statusCode != 200) _lanzarError(res);
+    return [
+      for (final h
+          in (_decodeBody(res)['hojas'] as List).cast<Map<String, dynamic>>())
+        HojaDespacho.fromJson(h),
+    ];
+  }
+
+  Future<void> anularHojaDespacho(String codigo) =>
+      _enviar('/hojas-despacho/${Uri.encodeComponent(codigo)}/anular', {});
 
   /// Carga masiva: registra hasta [maxGuiasPorCarga] guías con un solo
   /// pedido. Devuelve, en el mismo orden, la guía creada o el error de
   /// cada una (las demás se registran igual). Con [despachoCorte] todas
   /// quedan unidas en un Despacho Corte, cuyo código va en
-  /// [ResultadoCarga.despachoCorte]. Con [transporteCarga] el almacén las
-  /// despacha con ese transporte y quedan cerradas.
+  /// [ResultadoCarga.despachoCorte].
   Future<ResultadoCarga> asignarLote(
     List<GuiaNueva> guias, {
     bool despachoCorte = false,
     String? codigoCorte,
-    String? transporteCarga,
   }) async {
     final res = await _client.post(
       Uri.parse(
-        transporteCarga != null
-            ? '$apiBaseUrl/despachos-transporte'
-            : despachoCorte
+        despachoCorte
             ? '$apiBaseUrl/despachos-corte'
             : '$apiBaseUrl/guias/lote',
       ),
@@ -804,7 +859,6 @@ class GuiasApi {
       body: jsonEncode({
         'guias': [for (final g in guias) g.toJson()],
         if (despachoCorte && codigoCorte != null) 'despachoCorte': codigoCorte,
-        'transporte': ?transporteCarga,
       }),
     );
     if (res.statusCode != 200) _lanzarError(res);
@@ -1337,8 +1391,6 @@ class GuiaNueva {
     this.numeroEntrega = '',
     this.comprobante,
     this.confirmarRepetida = false,
-    this.bultos,
-    this.peso,
   });
 
   final String numeroGuia;
@@ -1358,10 +1410,6 @@ class GuiaNueva {
   /// Ya la registró hoy y confirmó que quiere registrarla otra vez.
   final bool confirmarRepetida;
 
-  /// Solo en "Traslado proveedor" (null si no se puso).
-  final int? bultos;
-  final double? peso;
-
   Map<String, dynamic> toJson() => {
     'numeroGuia': numeroGuia,
     'tipoEntrega': tipoEntrega.valorApi,
@@ -1374,8 +1422,6 @@ class GuiaNueva {
     if (numeroEntrega.isNotEmpty) 'numeroEntrega': numeroEntrega,
     if (comprobante case final c?) 'comprobante': c.toJson(),
     if (confirmarRepetida) 'confirmarRepetida': true,
-    'bultos': ?bultos,
-    'peso': ?peso,
   };
 }
 

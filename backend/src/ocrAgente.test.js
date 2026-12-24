@@ -403,30 +403,3 @@ describe('esGuiaDeIpesa (transporte tercero)', () => {
     expect(await esGuiaDeIpesa('AA', 'image/jpeg')).toBe(false);
   });
 });
-
-describe('peso y bultos anotados a mano', () => {
-  beforeEach(() => mockGenerateContent.mockReset());
-  const responde = (datos) => mockGenerateContent.mockResolvedValue({ text: JSON.stringify(datos) });
-  const pedido = () => mockGenerateContent.mock.calls[0][0].contents[1].text;
-
-  it('se piden con sello o sin él, y salen como números', async () => {
-    responde({ numero_guia: 'T001-1', peso_a_mano: '0,3', peso_seguro: true, bultos_a_mano: '1', bultos_seguro: true });
-    expect(await leerGuiaConIA('ZmFrZQ==', 'image/jpeg', { medidas: true })).toMatchObject({ peso: 0.3, bultos: 1 });
-    expect(pedido()).toMatch('SIN sello');
-    expect(pedido()).toMatch('"bultos_a_mano": string|null');
-  });
-
-  it('lo que no se lee bien, o si duda, queda vacío para escribirlo', async () => {
-    const leer = () => leerGuiaConIA('ZmFrZQ==', 'image/jpeg', { medidas: true });
-    responde({ numero_guia: 'T001-1', peso_a_mano: 'ilegible', peso_seguro: true, bultos_a_mano: null, bultos_seguro: true });
-    expect(await leer()).toMatchObject({ peso: null, bultos: null });
-    responde({ numero_guia: 'T001-1', peso_a_mano: '7', peso_seguro: false, bultos_a_mano: '2', bultos_seguro: true });
-    expect(await leer()).toMatchObject({ peso: null, bultos: 2 });
-  });
-
-  it('en las demás pantallas no se piden', async () => {
-    responde({ numero_guia: 'T001-1', peso_a_mano: '3' });
-    expect(await leerGuiaConIA('ZmFrZQ==', 'image/jpeg')).not.toHaveProperty('peso');
-    expect(pedido()).not.toMatch('peso_a_mano');
-  });
-});

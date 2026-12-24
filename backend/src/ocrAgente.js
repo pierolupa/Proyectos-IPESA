@@ -1,5 +1,4 @@
 const { GoogleGenAI } = require('@google/genai');
-const { bultosDe, pesoDe } = require('./despachos');
 
 let cliente = null;
 
@@ -101,7 +100,7 @@ function nucleoEmpresa(nombre) {
     .replace(/[^A-Z0-9]/g, '');
 }
 
-const promptGuia = (medidas) => `Esta es una foto de una guía de remisión electrónica peruana \
+const PROMPT = `Esta es una foto de una guía de remisión electrónica peruana \
 (formato SUNAT), emitida por la empresa IPESA. Lee la foto con cuidado y \
 extrae estos campos:
 
@@ -123,70 +122,28 @@ extrae estos campos:
 - numero_entrega: el valor de "Entrega" en esa misma línea de "Documentos".
 
 ${INSTRUCCIONES_COMPROBANTE}
-${medidas ? `\n${INSTRUCCIONES_MEDIDAS}\n` : ''}
+
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, sin \
 explicaciones y sin bloques de código markdown, con exactamente esta forma:
 
-{"numero_guia": string|null, "destinatario": string|null, "destino": string|null, "origen": string|null, "documentos": string|null, "numero_pedido": string|null, "numero_entrega": string|null, ${CAMPOS_COMPROBANTE}${medidas ? ', "peso_a_mano": string|null, "peso_seguro": boolean, "bultos_a_mano": string|null, "bultos_seguro": boolean' : ''}}
+{"numero_guia": string|null, "destinatario": string|null, "destino": string|null, "origen": string|null, "documentos": string|null, "numero_pedido": string|null, "numero_entrega": string|null, ${CAMPOS_COMPROBANTE}}
 
 Si no puedes leer un campo con confianza, usa null para ese campo en vez de \
 inventar un valor.`;
-
-// Solo en "Traslado proveedor": el peso y los bultos que el almacén anota a
-// mano en la guía, en el sello de IPESA o sin él.
-const INSTRUCCIONES_MEDIDAS = `Además, busca el PESO y los BULTOS que el \
-almacén anotó A MANO en la guía, junto a las letras "P" (peso) y "B" \
-(bultos). Pueden estar de dos formas, y las dos valen igual:
-1. En el sello de tinta "IPESA S.A.C. CARGO DISTRIBUCIÓN": trae impresas \
-   la "P" y la "B", y el número va escrito a mano al lado.
-2. SIN sello: la persona escribió ella misma, con lapicero o plumón, la \
-   letra y el número en cualquier espacio de la hoja (ej. "P: 0.3  B: 1", \
-   "P=12.5 B=2", "P 140 / B 3", "Peso 8 kg", "2 bultos"), una junto a la \
-   otra o una debajo de la otra. Busca en toda la hoja: abajo, en los \
-   márgenes, sobre el texto impreso o de lado.
-
-- peso_a_mano: el número escrito a mano junto a la "P" (kg), tal cual, con \
-  su punto o coma decimal (ej. "0.3", "12.5", "140").
-- bultos_a_mano: el número escrito a mano junto a la "B" (ej. "1").
-- peso_seguro y bultos_seguro: true SOLO si ese número se ve con total \
-  claridad y no podría ser otro; false si dudas de algún dígito, del punto \
-  decimal o de cuál letra le corresponde.
-
-Mira con cuidado el punto decimal del peso, que puede ser muy pequeño, y no \
-cambies uno por otro: la P es el peso y la B, los bultos. NO uses el "Peso \
-Bruto" ni el "N° Bultos" impresos, ni otras anotaciones a mano (fechas, \
-horas, DNI, placas, teléfonos, firmas). Si no hay ninguna P o B escrita, o \
-si el número está tapado, borroso o dudas, null: la persona lo escribirá.`;
-
-const PROMPT = promptGuia(false);
-const PROMPT_CON_MEDIDAS = promptGuia(true);
-
-/**
- * El peso y los bultos anotados a mano, limpios. null si no se leyeron o si
- * la IA no está segura: mejor que la persona lo escriba.
- */
-const medidasDe = (datos) => {
-  const seguro = (v) => String(v).toLowerCase() === 'true';
-  return {
-    peso: seguro(datos?.peso_seguro) ? pesoDe(datos.peso_a_mano) : null,
-    bultos: seguro(datos?.bultos_seguro) ? bultosDe(datos.bultos_a_mano) : null,
-  };
-};
 
 /**
  * Manda la foto a Gemini (con visión) para extraer los datos de la guía.
  * Gemini tiene un nivel gratis con cuota diaria que alcanza de sobra para
  * el volumen de IPESA — requiere GEMINI_API_KEY configurada en Vercel (ver
- * backend/README.md). Con [medidas], también lee el peso (P) y los
- * bultos (B) anotados a mano, con el sello de IPESA o sin él.
+ * backend/README.md).
  */
-async function leerGuiaConIA(imagenBase64, mediaType, { medidas = false } = {}) {
+async function leerGuiaConIA(imagenBase64, mediaType) {
   const client = getClient();
   const respuesta = await client.models.generateContent({
     model: MODELO,
     contents: [
       { inlineData: { mimeType: mediaType, data: imagenBase64 } },
-      { text: medidas ? PROMPT_CON_MEDIDAS : PROMPT },
+      { text: PROMPT },
     ],
     config: { responseMimeType: 'application/json' },
   });
@@ -213,7 +170,6 @@ async function leerGuiaConIA(imagenBase64, mediaType, { medidas = false } = {}) 
     numero_pedido: numeroPedido,
     numero_entrega: datos.numero_entrega || null,
     ...comprobante,
-    ...(medidas && medidasDe(datos)),
   };
 }
 
@@ -607,6 +563,10 @@ async function esGuiaDeIpesa(imagenBase64, mediaType) {
 }
 
 module.exports = {
+  getClient,
+  MODELO,
+  RUC_IPESA,
+  jsonDeLaIA,
   leerGuiaConIA,
   esGuiaDeIpesa,
   pedidoValido,

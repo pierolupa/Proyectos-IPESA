@@ -20,10 +20,32 @@ int? bultosEscritos(String texto) {
 /// "0.3", "15": sin decimales de más.
 String numeroCorto(num n) => n == n.roundToDouble() ? '${n.toInt()}' : '$n';
 
+String textoBultos(int? n) => switch (n) {
+  null => '',
+  1 => '1 bulto',
+  _ => '$n bultos',
+};
+
+String textoPeso(double? kg) => kg == null ? '' : '${numeroCorto(kg)} kg';
+
+/// "2 bultos · 15 kg".
+String textoMedidas(int? bultos, double? peso) => [
+  textoBultos(bultos),
+  textoPeso(peso),
+].where((t) => t.isNotEmpty).join(' · ');
+
+String guiasTexto(int n) => n == 1 ? '1 guía' : '$n guías';
+
+/// La sede de una cuenta de almacén: "Almacen Chiclayo" → "Chiclayo".
+String sedeDe(String cuenta) => cuenta.trim().replaceFirst(
+  RegExp(r'^almac[eé]n\s+', caseSensitive: false),
+  '',
+);
+
 /// Una guía de una hoja de despachos: "Despachos Ate" (solo las que no están
 /// en la app), "Despacho Santa Clara" (todas) o los traslados que cada
-/// almacén manda con un transporte de fuera ("Traslado proveedor"). Solo se sabe que
-/// salió del almacén (no hay seguimiento de la entrega).
+/// almacén manda con un transporte de fuera ("Traslado proveedor"). Solo se
+/// sabe que salió del almacén (no hay seguimiento de la entrega).
 class Despacho {
   const Despacho({
     required this.numeroGuia,
@@ -38,6 +60,9 @@ class Despacho {
     this.peso,
     this.destino = '',
     this.almacenTraslado = '',
+    this.consolidado = '',
+    this.guiasLote,
+    this.hojaDespacho = '',
   });
 
   final String numeroGuia;
@@ -57,8 +82,8 @@ class Despacho {
   /// De qué hoja viene: 'ate', 'santa_clara' o 'traslado'.
   final String origen;
 
-  /// Solo en los traslados: lo anotado en la guía (B y P); null si no se
-  /// puso.
+  /// Solo en los traslados: los de la guía o, si va en un [consolidado],
+  /// los de todo el lote.
   final int? bultos;
   final double? peso;
 
@@ -68,19 +93,37 @@ class Despacho {
   /// Solo en los traslados: la cuenta que lo mandó ("Almacen Chiclayo").
   final String almacenTraslado;
 
+  /// El consolidado en el que va ("CONS-0001"; vacío si va sola) y cuántas
+  /// guías lleva.
+  final String consolidado;
+  final int? guiasLote;
+
+  /// La hoja de despacho en la que salió ("DESP-0001").
+  final String hojaDespacho;
+
+  /// Los bultos y el peso son del lote entero si va en un consolidado.
+  String get etiquetaBultos =>
+      consolidado.isEmpty ? 'Bultos' : 'Bultos del lote';
+  String get etiquetaPeso => consolidado.isEmpty ? 'Peso' : 'Peso del lote';
+
+  /// "CONS-0001 (3 guías)".
+  String get consolidadoTexto => consolidado.isEmpty || guiasLote == null
+      ? consolidado
+      : '$consolidado (${guiasTexto(guiasLote!)})';
+
   bool get esSantaClara => origen == 'santa_clara';
   bool get esTraslado => origen == 'traslado';
 
-  String get bultosTexto => switch (bultos) {
-    null => '',
-    1 => '1 bulto',
-    final n => '$n bultos',
-  };
-  String get pesoTexto => peso == null ? '' : '${numeroCorto(peso!)} kg';
+  String get bultosTexto => textoBultos(bultos);
+  String get pesoTexto => textoPeso(peso);
 
-  /// "2 bultos · 15 kg" (lo que se tenga).
-  String get medidas =>
-      [bultosTexto, pesoTexto].where((t) => t.isNotEmpty).join(' · ');
+  /// "2 bultos · 15 kg" (lo que se tenga); de un consolidado, se dice que es
+  /// el total del lote.
+  String get medidas => switch (textoMedidas(bultos, peso)) {
+    '' => '',
+    final m when consolidado.isNotEmpty => '$consolidado: $m',
+    final m => m,
+  };
 
   /// Nombre de la hoja, para mostrarlo ("Despacho Santa Clara").
   String get hoja => esTraslado
@@ -97,10 +140,7 @@ class Despacho {
 
   /// El almacén del que salió (en los traslados, su sede: "Chiclayo").
   String get almacen => esTraslado
-      ? almacenTraslado.trim().replaceFirst(
-          RegExp(r'^almac[eé]n\s+', caseSensitive: false),
-          '',
-        )
+      ? sedeDe(almacenTraslado)
       : esSantaClara
       ? 'Almacen Santa Clara'
       : 'Almacen Ate';
@@ -118,5 +158,8 @@ class Despacho {
     peso: (json['peso'] as num?)?.toDouble(),
     destino: json['destino'] as String? ?? '',
     almacenTraslado: json['almacen'] as String? ?? '',
+    consolidado: json['consolidado'] as String? ?? '',
+    guiasLote: (json['guias_lote'] as num?)?.toInt(),
+    hojaDespacho: json['hoja'] as String? ?? '',
   );
 }

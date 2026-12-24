@@ -23,7 +23,7 @@ import 'capture_flow_screen.dart';
 import 'entrega_flow_screen.dart';
 import 'entrega_ia_screen.dart';
 import 'recepcion_screen.dart';
-import 'transporte_carga_screen.dart';
+import 'traslado/traslado_screen.dart';
 import 'guia_detail_screen.dart';
 import 'rechazo_sheet.dart';
 
@@ -138,8 +138,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
       Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => const RecepcionScreen()));
 
-  void _transporteDeCarga() => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => const TransporteCargaScreen()));
+  void _transporteDeCarga() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const TrasladoScreen()));
 
   @override
   Widget build(BuildContext context) {

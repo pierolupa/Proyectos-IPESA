@@ -1,8 +1,9 @@
 /**
  * Transporte de carga: el almacén manda guías con un transporte de fuera
  * (por ejemplo, todo lo de Chiclayo que se va a Arequipa). El almacenero
- * elige el transporte, fotografía las guías y ahí termina: no hay entrega,
- * ni foto de entrega, ni tarea pendiente para nadie.
+ * elige el transporte, fotografía las guías (una por una o en un consolidado,
+ * ver hojaDespacho.js) y ahí termina: no hay entrega, ni foto de entrega, ni
+ * tarea pendiente para nadie. Las fotos no se guardan.
  *
  * Se guardan aparte, en la pestaña "Traslados", para que la hoja de guías
  * (que se lee en cada pantalla) no pese más. Rastrear y la recepción la leen
@@ -16,25 +17,19 @@
  */
 const { ESTADOS } = require('./columns');
 const { bultosDe, pesoDe, claveGuia } = require('./despachos');
+const { FORMATO_GUIA } = require('./lecturaTraslado');
 
-const MAX_NOMBRE = 60;
 const texto = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const clave = (v) => texto(v).normalize('NFD').replace(/[\u0300-\u036f.]/g, '').toUpperCase();
 
 /** ¿Salió con un transporte de carga? */
 const despachada = (g) => texto(g?.transporte_carga) !== '';
 
-/**
- * El nombre del transporte como va en la hoja: si ya está en la lista, tal
- * como está ahí; si es nuevo, en mayúsculas. '' si no sirve.
- */
-function nombreDeTransporte(escrito, lista = []) {
-  const buscado = clave(escrito);
-  if (!/[A-Z0-9].*[A-Z0-9]/.test(buscado) || texto(escrito).length > MAX_NOMBRE) return '';
-  return lista.find((t) => clave(t) === buscado) || texto(escrito).toUpperCase();
-}
+const mismoTransporte = (a, b) => clave(a) !== '' && clave(a) === clave(b);
 
-const enLista = (nombre, lista) => lista.some((t) => clave(t) === clave(nombre));
+/** El transporte elegido, tal como está en la lista (pestaña "Transportes"); '' si no está. */
+const nombreDeTransporte = (escrito, lista = []) =>
+  lista.find((t) => mismoTransporte(t, escrito)) || '';
 
 /** Lo que cambia en una guía al despacharla con un transporte. */
 function cierreConTransporte(transporte, geo, ahora) {
@@ -48,21 +43,45 @@ function cierreConTransporte(transporte, geo, ahora) {
   };
 }
 
-/** El traslado de una guía que se va con un transporte, para guardarlo. */
-function trasladoDe(guia, transporte, { bultos, peso }) {
+const ESCANEO = /^[\w-]{8,40}$/;
+const recortar = (v, max = 300) => texto(v).slice(0, max);
+
+/**
+ * Lo que manda la app de una guía → el traslado para guardar, o { error }.
+ * En un consolidado, los bultos y el peso son los de todo el lote.
+ */
+function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
+  const numero = String(datos?.numeroGuia ?? '').replace(/\s/g, '').toUpperCase();
+  if (!FORMATO_GUIA.test(numero)) return { error: 'Nro inválido' };
+  const { geo } = datos;
+  if (typeof geo?.lat !== 'number' || typeof geo?.lng !== 'number') {
+    return { error: 'Activa el GPS para despachar.' };
+  }
+  const bultos = enConsolidado ? null : bultosDe(datos.bultos);
+  const peso = enConsolidado ? null : pesoDe(datos.peso);
+  if (!enConsolidado && (bultos === null || peso === null)) {
+    return {
+      error: bultos === null && peso === null ? 'Falta P y B' : peso === null ? 'Falta peso' : 'Faltan bultos',
+    };
+  }
   return {
-    fecha: guia.fecha_creacion,
-    numero_guia: guia.numero_guia,
-    transporte,
-    bultos: bultosDe(bultos),
-    peso: pesoDe(peso),
-    cliente: guia.destinatario,
-    destino: guia.destino,
-    numero_pedido: guia.numero_pedido,
-    numero_entrega: guia.numero_entrega,
-    almacen: guia.transportista,
-    lat: guia.geo_lat,
-    lng: guia.geo_lng,
+    traslado: {
+      fecha,
+      numero_guia: numero,
+      cliente: recortar(datos.cliente),
+      ruc: recortar(datos.ruc, 11),
+      partida: recortar(datos.partida),
+      destino: recortar(datos.destino),
+      numero_pedido: recortar(datos.numeroPedido, 20),
+      numero_entrega: recortar(datos.numeroEntrega, 20),
+      bultos,
+      peso,
+      transporte,
+      almacen,
+      lat: geo.lat,
+      lng: geo.lng,
+      escaneo: datos.escaneo,
+    },
   };
 }
 
@@ -93,5 +112,5 @@ function enCamino(despachos, guias) {
 }
 
 module.exports = {
-  despachada, nombreDeTransporte, enLista, cierreConTransporte, trasladoDe, comoGuia, enCamino,
+  despachada, nombreDeTransporte, mismoTransporte, cierreConTransporte, trasladoDe, enCamino, ESCANEO,
 };

@@ -41,11 +41,4 @@ describe('pestaña Transportes', () => {
     await repo.listarGuias({ fresco: true });
     expect(creadas()).toEqual([]);
   });
-
-  it('el primero crea la pestaña y queda debajo del encabezado', async () => {
-    await repo.crearTransporte('CARGO UNO');
-    const [crear, agregar] = mockHojas.batchUpdate.mock.calls.map((c) => c[0].requestBody.requests);
-    expect(crear[0].addSheet.properties.title).toBe('Transportes');
-    expect(agregar[0].appendCells.rows[0].values[0].userEnteredValue).toEqual({ stringValue: 'CARGO UNO' });
-  });
 });

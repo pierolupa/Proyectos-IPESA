@@ -109,6 +109,17 @@ const {
   filasADespachos,
   filasDelRango,
 } = require('./despachos');
+const {
+  COLUMNAS_CONSOLIDADO,
+  COLUMNAS_HOJA,
+  COL_ESTADO_HOJA,
+  codigoDeFila,
+  filaDeConsolidado,
+  leerConsolidado,
+  filaDeHoja,
+  leerHoja,
+  completarTraslados,
+} = require('./hojaDespacho');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
 const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
@@ -947,27 +958,6 @@ async function listarTransportes() {
   return [...new Set(nombres)];
 }
 
-/** Agrega un transporte a la lista. */
-async function crearTransporte(nombre) {
-  const sheets = await getSheetsClient();
-  const spreadsheetId = requireSheetId();
-  const sheetId = await pestanaTransportes(sheets, spreadsheetId);
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId,
-    requestBody: {
-      requests: [
-        {
-          appendCells: {
-            sheetId,
-            rows: [{ values: [celdaNueva(nombre)] }],
-            fields: 'userEnteredValue',
-          },
-        },
-      ],
-    },
-  });
-}
-
 /** Lee todos los usuarios de la hoja "Usuarios" (login simple). */
 async function listarUsuarios() {
   const sheets = await getSheetsClient();
@@ -1483,7 +1473,19 @@ async function pestanaPorGid(sheets, spreadsheetId, gid) {
 
 async function listarDespachos(opciones = {}) {
   try {
-    return await leerDespachos(opciones);
+    const lista = await leerDespachos(opciones);
+    if (!fuenteDespachos(opciones.fuente).propia || lista.length === 0) return lista;
+    // Lo de su consolidado, y sin los de hojas anuladas; si eso no se puede
+    // leer, salen como están.
+    const oVacio = (promesa) => promesa.catch((err) => {
+      console.error(err);
+      return [];
+    });
+    const [consolidados, hojas] = await Promise.all([
+      lista.some((d) => d.consolidado) ? oVacio(listarConsolidados(opciones)) : [],
+      oVacio(listarHojasDespacho(opciones)),
+    ]);
+    return completarTraslados(lista, consolidados, hojas);
   } catch (err) {
     // La pestaña "Traslados" la crea el primer traslado.
     if (fuenteDespachos(opciones.fuente).propia && esSinPestana(err)) return [];
@@ -1569,30 +1571,152 @@ function despachosPorNumero(fuente) {
   return porNumero;
 }
 
+const olvidarTraslados = () => {
+  cacheDespachos.delete('traslado');
+  indiceDespachos.delete('traslado');
+  cacheRegistros.clear();
+};
+
+const pestanaTraslados = (sheets, spreadsheetId) => idDePestanaPropia(sheets, spreadsheetId, {
+  titulo: fuenteDespachos('traslado').pestana, id: TRASLADOS_ID, columnas: COLUMNAS_TRASLADO,
+});
+
+const agregarFilas = (sheetId, filas) => ({
+  appendCells: {
+    sheetId, rows: filas.map((f) => ({ values: f.map(celdaNueva) })), fields: 'userEnteredValue',
+  },
+});
+
+const escribirCelda = (sheetId, fila, columna, valor) => ({
+  updateCells: {
+    range: {
+      sheetId, startRowIndex: fila, endRowIndex: fila + 1, startColumnIndex: columna, endColumnIndex: columna + 1,
+    },
+    rows: [{ values: [celdaNueva(valor)] }],
+    fields: 'userEnteredValue',
+  },
+});
+
 /** Guarda los traslados al final de su pestaña (la crea si hace falta). */
 async function crearTraslados(traslados) {
   const sheets = await getSheetsClient();
   const spreadsheetId = requireSheetId();
-  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, {
-    titulo: fuenteDespachos('traslado').pestana, id: TRASLADOS_ID, columnas: COLUMNAS_TRASLADO,
-  });
+  const sheetId = await pestanaTraslados(sheets, spreadsheetId);
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId, requestBody: { requests: [agregarFilas(sheetId, traslados.map(filaDeTraslado))] },
+  }).finally(olvidarTraslados);
+}
+
+// Las pestañas con código correlativo (ver hojaDespacho.js). Se leen enteras:
+// son pocas filas (una por consolidado o por hoja impresa).
+const CONSOLIDADOS = {
+  titulo: 'Consolidados', id: 20261226, columnas: COLUMNAS_CONSOLIDADO, prefijo: 'CONS',
+};
+const HOJAS_DESPACHO = { titulo: 'Despachos', id: 20261227, columnas: COLUMNAS_HOJA, prefijo: 'DESP' };
+const TTL_REGISTROS_MS = 60 * 1000;
+const cacheRegistros = new Map(); // título → { vence, filas }
+
+async function filasDeRegistro({ titulo, columnas }, { fresco = false } = {}) {
+  const guardado = cacheRegistros.get(titulo);
+  if (!fresco && guardado && guardado.vence > Date.now()) return guardado.filas;
+  const sheets = await getSheetsClient();
+  let filas = [];
+  try {
+    filas = (await sheets.spreadsheets.values.get({
+      spreadsheetId: requireSheetId(),
+      range: `'${titulo}'!A2:${letraColumna(columnas.length)}`,
+      valueRenderOption: 'UNFORMATTED_VALUE',
+      dateTimeRenderOption: 'SERIAL_NUMBER',
+    })).data.values || [];
+  } catch (err) {
+    if (!esSinPestana(err)) throw err; // La crea el primero.
+  }
+  cacheRegistros.set(titulo, { vence: Date.now() + TTL_REGISTROS_MS, filas });
+  return filas;
+}
+
+const listarConsolidados = async (opciones) =>
+  (await filasDeRegistro(CONSOLIDADOS, opciones)).map(leerConsolidado);
+const listarHojasDespacho = async (opciones) =>
+  (await filasDeRegistro(HOJAS_DESPACHO, opciones)).map(leerHoja);
+
+/**
+ * Agrega una fila y le da su código correlativo, sin candado: primero se
+ * agrega (Google pone cada una en su fila aunque lleguen dos a la vez) y el
+ * código sale de la posición. El código se escribe junto con [cambios], en
+ * una sola escritura: una fila con código está completa. Con un [id] que ya
+ * lo tiene (un reintento) no se repite nada. [cambios] recibe
+ * { sheetId, codigo, filas, i } y devuelve los pedidos.
+ */
+async function registrarConCodigo(registro, id, fila, cambios) {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const buscar = async () => {
+    const filas = await filasDeRegistro(registro, { fresco: true });
+    return { filas, i: filas.findIndex((f) => String(f[registro.columnas.length - 1] ?? '') === id) };
+  };
+  let { filas, i } = await buscar();
+  if (i >= 0 && filas[i][0]) return filas[i][0];
+  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, registro);
+  if (i < 0) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId, requestBody: { requests: [agregarFilas(sheetId, [fila])] },
+    });
+    ({ filas, i } = await buscar());
+    if (i < 0) throw new Error(`No se guardó la fila en "${registro.titulo}".`);
+  }
+  const codigo = codigoDeFila(filas, i, registro.prefijo);
+  try {
+    const otros = await cambios({ sheetId, codigo, filas, i });
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      // La fila 0 es la de encabezados.
+      requestBody: { requests: [escribirCelda(sheetId, i + 1, 0, codigo), ...otros] },
+    });
+  } finally {
+    olvidarTraslados();
+  }
+  return codigo;
+}
+
+/** Guarda un consolidado con todas sus guías. Devuelve su código. */
+async function crearConsolidado(lote, traslados) {
+  return registrarConCodigo(
+    CONSOLIDADOS, lote.id, filaDeConsolidado(lote, traslados),
+    async ({ codigo }) => {
+      const sheetId = await pestanaTraslados(await getSheetsClient(), requireSheetId());
+      return [agregarFilas(sheetId, traslados.map((t) => filaDeTraslado({ ...t, consolidado: codigo })))];
+    },
+  );
+}
+
+/** Crea una hoja de despacho, todavía sin guías. Devuelve su código. */
+const crearHojaDespacho = (hoja) =>
+  registrarConCodigo(HOJAS_DESPACHO, hoja.id, filaDeHoja(hoja), async () => []);
+
+/** Escribe en celdas de la fila de una hoja: [[columna, valor], ...]. */
+async function escribirEnHoja(codigo, celdas) {
+  const hojas = await listarHojasDespacho({ fresco: true });
+  const i = hojas.findIndex((h) => h.codigo === codigo);
+  if (i < 0) throw new Error(`No existe la hoja ${codigo}.`);
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, HOJAS_DESPACHO);
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
-    requestBody: {
-      requests: [
-        {
-          appendCells: {
-            sheetId,
-            rows: traslados.map((t) => ({ values: filaDeTraslado(t).map(celdaNueva) })),
-            fields: 'userEnteredValue',
-          },
-        },
-      ],
-    },
-  });
-  cacheDespachos.delete('traslado');
-  indiceDespachos.delete('traslado');
+    requestBody: { requests: celdas.map(([columna, valor]) => escribirCelda(sheetId, i + 1, columna, valor)) },
+  }).finally(olvidarTraslados);
 }
+
+/** Pone al día la hora, las guías y los totales de una hoja (las que se ven en el Excel). */
+const actualizarHojaDespacho = (hoja, filas) => escribirEnHoja(
+  hoja.codigo,
+  // Ni el código, ni el estado, ni el id.
+  filaDeHoja(hoja, filas).slice(0, COL_ESTADO_HOJA).map((valor, columna) => [columna, valor]).slice(1),
+);
+
+/** Marca una hoja como anulada: sus guías dejan de contar como despachadas. */
+const anularHojaDespacho = (codigo, estado) => escribirEnHoja(codigo, [[COL_ESTADO_HOJA, estado]]);
 
 /**
  * Los despachos de una guía en las hojas de despachos (Ate, Santa Clara y
@@ -1613,6 +1737,11 @@ module.exports = {
   buscarDespachos,
   listarDespachos,
   crearTraslados,
+  crearConsolidado,
+  listarHojasDespacho,
+  crearHojaDespacho,
+  actualizarHojaDespacho,
+  anularHojaDespacho,
   listarGuiasArchivadas,
   infoArchivo,
   archivarGuias,
@@ -1642,7 +1771,6 @@ module.exports = {
   crearKilometraje,
   actualizarKilometraje,
   listarTransportes,
-  crearTransporte,
   // Exportadas además para poder testear el parseo sin credenciales reales.
   rowToUsuario,
   rowToGuia,

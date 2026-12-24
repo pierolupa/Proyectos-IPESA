@@ -751,7 +751,7 @@ describe('POST /ocr/leer-guia', () => {
       .send({ imagenBase64: 'ZmFrZQ==', mediaType: 'image/png' });
     expect(res.status).toBe(200);
     expect(res.body.numero_guia).toBe('T028-130133');
-    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/png', { medidas: false });
+    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/png');
   });
 
   it('usa image/jpeg por defecto si no se manda mediaType', async () => {
@@ -763,7 +763,7 @@ describe('POST /ocr/leer-guia', () => {
       numero_entrega: null,
     });
     await request(app).post('/ocr/leer-guia').send({ imagenBase64: 'ZmFrZQ==' });
-    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/jpeg', { medidas: false });
+    expect(leerGuiaConIA).toHaveBeenCalledWith('ZmFrZQ==', 'image/jpeg');
   });
 
   it('propaga un error de la IA como 500 con el mensaje real', async () => {

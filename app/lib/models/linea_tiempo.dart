@@ -168,8 +168,10 @@ List<PasoGuia> pasosDeGuia(
             ('Salió de', d.almacen),
             ('Transporte', d.transporte),
             if (d.esTraslado) ...[
-              ('Bultos', d.bultosTexto),
-              ('Peso', d.pesoTexto),
+              ('Hoja de despacho', d.hojaDespacho),
+              ('Consolidado', d.consolidadoTexto),
+              (d.etiquetaBultos, d.bultosTexto),
+              (d.etiquetaPeso, d.pesoTexto),
               ('Destino', d.destino),
             ],
             ('Registrada en', d.hoja),
