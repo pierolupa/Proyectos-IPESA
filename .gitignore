@@ -1,0 +1,5 @@
+# Taste Skill completo (122 MB): se instala como plugin desde .claude/settings.json
+.claude/skills/design-taste-frontend/
+# Archivos que generan Playwright MCP y Taste Skill al trabajar
+.playwright-mcp/
+.taste-skill/
