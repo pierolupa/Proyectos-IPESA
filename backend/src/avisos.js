@@ -97,7 +97,15 @@ function mensajeRecordatorio(pendientes) {
   };
 }
 
+/** El aviso para los celulares que siguen con una versión antigua. */
+const MENSAJE_VERSION = {
+  titulo: 'Hay una versión nueva',
+  cuerpo: 'Cierra la app y vuelve a abrirla para actualizarla.',
+  tag: 'version-nueva',
+};
+
 module.exports = {
+  MENSAJE_VERSION,
   clavesVapid,
   enviar,
   pendientesPorTransportista,

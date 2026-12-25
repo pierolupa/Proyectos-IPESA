@@ -5,19 +5,32 @@ import 'package:provider/provider.dart';
 import 'screens/login_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/version_nueva.dart';
 
 final _avisos = GlobalKey<ScaffoldMessengerState>();
 
-class IpesaGuiasApp extends StatelessWidget {
+class IpesaGuiasApp extends StatefulWidget {
   const IpesaGuiasApp({super.key, this.appState});
 
   /// Inyectable para tests; en la app real se crea uno propio.
   final AppState? appState;
 
   @override
+  State<IpesaGuiasApp> createState() => _IpesaGuiasAppState();
+}
+
+class _IpesaGuiasAppState extends State<IpesaGuiasApp> {
+  final _pantallas = PantallasAbiertas();
+
+  /// En su pantalla principal (el ingreso queda debajo), sin ventanas
+  /// abiertas y sin nada enviándose: se puede reiniciar.
+  bool _libre(AppState app) =>
+      _pantallas.cuantas <= (app.rolActual == null ? 1 : 2) && !app.ocupada;
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => (appState ?? AppState())
+      create: (_) => (widget.appState ?? AppState())
         // Avisos que llegan cuando ya se cerró la pantalla (p. ej. una
         // entrega que no se pudo enviar).
         ..avisar = (mensaje) => _avisos.currentState?.showSnackBar(
@@ -28,6 +41,11 @@ class IpesaGuiasApp extends StatelessWidget {
         ),
       child: MaterialApp(
         scaffoldMessengerKey: _avisos,
+        navigatorObservers: [_pantallas],
+        builder: (context, child) => VersionNueva(
+          libre: () => _libre(context.read<AppState>()),
+          child: child!,
+        ),
         title: 'RPA · Registro de Pedidos Atendidos',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),

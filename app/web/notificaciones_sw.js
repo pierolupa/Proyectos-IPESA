@@ -33,6 +33,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
       for (const ventana of ventanas) {
+        // El de la versión nueva, además, vuelve a cargar la app.
+        if (event.notification.tag === 'version-nueva' && 'navigate' in ventana) {
+          return ventana.navigate('./').then((v) => v && v.focus()).catch(() => ventana.focus());
+        }
         if ('focus' in ventana) return ventana.focus();
       }
       return self.clients.openWindow('./');

@@ -48,7 +48,9 @@ class _PestanaComunicadosState extends State<PestanaComunicados> {
     }
   }
 
-  Future<void> _publicar() async {
+  Future<void> _publicar() => context.read<AppState>().mientras(_subir);
+
+  Future<void> _subir() async {
     final archivo = await _picker.pickImage(
       source: ImageSource.gallery,
       maxWidth: 2000,

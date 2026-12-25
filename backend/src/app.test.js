@@ -2529,6 +2529,28 @@ describe('Recordatorio de las 6 p. m.', () => {
     expect((await sinSesion().get('/cron/recordatorio')).body.repetido).toBe(true);
   });
 
+  it('el administrador avisa a todos que hay una versión nueva', async () => {
+    repo.listarSuscripciones.mockResolvedValue([
+      sub('Juan Pérez', 'https://x/juan'),
+      sub('juan pérez', 'https://x/juan-2'),
+      sub('Luis', 'https://x/luis'),
+      sub('Ana', 'https://x/viejo'),
+    ]);
+    avisos.enviar.mockImplementation(async (s) => (s.endpoint === 'https://x/viejo' ? 'vencida' : 'ok'));
+    expect((await como(juan).post('/avisos/version')).status).toBe(403);
+    expect(avisos.enviar).not.toHaveBeenCalled();
+    const res = await como({ nombre: 'Administrador', rol: ROLES.ADMINISTRADOR })
+      .post('/avisos/version');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ personas: 2 });
+    expect(avisos.enviar).toHaveBeenCalledTimes(4);
+    expect(avisos.enviar).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'https://x/luis' }),
+      expect.objectContaining({ titulo: 'Hay una versión nueva', tag: 'version-nueva' }),
+    );
+    expect(repo.quitarSuscripciones).toHaveBeenCalledWith(['https://x/viejo']);
+  });
+
   it('con CRON_SECRET exige la clave', async () => {
     process.env.CRON_SECRET = 'clave-cron';
     expect((await sinSesion().get('/cron/recordatorio')).status).toBe(401);

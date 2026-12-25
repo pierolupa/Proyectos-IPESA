@@ -246,6 +246,9 @@ class GuiasApi {
   /// El token de la sesión abierta; va en cada pedido.
   String? token;
 
+  /// Cuántos envíos (todo lo que no es consultar) van en camino.
+  int enviando = 0;
+
   /// Se llama cuando el servidor dice que la sesión venció: debe conseguir
   /// un token nuevo (o null si no se puede). Ver [_ClienteConSesion].
   Future<String?> Function()? alVencerSesion;
@@ -1116,6 +1119,14 @@ class GuiasApi {
     if (res.statusCode != 204) _lanzarError(res);
   }
 
+  /// Avisa a los celulares con avisos activados que hay una versión nueva.
+  /// Devuelve a cuántas personas les llegó.
+  Future<int> avisarVersion() async {
+    final res = await _client.post(Uri.parse('$apiBaseUrl/avisos/version'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return _decodeBody(res)['personas'] as int? ?? 0;
+  }
+
   /// Este celular deja de recibir avisos (al cerrar sesión).
   Future<void> quitarSuscripcionAvisos(String endpoint) async {
     final res = await _client.delete(
@@ -1478,6 +1489,16 @@ class _ClienteConSesion extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.method == 'GET') return _enviar(request);
+    _api.enviando++;
+    try {
+      return await _enviar(request);
+    } finally {
+      _api.enviando--;
+    }
+  }
+
+  Future<http.StreamedResponse> _enviar(http.BaseRequest request) async {
     final esLogin = request.url.path.endsWith('/auth/login');
     if (esLogin) return _interno.send(request);
     final repetir = _copia(request);

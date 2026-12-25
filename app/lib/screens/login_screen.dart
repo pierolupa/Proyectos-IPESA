@@ -12,6 +12,7 @@ import '../widgets/carrusel_marcas.dart';
 import '../widgets/marca_rpa.dart';
 import '../widgets/splash_ipesa.dart';
 import '../services/splash_html.dart';
+import '../services/version.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'comercial/rastreo_screen.dart';
 import 'tercero/tercero_screen.dart';
@@ -128,6 +129,9 @@ class _LoginScreenState extends State<LoginScreen> {
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
     quitarSplashHtml();
+    if (VersionApp.recienActualizada()) {
+      _appState.avisar?.call('La app se actualizó a la última versión.');
+    }
   }
 
   Future<void> _precargarImagenes() async {

@@ -799,6 +799,25 @@ app.delete('/avisos/suscripcion', async (req, res, next) => {
   }
 });
 
+// El administrador avisa a todos los celulares con avisos activados que hay
+// una versión nueva: para los que siguen con una de antes de que la app se
+// reiniciara sola.
+app.post('/avisos/version', soloAdministrador, async (_req, res, next) => {
+  try {
+    const personas = new Set();
+    const vencidas = [];
+    await Promise.all((await repo.listarSuscripciones()).map(async (s) => {
+      const resultado = await avisos.enviar(s, avisos.MENSAJE_VERSION);
+      if (resultado === 'ok') personas.add(avisos.claveNombre(s.nombre));
+      else if (resultado === 'vencida') vencidas.push(s.endpoint);
+    }));
+    if (vencidas.length > 0) await repo.quitarSuscripciones(vencidas);
+    res.json({ personas: personas.size });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // El día (en Perú) del último recordatorio enviado por esta instancia: si
 // alguien llama de nuevo el mismo día, no se repite.
 let ultimoRecordatorio = null;

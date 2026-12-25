@@ -131,6 +131,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
+  /// Para los celulares que siguen con una versión de antes de que la app
+  /// se reiniciara sola (ver VersionNueva).
+  Future<void> _avisarVersion() async {
+    final app = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Avisar que hay una versión nueva?'),
+        content: const Text(
+          'A los transportistas y almaceneros que activaron los avisos les '
+          'llega al celular: «Hay una versión nueva. Cierra la app y vuelve '
+          'a abrirla».',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Enviar aviso'),
+          ),
+        ],
+      ),
+    );
+    if (si != true) return;
+    String texto;
+    try {
+      texto = switch (await app.avisarVersion()) {
+        0 => 'Nadie tiene los avisos activados.',
+        1 => 'El aviso le llegó a 1 persona.',
+        final n => 'El aviso les llegó a $n personas.',
+      };
+    } catch (e) {
+      texto = '$e';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(texto)));
+  }
+
   /// La misma búsqueda del equipo comercial.
   void _abrirRastreo() {
     Navigator.of(context).push(
@@ -215,6 +255,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 onMigrarFotos: () => mostrarMigrarFotos(context),
+                onAvisarVersion: _avisarVersion,
                 onCerrarSesion: _cerrarSesion,
               ),
               floatingActionButton: _pestana == 4 && !subAdmin
@@ -288,6 +329,7 @@ class _MenuAdmin extends StatelessWidget {
     required this.onArchivo,
     required this.onRegularizacion,
     required this.onMigrarFotos,
+    required this.onAvisarVersion,
     required this.onCerrarSesion,
   });
 
@@ -297,6 +339,7 @@ class _MenuAdmin extends StatelessWidget {
   final VoidCallback onArchivo;
   final VoidCallback onRegularizacion;
   final VoidCallback onMigrarFotos;
+  final VoidCallback onAvisarVersion;
   final VoidCallback onCerrarSesion;
 
   @override
@@ -375,6 +418,11 @@ class _MenuAdmin extends StatelessWidget {
                     Icons.drive_folder_upload_outlined,
                     'Pasar fotos a Drive',
                     onMigrarFotos,
+                  ),
+                  opcion(
+                    Icons.system_update_outlined,
+                    'Avisar versión nueva',
+                    onAvisarVersion,
                   ),
                 ],
               ],

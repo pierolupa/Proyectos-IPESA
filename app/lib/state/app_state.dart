@@ -1184,6 +1184,25 @@ class AppState extends ChangeNotifier {
   /// Entregas confirmadas que aún no llegan al servidor.
   int get entregasEnviando => _pendientes.length;
 
+  int _eligiendo = 0;
+
+  /// Mientras dura [accion] (elegir una foto desde la pantalla principal)
+  /// la app no se reinicia por una versión nueva.
+  Future<T> mientras<T>(Future<T> Function() accion) async {
+    _eligiendo++;
+    try {
+      return await accion();
+    } finally {
+      _eligiendo--;
+    }
+  }
+
+  /// Hay algo a medias que se perdería al reiniciar la app.
+  bool get ocupada =>
+      _eligiendo > 0 || _api.enviando > 0 || _pendientes.isNotEmpty;
+
+  Future<int> avisarVersion() => _api.avisarVersion();
+
   /// Muestra un aviso en la pantalla que esté abierta (lo conecta la app).
   void Function(String mensaje)? avisar;
 
