@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/despacho.dart';
+import '../../../models/flete.dart';
 import '../../../models/traslado.dart';
 import '../../../services/guias_api.dart';
 import '../../../services/nitidez.dart';
@@ -13,6 +14,7 @@ import '../../../theme.dart';
 import '../../../widgets/barra_ipesa.dart';
 import '../../../widgets/gps_transportista.dart';
 import '../capture_flow_screen.dart' show esperasIAOcupada;
+import 'flete_traslado.dart';
 import 'foto_traslado.dart';
 import 'piezas.dart';
 import 'ver_foto_screen.dart';
@@ -49,7 +51,9 @@ Future<List<Uint8List>> _deGaleria() async {
 /// Las fotos de las guías que se lleva un transporte. La IA lee cada una y,
 /// si no está segura del peso o los bultos, la persona los escribe mirando
 /// la foto. Individual: cada guía con los suyos, y se despachan las que estén
-/// listas. Consolidado: todas juntas con un solo total. Van a la hoja [hoja] (la
+/// listas. Consolidado: todas juntas con un solo total. Si el transporte está
+/// en el tarifario sale también el flete, y si no llega a la ciudad de la guía
+/// hay que decir hasta dónde la lleva. Van a la hoja [hoja] (la
 /// crea el primer envío) y al terminar devuelve cómo quedó. Las fotos no se
 /// guardan.
 class CapturaTrasladoScreen extends StatefulWidget {
@@ -92,10 +96,35 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
   /// si cambió algo.
   String? _lote;
 
+  /// Las tarifas del transporte; null mientras se cargan o si no se pudo.
+  Tarifario? _tarifario;
+  bool _sinTarifario = false;
+
+  /// La ruta elegida para todas las que van a una ciudad (ver [_claveRuta]) y
+  /// la del consolidado.
+  final _rutas = <String, RutaElegida>{};
+  RutaElegida? _rutaLote;
+
   /// Cómo quedó la hoja después del último envío.
   HojaDespacho? _hoja;
 
   int get _maximo => widget.consolidado ? maxConsolidado : maxTraslados;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarTarifario();
+  }
+
+  /// Si no se puede, se despacha igual, sin flete.
+  Future<void> _cargarTarifario() async {
+    try {
+      final t = await context.read<AppState>().tarifario(widget.transporte);
+      if (mounted) setState(() => _tarifario = t);
+    } catch (_) {
+      if (mounted) setState(() => _sinTarifario = true);
+    }
+  }
 
   @override
   void dispose() {
@@ -267,8 +296,102 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
 
   List<FotoTraslado> get _listas => [
     for (final f in _fotos)
-      if (_buena(f) && (widget.consolidado || f.falta == null)) f,
+      if (_buena(f) &&
+          (widget.consolidado ||
+              (f.falta == null && !_cargandoTarifario && !_faltaRuta(f))))
+        f,
   ];
+
+  bool get _cargandoTarifario => _tarifario == null && !_sinTarifario;
+
+  String get _almacen => sedeDe(context.read<AppState>().transportistaActual);
+
+  /// Las que salen de la misma ciudad y van a la misma ciudad.
+  String _claveRuta(FotoTraslado f) =>
+      '${_tarifario?.origenDe(f.lectura.partida, _almacen, f.lectura.destino)}|'
+      '${ciudadDe(f.lectura.destino)}';
+
+  /// null si no hay tarifario de este transporte.
+  FleteGuia? _flete(FotoTraslado f) {
+    final t = _tarifario;
+    if (t == null || t.vacio || !_buena(f)) return null;
+    return FleteGuia.de(
+      t,
+      guias: [(partida: f.lectura.partida, destino: f.lectura.destino)],
+      almacen: _almacen,
+      elegida: f.ruta ?? _rutas[_claveRuta(f)],
+      bultos: bultosEscritos(f.bultos.text),
+      peso: pesoEscrito(f.peso.text),
+      volumen: volumenEscrito(f.volumen.text),
+    );
+  }
+
+  bool _faltaRuta(FotoTraslado f) => _flete(f)?.faltaElegir ?? false;
+
+  FleteGuia? get _fleteLote {
+    final t = _tarifario;
+    final leidas = _fotos.where(_buena).toList();
+    if (t == null || t.vacio || leidas.isEmpty) return null;
+    return FleteGuia.de(
+      t,
+      guias: [
+        for (final f in leidas)
+          (partida: f.lectura.partida, destino: f.lectura.destino),
+      ],
+      almacen: _almacen,
+      elegida: _rutaLote,
+      bultos: bultosEscritos(_bultos.text),
+      peso: pesoEscrito(_peso.text),
+      volumen: volumenEscrito(_volumen.text),
+    );
+  }
+
+  /// De dónde sale el flete y, si se quiere (o si falta), otra ruta. [f] es
+  /// null en un consolidado.
+  Future<void> _verFlete(FleteGuia flete, [FotoTraslado? f]) async {
+    final titulo = f?.lectura.numero ?? guiasTexto(_fotos.length);
+    if (flete.cuenta != null) {
+      final cambiar = await verFlete(
+        context,
+        flete,
+        titulo: titulo,
+        transporte: widget.transporte,
+      );
+      if (!cambiar || !mounted) return;
+    }
+    final (b, p, v) = f == null
+        ? (_bultos, _peso, _volumen)
+        : (f.bultos, f.peso, f.volumen);
+    final elegida = await elegirRuta(
+      context,
+      tarifario: _tarifario!,
+      transporte: widget.transporte,
+      titulo: titulo,
+      flete: flete,
+      paraTodas: f != null,
+      cuenta: (d) => _tarifario!.cuenta(
+        d,
+        peso: pesoEscrito(p.text),
+        bultos: bultosEscritos(b.text),
+        volumen: volumenEscrito(v.text),
+      ),
+    );
+    if (elegida == null || !mounted) return;
+    setState(() {
+      if (f == null) {
+        _rutaLote = elegida.ruta;
+        _lote = null;
+      } else if (elegida.todas) {
+        final clave = _claveRuta(f);
+        _rutas[clave] = elegida.ruta;
+        for (final otra in _fotos) {
+          if (otra.leida && _claveRuta(otra) == clave) otra.ruta = null;
+        }
+      } else {
+        f.ruta = elegida.ruta;
+      }
+    });
+  }
 
   Future<void> _despachar() async {
     final listas = _listas;
@@ -281,6 +404,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
       }
     });
     final appState = context.read<AppState>();
+    final fleteLote = widget.consolidado ? _fleteLote : null;
     try {
       final r = await appState.despacharTraslado(
         [
@@ -295,6 +419,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
               volumen: widget.consolidado
                   ? null
                   : volumenEscrito(f.volumen.text),
+              flete: widget.consolidado ? fleteLote : _flete(f),
             ),
         ],
         hoja: widget.hoja,
@@ -305,6 +430,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                 bultos: bultosEscritos(_bultos.text)!,
                 peso: pesoEscrito(_peso.text)!,
                 volumen: volumenEscrito(_volumen.text),
+                flete: fleteLote,
               )
             : null,
       );
@@ -455,6 +581,27 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                     style: TextStyle(fontSize: 14, color: Ipesa.textoSuave),
                   ),
                 ),
+              if (_sinTarifario && _fotos.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: _Estado(
+                          'No se cargaron las tarifas: se despacha sin flete.',
+                          bien: false,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _sinTarifario = false);
+                          _cargarTarifario();
+                        },
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
+                  ),
+                ),
               if (widget.consolidado && _fotos.isNotEmpty)
                 ..._cuerpoConsolidado()
               else
@@ -478,7 +625,11 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
         ? 'Leyendo 1 foto…'
         : 'Leyendo $leyendo fotos…';
     if (widget.consolidado) {
+      final flete = _fleteLote;
+      final faltaRuta = flete?.faltaElegir ?? false;
       final completo =
+          !_cargandoTarifario &&
+          !faltaRuta &&
           _fotos.every(_buena) &&
           faltaMedidas(_bultos.text, _peso.text, _volumen.text) == null;
       return BotonAbajo(
@@ -487,13 +638,17 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
         nota:
             nota ??
             (_fotos.every(_buena)
-                ? null
+                ? faltaRuta
+                      ? 'Elige hasta dónde lo lleva para registrar.'
+                      : null
                 : 'Repite o quita las fotos marcadas para registrar.'),
         ocupado: _enviando,
         onPressed: completo && gpsActivo ? _despachar : null,
       );
     }
     final listas = _listas.length;
+    final fletes = [for (final f in _listas) ?_flete(f)?.cuenta?.total];
+    final sinRuta = _fotos.where(_faltaRuta).length;
     return BotonAbajo(
       texto: _enviando
           ? 'Despachando…'
@@ -501,7 +656,14 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
           ? 'Despachar'
           : 'Despachar ${guiasTexto(listas)}',
       icono: Icons.check,
-      nota: nota,
+      encima: fletes.isEmpty
+          ? null
+          : TotalFlete(fletes.reduce((a, b) => a + b)),
+      nota:
+          nota ??
+          (sinRuta == 0
+              ? null
+              : 'Falta elegir hasta dónde ${sinRuta == 1 ? 'va 1 guía' : 'van $sinRuta guías'}.'),
       ocupado: _enviando,
       onPressed: listas > 0 && gpsActivo ? _despachar : null,
     );
@@ -542,6 +704,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
   Widget _tarjeta(FotoTraslado f) {
     final problema = _problema(f);
     final falta = f.falta;
+    final flete = _flete(f);
     return Container(
       key: ValueKey(f.id),
       padding: const EdgeInsets.fromLTRB(11, 11, 4, 11),
@@ -606,20 +769,31 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                           activos: !_enviando,
                           onCambio: () => setState(() => f.error = null),
                         ),
-                        const SizedBox(height: 7),
-                        _Estado(
-                          f.error ??
-                              (falta != null
-                                  ? '$falta: toca la foto para verlo'
-                                  : f.volumenPorVer
-                                  ? 'Trae volumen (V) y no se lee bien: toca '
-                                        'la foto para verlo'
-                                  : 'Lista para despachar'),
-                          bien:
-                              f.error == null &&
-                              falta == null &&
-                              !f.volumenPorVer,
-                        ),
+                        if (f.error != null ||
+                            falta != null ||
+                            f.volumenPorVer ||
+                            !(flete?.faltaElegir ?? false)) ...[
+                          const SizedBox(height: 7),
+                          _Estado(
+                            f.error ??
+                                (falta != null
+                                    ? '$falta: toca la foto para verlo'
+                                    : f.volumenPorVer
+                                    ? 'Trae volumen (V) y no se lee bien: toca '
+                                          'la foto para verlo'
+                                    : 'Lista para despachar'),
+                            bien:
+                                f.error == null &&
+                                falta == null &&
+                                !f.volumenPorVer,
+                          ),
+                        ],
+                        if (flete != null)
+                          FilaFlete(
+                            flete: flete,
+                            transporte: widget.transporte,
+                            onTap: _enviando ? null : () => _verFlete(flete, f),
+                          ),
                       ],
                     ],
                   ),
@@ -667,6 +841,13 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
             'Se escribe una sola vez, no por guía. El volumen es opcional.',
             style: TextStyle(fontSize: 14, color: Ipesa.textoSuave),
           ),
+          if (_fleteLote case final flete?)
+            FilaFlete(
+              flete: flete,
+              transporte: widget.transporte,
+              varias: _fotos.length > 1,
+              onTap: _enviando ? null : () => _verFlete(flete),
+            ),
         ],
       ),
     ];

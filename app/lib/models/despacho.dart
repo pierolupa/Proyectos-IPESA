@@ -75,6 +75,7 @@ class Despacho {
     this.peso,
     this.volumen,
     this.destino = '',
+    this.loLlevaHasta = '',
     this.almacenTraslado = '',
     this.consolidado = '',
     this.guiasLote,
@@ -106,6 +107,10 @@ class Despacho {
 
   /// Solo en los traslados: el punto de llegada.
   final String destino;
+
+  /// Solo en los traslados: hasta dónde lo lleva el transporte, que puede no
+  /// ser el destino de la guía.
+  final String loLlevaHasta;
 
   /// Solo en los traslados: la cuenta que lo mandó ("Almacen Chiclayo").
   final String almacenTraslado;
@@ -178,6 +183,7 @@ class Despacho {
     peso: (json['peso'] as num?)?.toDouble(),
     volumen: (json['volumen'] as num?)?.toDouble(),
     destino: json['destino'] as String? ?? '',
+    loLlevaHasta: json['flete_hasta'] as String? ?? '',
     almacenTraslado: json['almacen'] as String? ?? '',
     consolidado: json['consolidado'] as String? ?? '',
     guiasLote: (json['guias_lote'] as num?)?.toInt(),

@@ -80,6 +80,9 @@ class _Servidor {
 
   /// Lo que lee la IA de cada foto, en orden.
   final lecturas = <Map<String, dynamic>>[];
+
+  /// El tarifario del transporte; null: no se puede leer.
+  Map<String, dynamic>? fletes = {'rutas': <Object>[]};
   var caida = false;
 
   static http.Response json(Object o, [int codigo = 200]) =>
@@ -94,6 +97,9 @@ class _Servidor {
     if (caida) return json({'error': 'cuota'}, 500);
     if (ruta.endsWith('/transportes')) {
       return json({'transportes': transportes});
+    }
+    if (ruta.endsWith('/fletes')) {
+      return json(fletes ?? {'error': 'cuota'}, fletes == null ? 500 : 200);
     }
     if (ruta.endsWith('/ocr/leer-traslado')) return json(lecturas.removeAt(0));
     if (ruta.endsWith('/anular')) {
@@ -141,6 +147,8 @@ class _Servidor {
       'bultos': m['bultos'],
       'peso': m['peso'],
       'volumen': m['volumen'],
+      'flete_hasta': (m['flete'] as Map?)?['hasta'],
+      'flete': (m['flete'] as Map?)?['monto'],
     };
     (hoja['filas'] as List<Map<String, dynamic>>).addAll([
       if (lote != null)
@@ -170,13 +178,14 @@ Map<String, dynamic> _lectura(
   double? volumen,
   bool volumenDudoso = false,
   String ruc = '20123456789',
+  String destino = 'Arequipa',
   Map<String, dynamic>? error,
 }) => {
   'numero_guia': numero,
   'cliente': 'Cliente Demo',
   'ruc': ruc,
   'partida': 'Chiclayo',
-  'destino': 'Arequipa',
+  'destino': destino,
   'numero_pedido': '',
   'numero_entrega': '',
   'bultos': bultos,
@@ -184,6 +193,26 @@ Map<String, dynamic> _lectura(
   'volumen': volumen,
   'volumen_dudoso': volumenDudoso,
   'error': ?error,
+};
+
+/// Precios de ejemplo: de Chiclayo no llega a Arequipa.
+Map<String, dynamic> _fletes() => {
+  'kg_por_m3': {'terrestre': null, 'aereo': null},
+  'rutas': [
+    for (final (destino, porKg) in [('LIMA', 2), ('TRUJILLO', 1)])
+      {
+        'origen': 'CHICLAYO',
+        'destino': destino,
+        'servicio': 'Terrestre',
+        'tramos': [
+          {'porKg': porKg},
+        ],
+        'base': [
+          {'monto': 5},
+        ],
+        'minimo': 10,
+      },
+  ],
 };
 
 void main() {
@@ -378,6 +407,127 @@ void main() {
       [for (final g in guias) (g['bultos'], g['peso'])],
       [(1, 0.3), (2, 12.5), (4, 7)],
     );
+  });
+
+  testWidgets('flete: sale solo, y si no llega a la ciudad pregunta', (
+    tester,
+  ) async {
+    fotos = 3;
+    servidor.fletes = _fletes();
+    servidor.lecturas.addAll([
+      _lectura('T001-1', bultos: 1, peso: 20, destino: 'Trujillo'),
+      _lectura('T001-2', bultos: 1, peso: 10),
+      _lectura('T001-3', bultos: 1, peso: 30),
+    ]);
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.text('Flete · Chiclayo → Trujillo'), findsOneWidget);
+    expect(find.text('S/ 25.00'), findsNWidgets(2), reason: 'y el total');
+    expect(
+      find.text('CARGO DEMO no llega a Arequipa. ¿Hasta dónde lo lleva?'),
+      findsNWidgets(2),
+    );
+    // Esas esperan; la otra puede ir.
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+    expect(find.text('Falta elegir hasta dónde van 2 guías.'), findsOneWidget);
+
+    await tocar(tester, find.text('Elige el destino').first);
+    await tester.enterText(find.byType(TextField).last, 'lim');
+    await tester.pump();
+    expect(find.text('Trujillo'), findsNothing);
+    await tocar(tester, find.text('Lima'));
+    await tocar(tester, find.text('Guardar'));
+    // Vale para todas las que van a Arequipa.
+    expect(find.text('Flete · Chiclayo → Lima'), findsNWidgets(2));
+    expect(find.text('Destino final: Arequipa'), findsNWidgets(2));
+    expect(find.text('S/ 115.00'), findsOneWidget, reason: 'el total');
+
+    // Se ve de dónde sale, y se cambia solo esa a una que no está.
+    await tocar(tester, find.text('S/ 65.00'));
+    expect(find.text('Flete de T001-3'), findsOneWidget);
+    expect(find.text('30 kg × S/ 2.00'), findsOneWidget);
+    await tocar(tester, find.text('Cambiar ruta'));
+    await tocar(tester, find.text('No está en la lista'));
+    await tester.enterText(find.byType(TextField).last, 'casma');
+    await tester.pump();
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('Flete · Chiclayo → Casma'), findsOneWidget);
+    expect(find.text('Flete · Chiclayo → Lima'), findsOneWidget);
+
+    await tocar(tester, find.text('Despachar 3 guías'));
+    final guias = (servidor.despachos.single['guias'] as List).cast<Map>();
+    expect(
+      [for (final g in guias) g['flete']],
+      [
+        {'desde': 'Chiclayo', 'hasta': 'Trujillo', 'monto': 25},
+        {'desde': 'Chiclayo', 'hasta': 'Lima', 'monto': 25},
+        {'desde': 'Chiclayo', 'hasta': 'Casma'},
+      ],
+    );
+    expect(
+      [for (final g in guias) g['destino']],
+      ['Trujillo', 'Arequipa', 'Arequipa'],
+    );
+    // En la hoja, con el total; en la impresa no.
+    expect(find.text('S/ 50.00'), findsOneWidget);
+    expect(find.text('Sin tarifa'), findsOneWidget);
+    String? impresa;
+    HojaDespachoScreen.imprimir = (html) {
+      impresa = html;
+      return true;
+    };
+    await tocar(tester, find.text('Imprimir'));
+    expect(impresa, isNot(contains('S/')));
+  });
+
+  testWidgets('flete del consolidado: uno solo por todo', (tester) async {
+    servidor.fletes = _fletes();
+    servidor.lecturas.addAll([
+      _lectura('T001-1', destino: 'Trujillo'),
+      _lectura('T001-2'),
+    ]);
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester, consolidado: true);
+    await tocar(tester, find.text('Galería · 0/25'));
+    await tester.enterText(campo('Bultos'), '5');
+    await tester.enterText(campo('Peso kg'), '48');
+    await tester.pump();
+    expect(
+      find.text('Elige hasta dónde lo lleva para registrar.'),
+      findsOneWidget,
+    );
+    await tocar(tester, find.text('Elige el destino'));
+    expect(find.textContaining('Usar para todas'), findsNothing);
+    await tocar(tester, find.text('Lima'));
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('S/ 101.00'), findsOneWidget);
+    await tocar(tester, find.text('Registrar consolidado'));
+    final d = servidor.despachos.single;
+    expect((d['consolidado'] as Map)['flete'], {
+      'desde': 'Chiclayo',
+      'hasta': 'Lima',
+      'monto': 101,
+    });
+  });
+
+  testWidgets('si no se cargan las tarifas, avisa y despacha sin flete', (
+    tester,
+  ) async {
+    fotos = 1;
+    servidor.fletes = null;
+    servidor.lecturas.add(_lectura('T001-1', bultos: 1, peso: 20));
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.textContaining('No se cargaron las tarifas'), findsOneWidget);
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+    servidor.fletes = _fletes();
+    await tocar(tester, find.text('Reintentar'));
+    expect(find.text('Elige el destino'), findsOneWidget);
   });
 
   testWidgets('volumen: opcional; si la V no se lee bien, avisa', (

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'despacho.dart';
+import 'flete.dart';
 import 'guia.dart';
 
 /// Lo que manda la app de "Traslado proveedor" (ver backend/src/
@@ -106,6 +107,7 @@ class GuiaTraslado {
     this.bultos,
     this.peso,
     this.volumen,
+    this.flete,
   });
 
   final String escaneo;
@@ -120,6 +122,10 @@ class GuiaTraslado {
   /// Opcional: no todas las guías lo traen.
   final double? volumen;
 
+  /// Hasta dónde la lleva el transporte y cuánto cuesta, si está en el
+  /// tarifario.
+  final FleteGuia? flete;
+
   Map<String, dynamic> toJson() => {
     'escaneo': escaneo,
     'numeroGuia': lectura.numero,
@@ -132,6 +138,7 @@ class GuiaTraslado {
     'bultos': ?bultos,
     'peso': ?peso,
     'volumen': ?volumen,
+    'flete': ?flete?.toJson(),
     'geo': {'lat': lat, 'lng': lng},
   };
 }
@@ -143,18 +150,21 @@ class Consolidado {
     required this.bultos,
     required this.peso,
     this.volumen,
+    this.flete,
   });
 
   final String id;
   final int bultos;
   final double peso;
   final double? volumen;
+  final FleteGuia? flete;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'bultos': bultos,
     'peso': peso,
     'volumen': ?volumen,
+    'flete': ?flete?.toJson(),
   };
 }
 
@@ -190,6 +200,8 @@ class FilaHoja {
     required this.bultos,
     required this.peso,
     this.volumen,
+    this.fleteHasta = '',
+    this.flete,
   });
 
   /// "CONS-0001"; vacío si es una guía sola.
@@ -204,6 +216,10 @@ class FilaHoja {
   final double? peso;
   final double? volumen;
 
+  /// Hasta dónde lo lleva el transporte y cuánto cuesta (null: sin tarifa).
+  final String fleteHasta;
+  final double? flete;
+
   String get medidas => textoMedidas(bultos, peso, volumen);
 
   factory FilaHoja.fromJson(Map<String, dynamic> json) => FilaHoja(
@@ -215,6 +231,8 @@ class FilaHoja {
     bultos: (json['bultos'] as num?)?.toInt(),
     peso: (json['peso'] as num?)?.toDouble(),
     volumen: (json['volumen'] as num?)?.toDouble(),
+    fleteHasta: json['flete_hasta'] as String? ?? '',
+    flete: (json['flete'] as num?)?.toDouble(),
   );
 
   static List<FilaHoja> lista(dynamic json) => [
@@ -223,23 +241,24 @@ class FilaHoja {
   ];
 }
 
-/// `volumen` es null si ninguna lo trae.
-({int guias, int bultos, double peso, double? volumen}) totalesDe(
-  Iterable<FilaHoja> filas,
-) {
+/// `volumen` y `flete` son null si ninguna los trae.
+({int guias, int bultos, double peso, double? volumen, double? flete})
+totalesDe(Iterable<FilaHoja> filas) {
   var guias = 0, bultos = 0;
-  var peso = 0.0, volumen = 0.0;
+  var peso = 0.0, volumen = 0.0, flete = 0.0;
   for (final f in filas) {
     guias += f.guias.length;
     bultos += f.bultos ?? 0;
     peso += f.peso ?? 0;
     volumen += f.volumen ?? 0;
+    flete += f.flete ?? 0;
   }
   return (
     guias: guias,
     bultos: bultos,
     peso: (peso * 100).round() / 100,
     volumen: volumen == 0 ? null : (volumen * 1000).round() / 1000,
+    flete: flete == 0 ? null : (flete * 100).round() / 100,
   );
 }
 

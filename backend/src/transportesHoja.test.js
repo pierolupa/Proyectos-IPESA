@@ -27,6 +27,19 @@ describe('pestaña Transportes', () => {
     expect(await repo.listarTransportes()).toEqual([]);
   });
 
+  it('lee el tarifario y los kilos por m³; sin la pestaña, sin rutas', async () => {
+    mockValores.get.mockResolvedValueOnce({ data: { values: [
+      ['Transporte', 'Origen', 'Destino', 'Tarifa por kg'], ['Uno', 'LIMA', 'Ica', 2],
+    ] } });
+    expect(await repo.listarFletes()).toEqual([expect.objectContaining({ destino: 'Ica', tramos: [{ porKg: 2 }] })]);
+    mockValores.get.mockRejectedValueOnce(new Error('Unable to parse range: Fletes'));
+    expect(await repo.listarFletes()).toEqual([]);
+    mockValores.get.mockResolvedValueOnce({ data: { values: [['Uno', 250], ['Dos']] } });
+    expect(await repo.listarTarifasTransporte()).toEqual([
+      { nombre: 'Uno', terrestre: 250, aereo: null }, { nombre: 'Dos', terrestre: null, aereo: null },
+    ]);
+  });
+
   it('queda creada, para llenarla a mano, al agregar la columna a la hoja de guías', async () => {
     mockValores.batchUpdate.mockReset().mockResolvedValue({});
     const { COLUMNS } = require('./columns');

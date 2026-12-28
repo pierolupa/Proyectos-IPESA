@@ -20,6 +20,7 @@ const {
   bultosDe, pesoDe, volumenDe, claveGuia,
 } = require('./despachos');
 const { FORMATO_GUIA } = require('./lecturaTraslado');
+const { fleteDe } = require('./fletes');
 
 const texto = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const clave = (v) => texto(v).normalize('NFD').replace(/[\u0300-\u036f.]/g, '').toUpperCase();
@@ -51,7 +52,8 @@ const recortar = (v, max = 300) => texto(v).slice(0, max);
 /**
  * Lo que manda la app de una guía → el traslado para guardar, o { error }.
  * En un consolidado, los bultos, el peso y el volumen son los de todo el lote.
- * El volumen es opcional.
+ * El volumen es opcional, y también el flete (hasta dónde lo lleva el
+ * transporte y cuánto cuesta): lo calcula la app con el tarifario.
  */
 function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
   const numero = String(datos?.numeroGuia ?? '').replace(/\s/g, '').toUpperCase();
@@ -80,6 +82,8 @@ function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
       bultos,
       peso,
       volumen: enConsolidado ? null : volumenDe(datos.volumen),
+      ...fleteDe(datos.flete),
+      ...(enConsolidado && { flete: null }),
       transporte,
       almacen,
       lat: geo.lat,

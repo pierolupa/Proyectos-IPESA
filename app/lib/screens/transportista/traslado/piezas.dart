@@ -102,6 +102,7 @@ class BotonAbajo extends StatelessWidget {
     required this.onPressed,
     this.ocupado = false,
     this.nota,
+    this.encima,
   });
 
   final String texto;
@@ -109,6 +110,7 @@ class BotonAbajo extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool ocupado;
   final String? nota;
+  final Widget? encima;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -118,6 +120,7 @@ class BotonAbajo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?encima,
           if (nota case final n?)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),

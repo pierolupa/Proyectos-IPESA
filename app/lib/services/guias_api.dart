@@ -11,6 +11,7 @@ import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
 import '../models/tipo_entrega.dart';
+import '../models/flete.dart';
 import '../models/traslado.dart';
 
 /// URL base del backend (ver ../../backend/README.md). Desplegado en
@@ -763,6 +764,19 @@ class GuiasApi {
     return [
       for (final t in _decodeBody(res)['transportes'] as List<dynamic>) '$t',
     ];
+  }
+
+  /// Las tarifas de ese transporte (vacío si no está en el tarifario).
+  Future<Tarifario> tarifario(String transporte) async {
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$apiBaseUrl/fletes?transporte=${Uri.encodeQueryComponent(transporte)}',
+          ),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) _lanzarError(res);
+    return Tarifario.fromJson(_decodeBody(res));
   }
 
   Future<http.Response> _enviar(String ruta, Map<String, dynamic> datos) async {

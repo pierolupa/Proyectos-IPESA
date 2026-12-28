@@ -38,6 +38,7 @@ const tercero = require('./tercero');
 const kilometraje = require('./kilometraje');
 const transporteCarga = require('./transporteCarga');
 const hojaDespacho = require('./hojaDespacho');
+const { tarifarioDe, fleteDe } = require('./fletes');
 const { leerTraslado } = require('./lecturaTraslado');
 const avisos = require('./avisos');
 
@@ -309,6 +310,11 @@ async function transportistasActivos() {
 function sinCamposInternos(guia) {
   const { _row, _fila, _archivo, ...resto } = guia;
   return resto;
+}
+
+/** Lo que cuesta el flete solo lo ve el almacén, en su hoja de despacho; Rastrear lo ven todos. */
+function sinFlete({ flete, ...despacho }) {
+  return despacho;
 }
 
 /**
@@ -936,7 +942,7 @@ app.get('/despachos', async (req, res, next) => {
       const enApp = fuente.todos ? [] : await numerosEnApp();
       todos.push(...despachosNuevos(despachos, enApp, desde, hasta, { todos: fuente.todos }));
     }
-    res.json(sinRepetirTraslados(todos).sort((a, b) => b.fecha.localeCompare(a.fecha)));
+    res.json(sinRepetirTraslados(todos).map(sinFlete).sort((a, b) => b.fecha.localeCompare(a.fecha)));
   } catch (err) {
     next(err);
   }
@@ -1884,7 +1890,7 @@ app.get('/guias/:numeroGuia/historia', async (req, res, next) => {
         .map(sinCamposInternos),
       despachos: sinRepetirTraslados(
         despachos.filter((d) => claveGuia(d.numero_guia) === clave),
-      ),
+      ).map(sinFlete),
     });
   } catch (err) {
     next(err);
@@ -1930,7 +1936,7 @@ function soloAlmaceneros(req, res, next) {
   res.status(403).json({ error: 'Solo un almacenero puede hacer esto.' });
 }
 
-// ── Traslado proveedor (ver transporteCarga.js y hojaDespacho.js) ──────
+// ── Traslado proveedor (ver transporteCarga.js, hojaDespacho.js y fletes.js) ──
 const inicioDelDia = (dia) => Date.parse(`${dia}T00:00:00-05:00`);
 const deAlmacen = (lista, almacen) => (lista || []).filter((d) => mismoNombre(d.almacen, almacen));
 
@@ -1957,6 +1963,17 @@ app.post('/ocr/leer-traslado', soloAlmaceneros, async (req, res) => {
   }
 });
 
+// Las tarifas de un transporte (pestaña "Fletes"): con ellas la app calcula
+// el flete. Sin tarifas, `rutas` viene vacío.
+app.get('/fletes', soloAlmaceneros, async (req, res, next) => {
+  try {
+    const [fletes, transportes] = await Promise.all([repo.listarFletes(), repo.listarTarifasTransporte()]);
+    res.json(tarifarioDe(String(req.query.transporte ?? ''), fletes, transportes));
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.get('/transportes', soloAlmaceneros, async (req, res, next) => {
   try {
     res.json({ transportes: await repo.listarTransportes() });
@@ -1970,7 +1987,7 @@ const REESCANEO_MS = 90 * DIA_MS;
 
 // El almacén despacha varias guías con un transporte: quedan en la pestaña
 // "Traslados", una fila por guía, en la hoja de despacho `hoja` (su id): si no
-// existe se crea; si existe, se le agregan. Con `consolidado` ({ id, bultos, peso, volumen })
+// existe se crea; si existe, se le agregan. Con `consolidado` ({ id, bultos, peso, volumen, flete })
 // van todas juntas, con un solo peso. Cada foto trae su código (`escaneo`): si
 // la app repite el pedido porque no le llegó la respuesta, no se guarda dos
 // veces. Si alguna estaba pendiente a nombre de ese almacén, además se cierra
@@ -1993,6 +2010,7 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       bultos: bultosDe(consolidado.bultos),
       peso: pesoDe(consolidado.peso),
       volumen: volumenDe(consolidado.volumen),
+      flete: fleteDe(consolidado.flete).flete,
     };
     if (lote && (lote.bultos === null || lote.peso === null || !transporteCarga.ESCANEO.test(lote.id))) {
       return res.status(400).json({ error: 'Escribe los bultos y el peso de todo el consolidado.' });

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../models/flete.dart';
 import '../../../models/traslado.dart';
 import 'piezas.dart';
 
@@ -35,6 +36,9 @@ class FotoTraslado {
   final peso = TextEditingController();
   final volumen = TextEditingController();
 
+  /// La ruta que se eligió a mano para esta guía.
+  RutaElegida? ruta;
+
   /// Lo que respondió el servidor si no se pudo despachar.
   String? error;
 
@@ -58,6 +62,7 @@ class FotoTraslado {
     bultos.clear();
     peso.clear();
     volumen.clear();
+    ruta = null;
     reiniciar();
   }
 

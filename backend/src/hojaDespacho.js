@@ -13,10 +13,11 @@ const {
 const COLUMNAS_CONSOLIDADO = Object.freeze([
   'Código', 'Fecha', 'Hora', 'Guías', 'Cliente', 'RUC', 'Partida', 'Destino', 'Pedidos',
   'Entregas', 'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Id', 'Volumen (m3)',
+  'Flete desde', 'Flete hasta', 'Flete (S/)',
 ]);
 const COLUMNAS_HOJA = Object.freeze([
   'Código', 'Fecha', 'Hora', 'Transporte', 'Almacén', 'Guías', 'Cant. guías', 'Bultos', 'Peso (kg)',
-  'Estado', 'Id', 'Volumen (m3)',
+  'Estado', 'Id', 'Volumen (m3)', 'Flete (S/)',
 ]);
 const COL_ESTADO_HOJA = COLUMNAS_HOJA.indexOf('Estado');
 
@@ -40,13 +41,14 @@ function codigoDeFila(filas, i, prefijo) {
 }
 
 /** La fila de un consolidado (el código se pone después). */
-function filaDeConsolidado({ id, bultos, peso, volumen }, traslados) {
+function filaDeConsolidado({ id, bultos, peso, volumen, flete }, traslados) {
   const [t] = traslados;
   const { dia, hora } = partesPeru(t.fecha);
   return [
     '', dia, hora, unir(traslados.map((x) => x.numero_guia)), t.cliente, t.ruc, t.partida, t.destino,
     unir(traslados.map((x) => x.numero_pedido)), unir(traslados.map((x) => x.numero_entrega)),
     bultos, peso, t.transporte, t.almacen, id, volumen,
+    t.flete_desde || '', t.flete_hasta || '', flete,
   ];
 }
 
@@ -56,6 +58,7 @@ const leerConsolidado = (f) => ({
   bultos: numeroONulo(f[10]),
   peso: numeroONulo(f[11]),
   volumen: numeroONulo(f[COLUMNAS_CONSOLIDADO.indexOf('Volumen (m3)')]),
+  flete: numeroONulo(f[COLUMNAS_CONSOLIDADO.indexOf('Flete (S/)')]),
 });
 
 /**
@@ -67,7 +70,7 @@ function filaDeHoja({ id, fecha, transporte, almacen }, filas = []) {
   const t = totales(filas);
   return [
     '', dia, hora, transporte, almacen, unir(filas.map((f) => (f.codigo ? `${f.codigo}: ${f.texto}` : f.texto))),
-    t.guias, t.bultos, t.peso, '', id, t.volumen || '',
+    t.guias, t.bultos, t.peso, '', id, t.volumen || '', t.flete || '',
   ];
 }
 
@@ -97,7 +100,7 @@ const normal = (t) => texto(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 
 /**
  * Los traslados como filas de la hoja: una por guía y una sola por
- * consolidado (su peso, sus bultos y su volumen son los del lote), en orden de escaneo.
+ * consolidado (sus medidas y su flete son los del lote), en orden de escaneo.
  */
 function filasDeHoja(traslados) {
   const grupos = new Map();
@@ -121,6 +124,9 @@ function filasDeHoja(traslados) {
       bultos: t.bultos,
       peso: t.peso,
       volumen: t.volumen ?? null,
+      flete_desde: t.flete_desde || '',
+      flete_hasta: t.flete_hasta || '',
+      flete: t.flete ?? null,
     };
   });
 }
@@ -132,6 +138,7 @@ function totales(filas) {
     bultos: suma('bultos'),
     peso: Math.round(suma('peso') * 100) / 100,
     volumen: Math.round(suma('volumen') * 1000) / 1000,
+    flete: Math.round(suma('flete') * 100) / 100,
   };
 }
 
@@ -150,7 +157,7 @@ function hojaConFilas({ id, codigo, fecha, dia, transporte, almacen }, traslados
 }
 
 /**
- * A cada traslado, lo de su consolidado (peso, bultos y volumen del lote y cuántas
+ * A cada traslado, lo de su consolidado (peso, bultos, volumen y flete del lote y cuántas
  * guías lleva). Los de una hoja anulada no salieron: se quitan.
  */
 function completarTraslados(traslados, consolidados, hojas) {
@@ -164,6 +171,7 @@ function completarTraslados(traslados, consolidados, hojas) {
       bultos: lote?.bultos ?? null,
       peso: lote?.peso ?? null,
       volumen: lote?.volumen ?? null,
+      flete: lote?.flete ?? null,
       guias_lote: lote?.guias.length ?? null,
     };
   });

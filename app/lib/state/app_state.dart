@@ -12,6 +12,7 @@ import '../models/guia.dart';
 import '../models/kilometraje.dart';
 import '../models/rol_usuario.dart';
 import '../models/sucursal.dart';
+import '../models/flete.dart';
 import '../models/traslado.dart';
 import '../models/tipo_entrega.dart';
 import '../services/guias_api.dart';
@@ -1068,6 +1069,8 @@ class AppState extends ChangeNotifier {
 
   /// Los transportes de carga entre los que elige el almacenero.
   Future<List<String>> transportesDeCarga() => _api.transportesDeCarga();
+
+  Future<Tarifario> tarifario(String transporte) => _api.tarifario(transporte);
 
   Future<LecturaTraslado> leerTraslado(Uint8List fotoBytes) =>
       _api.leerTraslado(fotoBytes);

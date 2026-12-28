@@ -59,6 +59,28 @@ describe('despacho con transporte de carga', () => {
     expect(repo.actualizarGuias).not.toHaveBeenCalled();
   });
 
+  it('con el flete: hasta dónde lo lleva y cuánto cuesta; en Rastrear no sale el monto', async () => {
+    const flete = { desde: 'Piura', hasta: 'Lima', monto: 36 };
+    await despachar({ transporte: 'Cargo Demo SAC', guias: [datos('T001-1', { flete }), datos('T001-2')] });
+    const [[[una, otra]]] = repo.crearTraslados.mock.calls;
+    expect(una).toMatchObject({ flete_desde: 'Piura', flete_hasta: 'Lima', flete: 36, destino: 'Arequipa' });
+    expect(otra).toMatchObject({ flete_desde: '', flete_hasta: '', flete: null });
+    repo.crearConsolidado.mockResolvedValue('CONS-0001');
+    await despachar({
+      transporte: 'Cargo Demo SAC', guias: [datos('T001-3', { flete })],
+      consolidado: { id: 'lote-0001', bultos: 5, peso: 48, flete: { ...flete, monto: 90 } },
+    });
+    const [[lote, [suya]]] = repo.crearConsolidado.mock.calls;
+    expect(lote.flete).toBe(90);
+    expect(suya).toMatchObject({ flete_hasta: 'Lima', flete: null });
+
+    repo.listarDespachos.mockImplementation(async ({ fuente }) => (fuente === 'traslado'
+      ? [traslado({ flete: 36, flete_hasta: 'Lima' })] : []));
+    const { body } = await supertest(app).get('/despachos?desde=2026-01-01T00:00:00Z').set(...cabecera(chofer));
+    expect(body[0].flete_hasta).toBe('Lima');
+    expect(body[0]).not.toHaveProperty('flete');
+  });
+
   it('individual sin peso o bultos: no se guarda esa', async () => {
     const res = await despachar({
       transporte: 'Cargo Demo SAC',
@@ -75,7 +97,7 @@ describe('despacho con transporte de carga', () => {
 
   it('consolidado: un solo peso para todas y un código', async () => {
     repo.crearConsolidado.mockResolvedValue('CONS-0001');
-    const lote = { id: 'lote-0001', bultos: 5, peso: 48, volumen: 1.25 };
+    const lote = { id: 'lote-0001', bultos: 5, peso: 48, volumen: 1.25, flete: null };
     const guias = ['T001-1', 'T001-2', 'T001-3'].map((n) => datos(n, { peso: undefined, bultos: undefined }));
     const res = await despachar({ transporte: 'Cargo Demo SAC', consolidado: lote, guias });
     expect(res.body.codigo).toBe('CONS-0001');

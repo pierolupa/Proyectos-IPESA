@@ -174,6 +174,7 @@ List<PasoGuia> pasosDeGuia(
               (d.etiquetaPeso, d.pesoTexto),
               (d.etiquetaVolumen, d.volumenTexto),
               ('Destino', d.destino),
+              ('Lo lleva hasta', d.loLlevaHasta),
             ],
             ('Registrada en', d.hoja),
           ],

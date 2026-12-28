@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/despacho.dart';
+import '../../../models/flete.dart';
 import '../../../models/hoja_impresa.dart';
 import '../../../models/traslado.dart';
 import '../../../services/guias_api.dart';
@@ -10,6 +11,7 @@ import '../../../services/imprimir.dart';
 import '../../../state/app_state.dart';
 import '../../../theme.dart';
 import '../../../widgets/barra_ipesa.dart';
+import 'flete_traslado.dart';
 import 'nueva_hoja_screen.dart';
 import 'piezas.dart';
 
@@ -90,6 +92,30 @@ class _HojaDespachoScreenState extends State<HojaDespachoScreen> {
     }
   }
 
+  /// Los bultos, el peso y el volumen y, si lo tiene, el flete.
+  Widget _medidas(FilaHoja f) => Column(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Text(
+        f.medidas,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: Ipesa.texto,
+        ),
+      ),
+      if (f.flete != null || f.fleteHasta.isNotEmpty)
+        Text(
+          f.flete == null ? 'Sin tarifa' : soles(f.flete!),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: f.flete == null ? colorAviso : Ipesa.texto,
+          ),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = totalesDe(_hoja.filas);
@@ -136,15 +162,9 @@ class _HojaDespachoScreenState extends State<HojaDespachoScreen> {
                     detalle: [
                       if (f.codigo.isNotEmpty) f.codigo,
                       if (f.cliente.isNotEmpty) f.cliente,
+                      if (f.fleteHasta.isNotEmpty) 'hasta ${f.fleteHasta}',
                     ].join(' · '),
-                    fin: Text(
-                      f.medidas,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Ipesa.texto,
-                      ),
-                    ),
+                    fin: _medidas(f),
                   ),
                 const SizedBox(height: 12),
                 Row(
@@ -160,8 +180,21 @@ class _HojaDespachoScreenState extends State<HojaDespachoScreen> {
                     ),
                   ],
                 ),
+                if (t.flete case final total?) ...[
+                  const SizedBox(height: 14),
+                  TotalFlete(total),
+                ],
               ],
             ),
+            if (t.flete != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(
+                  'El flete solo se ve en la app: no sale en la hoja que '
+                  'firma el transporte.',
+                  style: TextStyle(fontSize: 14, color: Ipesa.textoSuave),
+                ),
+              ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: _anulando ? null : _anular,

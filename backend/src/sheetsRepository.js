@@ -120,6 +120,7 @@ const {
   leerHoja,
   completarTraslados,
 } = require('./hojaDespacho');
+const { COLUMNAS_TRANSPORTE, leerFletes, leerTransportes } = require('./fletes');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
 const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
@@ -962,8 +963,33 @@ const TRANSPORTES_PESTANA = 'Transportes';
 const TRANSPORTES_ID = 20261224;
 
 const pestanaTransportes = (sheets, spreadsheetId) => idDePestanaPropia(sheets, spreadsheetId, {
-  titulo: TRANSPORTES_PESTANA, id: TRANSPORTES_ID, columnas: ['nombre'],
+  titulo: TRANSPORTES_PESTANA, id: TRANSPORTES_ID, columnas: COLUMNAS_TRANSPORTE,
 });
+
+/** Las filas de una pestaña que se llena a mano; ninguna si no existe. */
+async function filasAMano(rango) {
+  const sheets = await getSheetsClient();
+  try {
+    return (await sheets.spreadsheets.values.get({
+      spreadsheetId: requireSheetId(), range: rango, valueRenderOption: 'UNFORMATTED_VALUE',
+    })).data.values || [];
+  } catch (err) {
+    if (esSinPestana(err)) return [];
+    throw err;
+  }
+}
+
+// Pestaña "Fletes": el tarifario, que se edita a mano (ver fletes.js).
+const FLETES_PESTANA = 'Fletes';
+
+/** Las rutas de todos los transportes, con sus tarifas. */
+async function listarFletes() {
+  const filas = await filasAMano(`'${FLETES_PESTANA}'!A1:AZ`);
+  return filas.length === 0 ? [] : leerFletes(filas);
+}
+
+/** Cuántos kilos cobra cada transporte por 1 m³. */
+const listarTarifasTransporte = async () => leerTransportes(await filasAMano(`'${TRANSPORTES_PESTANA}'!A2:C`));
 
 /** Los nombres de los transportes, en el orden de la hoja y sin repetir. */
 async function listarTransportes() {
@@ -1765,6 +1791,8 @@ module.exports = {
   listarDespachos,
   crearTraslados,
   crearConsolidado,
+  listarFletes,
+  listarTarifasTransporte,
   listarHojasDespacho,
   crearHojaDespacho,
   actualizarHojaDespacho,

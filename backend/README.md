@@ -140,6 +140,17 @@ tercero no se les pide. Ver `src/kilometraje.js`.
 **Pestaña "Transportes"** (la crea el servidor): los transportes que eligen
 los almaceneros en "Traslado proveedor", un nombre por fila en la columna
 `nombre`. Se edita a mano; desde la app no se agregan.
+Las otras dos columnas dicen cuántos kilos cobra cada uno por 1 m³ (terrestre
+y aéreo): vacías, el volumen no cuenta para el flete.
+
+**Pestaña "Fletes"**: el tarifario, una fila por ruta de cada transporte. Se
+edita a mano y la app usa los precios nuevos la próxima vez que se escanea.
+Cómo cobra cada uno sale de las columnas de precio que tenga llenas (ver
+`src/fletes.js`). Con la partida y la llegada de la guía la app busca la ruta;
+si el transporte no llega a esa ciudad, el almacenero elige hasta dónde lo
+lleva. Lo que se guarda en `Flete desde`, `Flete hasta` y `Flete (S/)` no
+cambia si después cambian los precios. El monto solo lo ve el almacén: no sale
+en Rastrear ni en la hoja impresa.
 
 **Pestañas "Traslados", "Consolidados" y "Despachos"** (las crea el servidor
 la primera vez): lo que los almacenes mandan con esos transportes. Van aparte

@@ -58,9 +58,10 @@ const COLUMNAS_TRASLADO = Object.freeze([
   'Fecha', 'Hora', 'Guía', 'Cliente', 'RUC', 'Partida', 'Destino', 'Pedido', 'Entrega',
   'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Hoja', 'Consolidado', 'Sucursal IPESA', 'Reescaneo',
   'Latitud', 'Longitud', 'Escaneo', 'Volumen (m3)',
+  'Flete desde', 'Flete hasta', 'Flete (S/)',
 ]);
 
-/** Lo que va en bultos, peso y volumen de una guía de un consolidado (el total está en "Consolidados"). */
+/** Lo que va en bultos, peso, volumen y flete de una guía de un consolidado (el total está en "Consolidados"). */
 const EN_CONSOLIDADO = 'Conso';
 
 const fuenteDespachos = (id) => FUENTES_DESPACHOS.find((f) => f.id === id) || FUENTES_DESPACHOS[0];
@@ -115,6 +116,9 @@ function columnasTraslados(encabezado) {
     bultos: buscar('bultos'),
     peso: buscar('peso'),
     volumen: buscar('volumen'),
+    fleteDesde: buscar('flete desde'),
+    fleteHasta: buscar('flete hasta'),
+    flete: buscar('flete (s/)'),
     destino: buscar('destino'),
     almacen: buscar('almacen'),
     consolidado: buscar('consolidado'),
@@ -232,6 +236,9 @@ function filasADespachos(filas, cols, origen = 'ate') {
         bultos: cols.bultos >= 0 ? medida(f[cols.bultos]) : null,
         peso: cols.peso >= 0 ? medida(f[cols.peso]) : null,
         volumen: cols.volumen >= 0 ? volumenDe(f[cols.volumen]) : null,
+        flete_desde: cols.fleteDesde >= 0 ? textoDe(f[cols.fleteDesde]) : '',
+        flete_hasta: cols.fleteHasta >= 0 ? textoDe(f[cols.fleteHasta]) : '',
+        flete: cols.flete >= 0 ? medida(f[cols.flete]) : null,
         destino: cols.destino >= 0 ? textoDe(f[cols.destino]) : '',
         almacen: cols.almacen >= 0 ? textoDe(f[cols.almacen]) : '',
         consolidado: cols.consolidado >= 0 ? textoDe(f[cols.consolidado]) : '',
@@ -272,6 +279,7 @@ function filaDeTraslado(t) {
     t.numero_entrega, t.consolidado ? EN_CONSOLIDADO : t.bultos, t.consolidado ? EN_CONSOLIDADO : t.peso,
     t.transporte, t.almacen, t.hoja, t.consolidado || '', sucursalIpesa(t.cliente, t.destino),
     t.reescaneo || '', t.lat, t.lng, t.escaneo, t.consolidado ? EN_CONSOLIDADO : t.volumen,
+    t.flete_desde || '', t.flete_hasta || '', t.consolidado ? EN_CONSOLIDADO : t.flete,
   ];
 }
 
