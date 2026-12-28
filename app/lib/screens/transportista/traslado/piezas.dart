@@ -196,7 +196,8 @@ class CamposMedidas extends StatelessWidget {
         onChanged: (_) => onCambio(),
         style: const TextStyle(fontSize: 16),
         decoration: InputDecoration(
-          labelText: etiqueta,
+          // En pantallas angostas se achica en vez de cortarse ("Peso …").
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text(etiqueta)),
           floatingLabelBehavior: FloatingLabelBehavior.always,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(

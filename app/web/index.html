@@ -105,6 +105,47 @@
       if (inicio) inicio.remove();
     }, 30000);
   </script>
+  <script>
+    // Pantalla cortada: si se sale de la app con el teclado abierto, Flutter
+    // puede tomar el alto recortado por el teclado como si fuera el de toda
+    // la pantalla, y al volver queda una franja vacía abajo. Aquí se compara
+    // lo que ocupa la app con lo que se ve y, si quedó más chica, se cierra
+    // el campo y se le avisa que mida de nuevo.
+    (function () {
+      var visor = window.visualViewport;
+      if (!visor) return;
+      var espera, intentos = 0;
+
+      function editando() {
+        var a = document.activeElement;
+        return a && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a : null;
+      }
+      function medir() { visor.dispatchEvent(new Event('resize')); }
+      function revisar() {
+        var vista = document.querySelector('flutter-view');
+        var alto = Math.min(visor.height, document.documentElement.clientHeight);
+        if (!vista || vista.clientHeight >= alto - 2) { intentos = 0; return; }
+        if (++intentos > 5) return;
+        var campo = editando();
+        if (campo) campo.blur();
+        setTimeout(medir, 60);
+      }
+      function luego() { clearTimeout(espera); espera = setTimeout(revisar, 250); }
+      function alVolver() {
+        if (document.visibilityState !== 'visible') return;
+        intentos = 0;
+        if (!editando()) medir();
+        luego();
+        setTimeout(revisar, 1000);
+      }
+
+      visor.addEventListener('resize', luego);
+      document.addEventListener('visibilitychange', alVolver);
+      window.addEventListener('pageshow', alVolver);
+      document.addEventListener('focusout', luego);
+      document.addEventListener('pointerup', function () { intentos = 0; luego(); }, true);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
