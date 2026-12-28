@@ -121,6 +121,7 @@ const {
   completarTraslados,
 } = require('./hojaDespacho');
 const { COLUMNAS_TRANSPORTE, leerFletes, leerTransportes } = require('./fletes');
+const { cargarTarifarioInicial } = require('./tarifarioInicial');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
 const normalizar = (texto) => String(texto ?? '').trim().toLowerCase();
@@ -435,6 +436,9 @@ function ordenarHoja(encabezados, filasLeidas) {
 async function leerGuiasDeHoja() {
   const sheets = await getSheetsClient();
   const spreadsheetId = requireSheetId();
+  await cargarTarifarioInicial(sheets, spreadsheetId, {
+    celda: celdaNueva, ponerColumnas: () => pestanaTransportes(sheets, spreadsheetId),
+  }).catch((err) => console.error('No se pudo cargar el tarifario:', err.message));
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId,
     range: `${SHEET_NAME}!A1:${ULTIMA_COLUMNA}`,
