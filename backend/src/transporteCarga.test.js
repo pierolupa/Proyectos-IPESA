@@ -43,14 +43,14 @@ beforeEach(() => {
 
 describe('despacho con transporte de carga', () => {
   it('individual: quedan en Traslados con sus bultos y su peso, no en la hoja de guías', async () => {
-    const res = await despachar({ transporte: 'cargo demo sac', guias: [datos('T001-1'), datos('t001 - 2', { peso: '0,3' })] });
+    const res = await despachar({ transporte: 'cargo demo sac', guias: [datos('T001-1'), datos('t001 - 2', { peso: '0,3', volumen: '0,5' })] });
     expect(res.status).toBe(200);
     const [[nuevos]] = repo.crearTraslados.mock.calls;
     expect(nuevos[0]).toMatchObject({
       numero_guia: 'T001-1', transporte: 'Cargo Demo S.A.C.', hoja: 'DESP-0001', bultos: 2, peso: 25, reescaneo: '',
       almacen: 'Almacen Chiclayo', cliente: 'Cliente Demo SAC', destino: 'Arequipa', lat: -6.77,
     });
-    expect(nuevos[1]).toMatchObject({ numero_guia: 'T001-2', peso: 0.3 });
+    expect(nuevos[1]).toMatchObject({ numero_guia: 'T001-2', peso: 0.3, volumen: 0.5 });
     expect(res.body).toEqual({
       hoja: null, codigo: null, cerradas: [],
       resultados: [{ numero_guia: 'T001-1' }, { numero_guia: 'T001-2' }],
@@ -75,7 +75,7 @@ describe('despacho con transporte de carga', () => {
 
   it('consolidado: un solo peso para todas y un código', async () => {
     repo.crearConsolidado.mockResolvedValue('CONS-0001');
-    const lote = { id: 'lote-0001', bultos: 5, peso: 48 };
+    const lote = { id: 'lote-0001', bultos: 5, peso: 48, volumen: 1.25 };
     const guias = ['T001-1', 'T001-2', 'T001-3'].map((n) => datos(n, { peso: undefined, bultos: undefined }));
     const res = await despachar({ transporte: 'Cargo Demo SAC', consolidado: lote, guias });
     expect(res.body.codigo).toBe('CONS-0001');

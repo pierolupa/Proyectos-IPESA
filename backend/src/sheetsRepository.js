@@ -851,8 +851,30 @@ function filaDeKilometraje(r) {
   ];
 }
 
+const conEncabezados = new Set(); // pestañas ya revisadas
+
+/**
+ * A una pestaña que se creó antes de que hubiera una columna nueva (siempre
+ * van al final) le escribe el encabezado que le falta.
+ */
+async function completarEncabezados(sheets, spreadsheetId, sheetId, { titulo, columnas }) {
+  if (conEncabezados.has(titulo)) return;
+  const { data } = await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${titulo}'!A1:1` });
+  const desde = data.values?.[0]?.length ?? 0;
+  if (desde > 0 && desde < columnas.length) {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: columnas.slice(desde).map((nombre, i) => escribirCelda(sheetId, 0, desde + i, nombre)),
+      },
+    });
+  }
+  conEncabezados.add(titulo);
+}
+
 /** El id de una pestaña del servidor; si no existe, la crea. */
-async function idDePestanaPropia(sheets, spreadsheetId, { titulo, id: idNuevo, columnas }) {
+async function idDePestanaPropia(sheets, spreadsheetId, pestana) {
+  const { titulo, id: idNuevo, columnas } = pestana;
   const buscar = async () => {
     const res = await sheets.spreadsheets.get({
       spreadsheetId,
@@ -862,7 +884,11 @@ async function idDePestanaPropia(sheets, spreadsheetId, { titulo, id: idNuevo, c
       ?.properties.sheetId;
   };
   const existente = await buscar();
-  if (existente !== undefined) return existente;
+  if (existente !== undefined) {
+    // Que falte un título no impide guardar.
+    await completarEncabezados(sheets, spreadsheetId, existente, pestana).catch(console.error);
+    return existente;
+  }
   try {
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId,
@@ -1653,7 +1679,7 @@ async function registrarConCodigo(registro, id, fila, cambios) {
   const spreadsheetId = requireSheetId();
   const buscar = async () => {
     const filas = await filasDeRegistro(registro, { fresco: true });
-    return { filas, i: filas.findIndex((f) => String(f[registro.columnas.length - 1] ?? '') === id) };
+    return { filas, i: filas.findIndex((f) => String(f[registro.columnas.indexOf('Id')] ?? '') === id) };
   };
   let { filas, i } = await buscar();
   if (i >= 0 && filas[i][0]) return filas[i][0];
@@ -1712,7 +1738,8 @@ async function escribirEnHoja(codigo, celdas) {
 const actualizarHojaDespacho = (hoja, filas) => escribirEnHoja(
   hoja.codigo,
   // Ni el código, ni el estado, ni el id.
-  filaDeHoja(hoja, filas).slice(0, COL_ESTADO_HOJA).map((valor, columna) => [columna, valor]).slice(1),
+  filaDeHoja(hoja, filas).map((valor, columna) => [columna, valor])
+    .filter(([columna]) => columna > 0 && !['Estado', 'Id'].includes(COLUMNAS_HOJA[columna])),
 );
 
 /** Marca una hoja como anulada: sus guías dejan de contar como despachadas. */

@@ -41,7 +41,8 @@ class _VerFotoScreenState extends State<VerFotoScreen> {
     final n = widget.fotos.length;
     for (var paso = 1; paso < n; paso++) {
       final j = (_i + paso) % n;
-      if (widget.fotos[j].falta != null) return j;
+      final f = widget.fotos[j];
+      if (f.falta != null || f.volumenPorVer) return j;
     }
     return null;
   }
@@ -174,7 +175,7 @@ class _VerFotoScreenState extends State<VerFotoScreen> {
                   children: [
                     if (widget.conMedidas && f.leida) ...[
                       Text(
-                        falta == null
+                        falta == null && !f.volumenPorVer
                             ? 'Revisa que coincidan con la foto.'
                             : 'Mira la foto y escribe lo que falta.',
                         style: const TextStyle(
@@ -187,6 +188,8 @@ class _VerFotoScreenState extends State<VerFotoScreen> {
                         key: ValueKey(f.id),
                         bultos: f.bultos,
                         peso: f.peso,
+                        volumen: f.volumen,
+                        volumenPorVer: f.volumenPorVer,
                         enfocar: true,
                         onCambio: () => setState(() => f.error = null),
                       ),

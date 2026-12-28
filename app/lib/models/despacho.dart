@@ -17,6 +17,18 @@ int? bultosEscritos(String texto) {
   return n != null && n == n.roundToDouble() && n <= 9999 ? n.toInt() : null;
 }
 
+/// El volumen en m³: "0.5", "1,2", "0.08 m3"; null si no es un número.
+double? volumenEscrito(String texto) {
+  final n = pesoEscrito(
+    texto
+        .trim()
+        .toLowerCase()
+        .replaceFirst(RegExp(r'\s*(m3|m³)$'), '')
+        .replaceFirst(',', '.'),
+  );
+  return n != null && n <= 999 ? n : null;
+}
+
 /// "0.3", "15": sin decimales de más.
 String numeroCorto(num n) => n == n.roundToDouble() ? '${n.toInt()}' : '$n';
 
@@ -28,10 +40,13 @@ String textoBultos(int? n) => switch (n) {
 
 String textoPeso(double? kg) => kg == null ? '' : '${numeroCorto(kg)} kg';
 
-/// "2 bultos · 15 kg".
-String textoMedidas(int? bultos, double? peso) => [
+String textoVolumen(double? m3) => m3 == null ? '' : '${numeroCorto(m3)} m³';
+
+/// "2 bultos · 15 kg · 0.5 m³".
+String textoMedidas(int? bultos, double? peso, [double? volumen]) => [
   textoBultos(bultos),
   textoPeso(peso),
+  textoVolumen(volumen),
 ].where((t) => t.isNotEmpty).join(' · ');
 
 String guiasTexto(int n) => n == 1 ? '1 guía' : '$n guías';
@@ -58,6 +73,7 @@ class Despacho {
     this.origen = 'ate',
     this.bultos,
     this.peso,
+    this.volumen,
     this.destino = '',
     this.almacenTraslado = '',
     this.consolidado = '',
@@ -86,6 +102,7 @@ class Despacho {
   /// los de todo el lote.
   final int? bultos;
   final double? peso;
+  final double? volumen;
 
   /// Solo en los traslados: el punto de llegada.
   final String destino;
@@ -101,10 +118,12 @@ class Despacho {
   /// La hoja de despacho en la que salió ("DESP-0001").
   final String hojaDespacho;
 
-  /// Los bultos y el peso son del lote entero si va en un consolidado.
+  /// Los bultos, el peso y el volumen son del lote entero si va en un consolidado.
   String get etiquetaBultos =>
       consolidado.isEmpty ? 'Bultos' : 'Bultos del lote';
   String get etiquetaPeso => consolidado.isEmpty ? 'Peso' : 'Peso del lote';
+  String get etiquetaVolumen =>
+      consolidado.isEmpty ? 'Volumen' : 'Volumen del lote';
 
   /// "CONS-0001 (3 guías)".
   String get consolidadoTexto => consolidado.isEmpty || guiasLote == null
@@ -116,10 +135,11 @@ class Despacho {
 
   String get bultosTexto => textoBultos(bultos);
   String get pesoTexto => textoPeso(peso);
+  String get volumenTexto => textoVolumen(volumen);
 
   /// "2 bultos · 15 kg" (lo que se tenga); de un consolidado, se dice que es
   /// el total del lote.
-  String get medidas => switch (textoMedidas(bultos, peso)) {
+  String get medidas => switch (textoMedidas(bultos, peso, volumen)) {
     '' => '',
     final m when consolidado.isNotEmpty => '$consolidado: $m',
     final m => m,
@@ -156,6 +176,7 @@ class Despacho {
     origen: json['origen'] as String? ?? 'ate',
     bultos: (json['bultos'] as num?)?.toInt(),
     peso: (json['peso'] as num?)?.toDouble(),
+    volumen: (json['volumen'] as num?)?.toDouble(),
     destino: json['destino'] as String? ?? '',
     almacenTraslado: json['almacen'] as String? ?? '',
     consolidado: json['consolidado'] as String? ?? '',

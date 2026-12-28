@@ -83,6 +83,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
   final _fotos = <FotoTraslado>[];
   final _bultos = TextEditingController();
   final _peso = TextEditingController();
+  final _volumen = TextEditingController();
   bool _abriendo = false;
   bool _enviando = false;
   int _leyendo = 0;
@@ -103,6 +104,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
     }
     _bultos.dispose();
     _peso.dispose();
+    _volumen.dispose();
     super.dispose();
   }
 
@@ -216,6 +218,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
     }
     if (leida.bultos case final b?) f.bultos.text = '$b';
     if (leida.peso case final p?) f.peso.text = numeroCorto(p);
+    if (leida.volumen case final v?) f.volumen.text = numeroCorto(v);
     terminar(EstadoFoto.leida);
   }
 
@@ -289,6 +292,9 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
               lng: lo,
               bultos: widget.consolidado ? null : bultosEscritos(f.bultos.text),
               peso: widget.consolidado ? null : pesoEscrito(f.peso.text),
+              volumen: widget.consolidado
+                  ? null
+                  : volumenEscrito(f.volumen.text),
             ),
         ],
         hoja: widget.hoja,
@@ -298,6 +304,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                 id: _lote ??= codigoUnico(),
                 bultos: bultosEscritos(_bultos.text)!,
                 peso: pesoEscrito(_peso.text)!,
+                volumen: volumenEscrito(_volumen.text),
               )
             : null,
       );
@@ -473,7 +480,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
     if (widget.consolidado) {
       final completo =
           _fotos.every(_buena) &&
-          faltaMedidas(_bultos.text, _peso.text) == null;
+          faltaMedidas(_bultos.text, _peso.text, _volumen.text) == null;
       return BotonAbajo(
         texto: _enviando ? 'Registrando…' : 'Registrar consolidado',
         icono: Icons.inventory_2_outlined,
@@ -594,16 +601,24 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                         CamposMedidas(
                           bultos: f.bultos,
                           peso: f.peso,
+                          volumen: f.volumen,
+                          volumenPorVer: f.volumenPorVer,
                           activos: !_enviando,
                           onCambio: () => setState(() => f.error = null),
                         ),
                         const SizedBox(height: 7),
                         _Estado(
                           f.error ??
-                              (falta == null
-                                  ? 'Lista para despachar'
-                                  : '$falta: toca la foto para verlo'),
-                          bien: f.error == null && falta == null,
+                              (falta != null
+                                  ? '$falta: toca la foto para verlo'
+                                  : f.volumenPorVer
+                                  ? 'Trae volumen (V) y no se lee bien: toca '
+                                        'la foto para verlo'
+                                  : 'Lista para despachar'),
+                          bien:
+                              f.error == null &&
+                              falta == null &&
+                              !f.volumenPorVer,
                         ),
                       ],
                     ],
@@ -642,13 +657,14 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
           CamposMedidas(
             bultos: _bultos,
             peso: _peso,
+            volumen: _volumen,
             activos: !_enviando,
             marcarFaltantes: false,
             onCambio: () => setState(() => _lote = null),
           ),
           const SizedBox(height: 10),
           const Text(
-            'Se escribe una sola vez, no por guía.',
+            'Se escribe una sola vez, no por guía. El volumen es opcional.',
             style: TextStyle(fontSize: 14, color: Ipesa.textoSuave),
           ),
         ],

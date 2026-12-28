@@ -172,6 +172,7 @@ List<PasoGuia> pasosDeGuia(
               ('Consolidado', d.consolidadoTexto),
               (d.etiquetaBultos, d.bultosTexto),
               (d.etiquetaPeso, d.pesoTexto),
+              (d.etiquetaVolumen, d.volumenTexto),
               ('Destino', d.destino),
             ],
             ('Registrada en', d.hoja),

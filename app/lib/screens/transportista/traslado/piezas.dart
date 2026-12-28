@@ -146,13 +146,16 @@ class BotonAbajo extends StatelessWidget {
   );
 }
 
-/// Bultos y peso. El que falta va marcado.
+/// Bultos, peso y volumen. El que falta va marcado; el volumen, solo si la
+/// guía lo trae y no se leyó.
 class CamposMedidas extends StatelessWidget {
   const CamposMedidas({
     super.key,
     required this.bultos,
     required this.peso,
+    required this.volumen,
     required this.onCambio,
+    this.volumenPorVer = false,
     this.marcarFaltantes = true,
     this.enfocar = false,
     this.activos = true,
@@ -160,6 +163,8 @@ class CamposMedidas extends StatelessWidget {
 
   final TextEditingController bultos;
   final TextEditingController peso;
+  final TextEditingController volumen;
+  final bool volumenPorVer;
   final VoidCallback onCambio;
   final bool marcarFaltantes;
 
@@ -171,6 +176,8 @@ class CamposMedidas extends StatelessWidget {
   Widget build(BuildContext context) {
     final faltanBultos = bultosEscritos(bultos.text) == null;
     final faltaPeso = pesoEscrito(peso.text) == null;
+    final volumenMal =
+        volumen.text.trim().isNotEmpty && volumenEscrito(volumen.text) == null;
     Widget campo(
       String etiqueta,
       TextEditingController c, {
@@ -190,7 +197,7 @@ class CamposMedidas extends StatelessWidget {
           floatingLabelBehavior: FloatingLabelBehavior.always,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
+            horizontal: 8,
             vertical: 13,
           ),
           enabledBorder: falta && marcarFaltantes
@@ -219,6 +226,14 @@ class CamposMedidas extends StatelessWidget {
           decimal: true,
           foco: enfocar && !faltanBultos && faltaPeso,
         ),
+        const SizedBox(width: 8),
+        campo(
+          'Vol. m³',
+          volumen,
+          falta: volumenPorVer || volumenMal,
+          decimal: true,
+          foco: enfocar && !faltanBultos && !faltaPeso && volumenPorVer,
+        ),
       ],
     );
   }
@@ -226,13 +241,17 @@ class CamposMedidas extends StatelessWidget {
 
 const colorAviso = Color(0xFF8A4F00);
 
-/// Qué falta en bultos y peso (null si están bien los dos).
-String? faltaMedidas(String bultos, String peso) {
+/// Qué falta en bultos y peso (null si están bien). El volumen puede ir
+/// vacío, pero no mal escrito.
+String? faltaMedidas(String bultos, String peso, String volumen) {
   final sinBultos = bultos.trim().isEmpty, sinPeso = peso.trim().isEmpty;
   if (sinBultos && sinPeso) return 'Faltan bultos y peso';
   if (sinBultos) return 'Faltan los bultos';
   if (sinPeso) return 'Falta el peso';
   if (bultosEscritos(bultos) == null) return 'Revisa los bultos';
   if (pesoEscrito(peso) == null) return 'Revisa el peso';
+  if (volumen.trim().isNotEmpty && volumenEscrito(volumen) == null) {
+    return 'Revisa el volumen';
+  }
   return null;
 }

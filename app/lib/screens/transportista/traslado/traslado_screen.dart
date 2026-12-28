@@ -217,7 +217,7 @@ class _TarjetaHoja extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${guiasTexto(t.guias)} · ${textoMedidas(t.bultos, t.peso)}',
+                        '${guiasTexto(t.guias)} · ${textoMedidas(t.bultos, t.peso, t.volumen)}',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,

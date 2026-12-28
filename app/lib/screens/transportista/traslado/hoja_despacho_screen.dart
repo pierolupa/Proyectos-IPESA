@@ -153,7 +153,7 @@ class _HojaDespachoScreenState extends State<HojaDespachoScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        textoMedidas(t.bultos, t.peso),
+                        textoMedidas(t.bultos, t.peso, t.volumen),
                         textAlign: TextAlign.end,
                         style: negrita,
                       ),

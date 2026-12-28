@@ -57,10 +57,10 @@ const FUENTES_DESPACHOS = Object.freeze([
 const COLUMNAS_TRASLADO = Object.freeze([
   'Fecha', 'Hora', 'Guía', 'Cliente', 'RUC', 'Partida', 'Destino', 'Pedido', 'Entrega',
   'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Hoja', 'Consolidado', 'Sucursal IPESA', 'Reescaneo',
-  'Latitud', 'Longitud', 'Escaneo',
+  'Latitud', 'Longitud', 'Escaneo', 'Volumen (m3)',
 ]);
 
-/** Lo que va en bultos y peso de una guía de un consolidado (el total está en "Consolidados"). */
+/** Lo que va en bultos, peso y volumen de una guía de un consolidado (el total está en "Consolidados"). */
 const EN_CONSOLIDADO = 'Conso';
 
 const fuenteDespachos = (id) => FUENTES_DESPACHOS.find((f) => f.id === id) || FUENTES_DESPACHOS[0];
@@ -106,7 +106,7 @@ function columnasDespachos(encabezado, hoja = 'Despachos Ate', pestana = DESPACH
   return cols;
 }
 
-/** Las de "Traslados": las de siempre y además bultos, peso, destino y almacén. */
+/** Las de "Traslados": las de siempre y además bultos, peso, volumen, destino y almacén. */
 function columnasTraslados(encabezado) {
   const { nombre, pestana } = fuenteDespachos('traslado');
   const buscar = (n) => encabezado.findIndex((h) => normalizar(h).startsWith(n));
@@ -114,6 +114,7 @@ function columnasTraslados(encabezado) {
     ...columnasDespachos(encabezado, nombre, pestana),
     bultos: buscar('bultos'),
     peso: buscar('peso'),
+    volumen: buscar('volumen'),
     destino: buscar('destino'),
     almacen: buscar('almacen'),
     consolidado: buscar('consolidado'),
@@ -179,7 +180,7 @@ function textoDe(valor) {
  */
 function medida(valor) {
   if (typeof valor === 'number') return Number.isFinite(valor) && valor > 0 ? valor : null;
-  let t = String(valor ?? '').trim().toLowerCase().replace(/\s*(kgs?|kilos?|bultos?)\.?$/, '');
+  let t = String(valor ?? '').trim().toLowerCase().replace(/\s*(kgs?|kilos?|bultos?|m3|m³)\.?$/, '');
   t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
   if (!/^(\d+(\.\d+)?|\.\d+)$/.test(t)) return null;
   const n = Number(t);
@@ -188,6 +189,7 @@ function medida(valor) {
 
 const MAX_BULTOS = 9999;
 const MAX_PESO_KG = 99999;
+const MAX_VOLUMEN_M3 = 999;
 
 /** Los bultos: un entero; null si no se sabe. */
 function bultosDe(valor) {
@@ -199,6 +201,12 @@ function bultosDe(valor) {
 function pesoDe(valor) {
   const n = medida(valor);
   return n !== null && n <= MAX_PESO_KG ? Math.round(n * 1000) / 1000 || null : null;
+}
+
+/** El volumen en m³, hasta con 3 decimales ("1,200" es 1.2); null si no se sabe. */
+function volumenDe(valor) {
+  const n = medida(typeof valor === 'string' ? valor.replace(',', '.') : valor);
+  return n !== null && n <= MAX_VOLUMEN_M3 ? Math.round(n * 1000) / 1000 || null : null;
 }
 
 /**
@@ -223,6 +231,7 @@ function filasADespachos(filas, cols, origen = 'ate') {
       ...(origen === 'traslado' && {
         bultos: cols.bultos >= 0 ? medida(f[cols.bultos]) : null,
         peso: cols.peso >= 0 ? medida(f[cols.peso]) : null,
+        volumen: cols.volumen >= 0 ? volumenDe(f[cols.volumen]) : null,
         destino: cols.destino >= 0 ? textoDe(f[cols.destino]) : '',
         almacen: cols.almacen >= 0 ? textoDe(f[cols.almacen]) : '',
         consolidado: cols.consolidado >= 0 ? textoDe(f[cols.consolidado]) : '',
@@ -262,7 +271,7 @@ function filaDeTraslado(t) {
     dia, hora, t.numero_guia, t.cliente, t.ruc, t.partida, t.destino, t.numero_pedido,
     t.numero_entrega, t.consolidado ? EN_CONSOLIDADO : t.bultos, t.consolidado ? EN_CONSOLIDADO : t.peso,
     t.transporte, t.almacen, t.hoja, t.consolidado || '', sucursalIpesa(t.cliente, t.destino),
-    t.reescaneo || '', t.lat, t.lng, t.escaneo,
+    t.reescaneo || '', t.lat, t.lng, t.escaneo, t.consolidado ? EN_CONSOLIDADO : t.volumen,
   ];
 }
 
@@ -352,6 +361,7 @@ module.exports = {
   sinRepetirTraslados,
   bultosDe,
   pesoDe,
+  volumenDe,
   filasADespachos,
   filasDelRango,
   despachosNuevos,

@@ -483,6 +483,10 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
         _Dato(d.etiquetaBultos, d.bultosTexto),
         _Dato(d.etiquetaPeso, d.pesoTexto),
       ),
+      if (d.volumen != null) ...[
+        _hueco,
+        _Dato(d.etiquetaVolumen, d.volumenTexto),
+      ],
     ] else
       _Dato('Sucursal IPESA', d.sucursal),
     _hueco,

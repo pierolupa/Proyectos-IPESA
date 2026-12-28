@@ -28,6 +28,7 @@ const {
   almacenDeDespacho,
   bultosDe,
   pesoDe,
+  volumenDe,
   partesPeru,
   FUENTES_DESPACHOS,
 } = require('./despachos');
@@ -1969,7 +1970,7 @@ const REESCANEO_MS = 90 * DIA_MS;
 
 // El almacén despacha varias guías con un transporte: quedan en la pestaña
 // "Traslados", una fila por guía, en la hoja de despacho `hoja` (su id): si no
-// existe se crea; si existe, se le agregan. Con `consolidado` ({ id, bultos, peso })
+// existe se crea; si existe, se le agregan. Con `consolidado` ({ id, bultos, peso, volumen })
 // van todas juntas, con un solo peso. Cada foto trae su código (`escaneo`): si
 // la app repite el pedido porque no le llegó la respuesta, no se guarda dos
 // veces. Si alguna estaba pendiente a nombre de ese almacén, además se cierra
@@ -1988,7 +1989,10 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       return res.status(400).json({ error: 'Cierra la app y vuelve a abrirla: hay una versión nueva.' });
     }
     const lote = consolidado && {
-      id: String(consolidado.id ?? ''), bultos: bultosDe(consolidado.bultos), peso: pesoDe(consolidado.peso),
+      id: String(consolidado.id ?? ''),
+      bultos: bultosDe(consolidado.bultos),
+      peso: pesoDe(consolidado.peso),
+      volumen: volumenDe(consolidado.volumen),
     };
     if (lote && (lote.bultos === null || lote.peso === null || !transporteCarga.ESCANEO.test(lote.id))) {
       return res.status(400).json({ error: 'Escribe los bultos y el peso de todo el consolidado.' });

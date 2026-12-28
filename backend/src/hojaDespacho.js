@@ -3,7 +3,7 @@
  * llamar a Google). Cada guía escaneada es una fila de "Traslados" y va en
  * una hoja de despacho ("Despachos"): la crea el primer envío, y después se le
  * pueden agregar más guías ese mismo día. Varias guías se pueden unir en un
- * consolidado, con un solo peso y bultos ("Consolidados"), que en la hoja es
+ * consolidado, con un solo peso, bultos y volumen ("Consolidados"), que en la hoja es
  * una sola fila.
  */
 const {
@@ -12,11 +12,11 @@ const {
 
 const COLUMNAS_CONSOLIDADO = Object.freeze([
   'Código', 'Fecha', 'Hora', 'Guías', 'Cliente', 'RUC', 'Partida', 'Destino', 'Pedidos',
-  'Entregas', 'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Id',
+  'Entregas', 'Bultos', 'Peso (kg)', 'Transporte', 'Almacén', 'Id', 'Volumen (m3)',
 ]);
 const COLUMNAS_HOJA = Object.freeze([
   'Código', 'Fecha', 'Hora', 'Transporte', 'Almacén', 'Guías', 'Cant. guías', 'Bultos', 'Peso (kg)',
-  'Estado', 'Id',
+  'Estado', 'Id', 'Volumen (m3)',
 ]);
 const COL_ESTADO_HOJA = COLUMNAS_HOJA.indexOf('Estado');
 
@@ -40,18 +40,22 @@ function codigoDeFila(filas, i, prefijo) {
 }
 
 /** La fila de un consolidado (el código se pone después). */
-function filaDeConsolidado({ id, bultos, peso }, traslados) {
+function filaDeConsolidado({ id, bultos, peso, volumen }, traslados) {
   const [t] = traslados;
   const { dia, hora } = partesPeru(t.fecha);
   return [
     '', dia, hora, unir(traslados.map((x) => x.numero_guia)), t.cliente, t.ruc, t.partida, t.destino,
     unir(traslados.map((x) => x.numero_pedido)), unir(traslados.map((x) => x.numero_entrega)),
-    bultos, peso, t.transporte, t.almacen, id,
+    bultos, peso, t.transporte, t.almacen, id, volumen,
   ];
 }
 
 const leerConsolidado = (f) => ({
-  codigo: texto(f[0]), guias: separar(f[3]), bultos: numeroONulo(f[10]), peso: numeroONulo(f[11]),
+  codigo: texto(f[0]),
+  guias: separar(f[3]),
+  bultos: numeroONulo(f[10]),
+  peso: numeroONulo(f[11]),
+  volumen: numeroONulo(f[COLUMNAS_CONSOLIDADO.indexOf('Volumen (m3)')]),
 });
 
 /**
@@ -63,7 +67,7 @@ function filaDeHoja({ id, fecha, transporte, almacen }, filas = []) {
   const t = totales(filas);
   return [
     '', dia, hora, transporte, almacen, unir(filas.map((f) => (f.codigo ? `${f.codigo}: ${f.texto}` : f.texto))),
-    t.guias, t.bultos, t.peso, '', id,
+    t.guias, t.bultos, t.peso, '', id, t.volumen || '',
   ];
 }
 
@@ -93,7 +97,7 @@ const normal = (t) => texto(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 
 /**
  * Los traslados como filas de la hoja: una por guía y una sola por
- * consolidado (su peso y sus bultos son los del lote), en orden de escaneo.
+ * consolidado (su peso, sus bultos y su volumen son los del lote), en orden de escaneo.
  */
 function filasDeHoja(traslados) {
   const grupos = new Map();
@@ -116,6 +120,7 @@ function filasDeHoja(traslados) {
       texto: guiasEnCorto(grupo.map((x) => x.numero_guia)),
       bultos: t.bultos,
       peso: t.peso,
+      volumen: t.volumen ?? null,
     };
   });
 }
@@ -126,6 +131,7 @@ function totales(filas) {
     guias: filas.reduce((n, f) => n + f.guias.length, 0),
     bultos: suma('bultos'),
     peso: Math.round(suma('peso') * 100) / 100,
+    volumen: Math.round(suma('volumen') * 1000) / 1000,
   };
 }
 
@@ -144,7 +150,7 @@ function hojaConFilas({ id, codigo, fecha, dia, transporte, almacen }, traslados
 }
 
 /**
- * A cada traslado, lo de su consolidado (peso y bultos del lote y cuántas
+ * A cada traslado, lo de su consolidado (peso, bultos y volumen del lote y cuántas
  * guías lleva). Los de una hoja anulada no salieron: se quitan.
  */
 function completarTraslados(traslados, consolidados, hojas) {
@@ -154,7 +160,11 @@ function completarTraslados(traslados, consolidados, hojas) {
     if (!t.consolidado) return t;
     const lote = lotes.get(t.consolidado);
     return {
-      ...t, bultos: lote?.bultos ?? null, peso: lote?.peso ?? null, guias_lote: lote?.guias.length ?? null,
+      ...t,
+      bultos: lote?.bultos ?? null,
+      peso: lote?.peso ?? null,
+      volumen: lote?.volumen ?? null,
+      guias_lote: lote?.guias.length ?? null,
     };
   });
 }

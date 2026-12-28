@@ -36,17 +36,17 @@ jest.mock('google-auth-library', () => ({
   GoogleAuth: jest.fn().mockImplementation(() => ({ getClient: async () => ({}) })),
 }));
 
-const { bultosDe, pesoDe, distritoDe, sucursalIpesa } = require('./despachos');
+const { bultosDe, pesoDe, volumenDe, distritoDe, sucursalIpesa } = require('./despachos');
 const { guiasEnCorto, codigoDeFila, filasDeHoja, hojaConFilas, totales } = require('./hojaDespacho');
 
 const FECHA = '2026-12-24T15:05:09.000Z';
 const traslado = (n, mas = {}) => ({
-  fecha: FECHA, numero_guia: `T001-${100200 + n}`, transporte: 'Cargo Demo', bultos: 2, peso: 0.3,
+  fecha: FECHA, numero_guia: `T001-${100200 + n}`, transporte: 'Cargo Demo', bultos: 2, peso: 0.3, volumen: 0.5,
   cliente: 'Cliente Demo', ruc: '20123456789', partida: 'Chiclayo', destino: 'AV. UNO 1, CAYMA - AREQUIPA - AREQUIPA',
   numero_pedido: '188169878', numero_entrega: '80213036', almacen: 'Almacen Chiclayo', hoja: 'DESP-0001', reescaneo: '',
   lat: -6.77, lng: -79.84, escaneo: `escaneo-${n}`, ...mas,
 });
-const suelto = (n) => traslado(n, { bultos: null, peso: null });
+const suelto = (n) => traslado(n, { bultos: null, peso: null, volumen: null });
 const filasDe = (titulo) => [...mockHoja.pestanas.values()].find((p) => p.titulo === titulo)?.filas.slice(1) ?? [];
 
 describe('pestañas de Traslado proveedor', () => {
@@ -71,14 +71,15 @@ describe('pestañas de Traslado proveedor', () => {
   });
 
   it('consolidado de 3 guías: 3 filas con "Conso" y una CONS con el total', async () => {
-    const lote = { id: 'lote-0001', bultos: 5, peso: 48 };
+    const lote = { id: 'lote-0001', bultos: 5, peso: 48, volumen: 1.2 };
     expect(await repo.crearConsolidado(lote, [suelto(1), suelto(2), suelto(3)])).toBe('CONS-0001');
-    expect(filasDe('Traslados').map((f) => [f[9], f[10], f[14]])).toEqual(Array(3).fill(['Conso', 'Conso', 'CONS-0001']));
+    expect(filasDe('Traslados').map((f) => [f[9], f[10], f[14], f[20]]))
+      .toEqual(Array(3).fill(['Conso', 'Conso', 'CONS-0001', 'Conso']));
     expect(filasDe('Consolidados')).toHaveLength(1);
     expect(filasDe('Consolidados')[0]).toEqual(expect.arrayContaining([
       'CONS-0001', 'T001-100201 / T001-100202 / T001-100203', 5, 48,
     ]));
-    expect((await hoy())[2]).toMatchObject({ consolidado: 'CONS-0001', bultos: 5, peso: 48, guias_lote: 3 });
+    expect((await hoy())[2]).toMatchObject({ consolidado: 'CONS-0001', bultos: 5, peso: 48, volumen: 1.2, guias_lote: 3 });
     // El mismo lote otra vez (se perdió la respuesta): nada nuevo.
     expect(await repo.crearConsolidado(lote, [suelto(1)])).toBe('CONS-0001');
     expect(filasDe('Traslados')).toHaveLength(3);
@@ -90,6 +91,25 @@ describe('pestañas de Traslado proveedor', () => {
     expect(await repo.crearConsolidado(otro, [suelto(4)])).toBe('CONS-0002');
     expect(filasDe('Consolidados')).toHaveLength(2);
     expect(filasDe('Traslados')).toHaveLength(4);
+  });
+
+  it('a las pestañas de antes les pone el título "Volumen (m3)" y sus filas se leen igual', async () => {
+    const { volumen, ...sinVolumen } = traslado(1);
+    await repo.crearHojaDespacho(hoja('hoja-0001'));
+    await repo.crearConsolidado({ id: 'lote-0001', bultos: 5, peso: 48 }, [suelto(3)]);
+    for (const p of mockHoja.pestanas.values()) p.filas = p.filas.map((f) => f.slice(0, -1));
+    jest.resetModules();
+    repo = require('./sheetsRepository');
+    expect((await hoy())[0]).toMatchObject({ consolidado: 'CONS-0001', peso: 48, volumen: null });
+    await repo.crearTraslados([sinVolumen, traslado(2)]);
+    expect(await repo.crearHojaDespacho(hoja('hoja-0002'))).toBe('DESP-0002');
+    expect(await repo.crearHojaDespacho(hoja('hoja-0001'))).toBe('DESP-0001');
+    await repo.crearConsolidado({ id: 'lote-0002', bultos: 1, peso: 2, volumen: 3 }, [suelto(4)]);
+    for (const p of mockHoja.pestanas.values()) {
+      expect(p.filas[0].filter((t) => t === 'Volumen (m3)')).toHaveLength(1);
+      expect(p.filas[0].at(-1)).toBe('Volumen (m3)');
+    }
+    expect((await hoy()).map((d) => d.volumen)).toEqual([null, null, 0.5, 3]);
   });
 
   it('dos consolidados a la vez: cada uno con su código', async () => {
@@ -113,7 +133,7 @@ describe('pestañas de Traslado proveedor', () => {
     await repo.actualizarHojaDespacho(completa, completa.filas);
     expect(filasDe('Despachos')[0]).toEqual([
       'DESP-0001', '24/12/2026', '10:05:09', 'Cargo Demo', 'Almacen Chiclayo', 'T001-100201 / T001-100202',
-      2, 4, 0.6, '', 'hoja-0001',
+      2, 4, 0.6, '', 'hoja-0001', 1,
     ]);
     await repo.anularHojaDespacho('DESP-0001', 'ANULADO 24/12/2026 11:00 por Almacen Chiclayo');
     expect((await hoy()).map((d) => d.numero_guia)).toEqual(['T001-100203']);
@@ -123,11 +143,11 @@ describe('pestañas de Traslado proveedor', () => {
 
 describe('la hoja impresa', () => {
   it('un consolidado es una sola fila y se cuenta una vez', () => {
-    const lote = { consolidado: 'CONS-0001', bultos: 5, peso: 48.123 };
+    const lote = { consolidado: 'CONS-0001', bultos: 5, peso: 48.123, volumen: 0.125 };
     const filas = filasDeHoja([traslado(1), traslado(5, lote), traslado(6, lote), traslado(7, lote)]);
     expect(filas).toHaveLength(2);
     expect(filas[1]).toMatchObject({ texto: 'T001-100205 - 100206 - 100207', codigo: 'CONS-0001', distrito: 'CAYMA', bultos: 5 });
-    expect(totales(filas)).toEqual({ guias: 4, bultos: 7, peso: 48.42 });
+    expect(totales(filas)).toEqual({ guias: 4, bultos: 7, peso: 48.42, volumen: 0.625 });
   });
 
   it('si va a una sucursal de IPESA, el cliente dice a cuál', () => {
@@ -153,6 +173,11 @@ describe('la hoja impresa', () => {
     expect(codigoDeFila([['CONS-0007'], [''], ['']], 2, 'CONS')).toBe('CONS-0009');
     expect(codigoDeFila([['']], 0, 'DESP')).toBe('DESP-0001');
   });
+});
+
+test('volumen como lo escriben', () => {
+  expect(['0.5', '1,200', '0.08 m3', '2m³', '.5', 1.2345].map(volumenDe)).toEqual([0.5, 1.2, 0.08, 2, 0.5, 1.235]);
+  expect(['', null, '0', 'V', '30x20', 5000].map(volumenDe)).toEqual(Array(6).fill(null));
 });
 
 test('peso y bultos como los escriben', () => {

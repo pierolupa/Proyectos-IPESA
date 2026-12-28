@@ -66,6 +66,7 @@ Map<String, dynamic> _traslado(
   'origen': 'traslado',
   'bultos': datos['bultos'],
   'peso': datos['peso'],
+  'volumen': datos['volumen'],
   'destino': 'Arequipa',
   'almacen': 'Almacen Chiclayo',
 };
@@ -139,6 +140,7 @@ class _Servidor {
       'texto': [for (final g in gs) g['numeroGuia']].join(' - '),
       'bultos': m['bultos'],
       'peso': m['peso'],
+      'volumen': m['volumen'],
     };
     (hoja['filas'] as List<Map<String, dynamic>>).addAll([
       if (lote != null)
@@ -165,6 +167,8 @@ Map<String, dynamic> _lectura(
   String numero, {
   int? bultos,
   double? peso,
+  double? volumen,
+  bool volumenDudoso = false,
   String ruc = '20123456789',
   Map<String, dynamic>? error,
 }) => {
@@ -177,6 +181,8 @@ Map<String, dynamic> _lectura(
   'numero_entrega': '',
   'bultos': bultos,
   'peso': peso,
+  'volumen': volumen,
+  'volumen_dudoso': volumenDudoso,
   'error': ?error,
 };
 
@@ -374,6 +380,38 @@ void main() {
     );
   });
 
+  testWidgets('volumen: opcional; si la V no se lee bien, avisa', (
+    tester,
+  ) async {
+    fotos = 3;
+    servidor.lecturas.addAll([
+      _lectura('T001-1', bultos: 1, peso: 2, volumen: 0.5),
+      _lectura('T001-2', bultos: 1, peso: 3),
+      _lectura('T001-3', bultos: 1, peso: 4, volumenDudoso: true),
+    ]);
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.text('Lista para despachar'), findsNWidgets(2));
+    expect(find.textContaining('Trae volumen (V)'), findsOneWidget);
+    // Es opcional: no la frena.
+    expect(find.text('Despachar 3 guías'), findsOneWidget);
+    await tocar(tester, find.byIcon(Icons.zoom_in).at(2));
+    await tester.enterText(campo('Vol. m³'), 'x');
+    await tester.pump();
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('3 de 3'), findsOneWidget, reason: 'no es un número');
+    await tester.enterText(campo('Vol. m³'), '1,2');
+    await tester.pump();
+    await tocar(tester, find.text('Guardar'));
+    expect(find.text('Lista para despachar'), findsNWidgets(3));
+    await tocar(tester, find.text('Despachar 3 guías'));
+    final guias = (servidor.despachos.single['guias'] as List).cast<Map>();
+    expect([for (final g in guias) g['volumen']], [0.5, null, 1.2]);
+    expect(find.text('3 bultos · 9 kg · 1.7 m³'), findsOneWidget);
+  });
+
   testWidgets(
     'borrosa, número dudoso y repetida: se repite la foto o se quita',
     (tester) async {
@@ -463,6 +501,7 @@ void main() {
     await tocar(tester, find.text('Galería · 0/25'));
     await tester.enterText(campo('Bultos'), '5');
     await tester.enterText(campo('Peso kg'), '48');
+    await tester.enterText(campo('Vol. m³'), '1.5');
     await tester.pump();
     await tocar(tester, find.text('Registrar consolidado'));
     expect(servidor.despachos, isEmpty);
@@ -472,10 +511,11 @@ void main() {
     await tocar(tester, find.text('Registrar consolidado'));
     final d = servidor.despachos.single;
     expect(d['consolidado'], containsPair('peso', 48));
+    expect(d['consolidado'], containsPair('volumen', 1.5));
     // El de cada guía no va: se escribe una sola vez.
     expect((d['guias'] as List).first, isNot(contains('peso')));
     expect(find.text('T001-5 - T001-6'), findsOneWidget);
-    expect(find.text('5 bultos · 48 kg'), findsNWidgets(2));
+    expect(find.text('5 bultos · 48 kg · 1.5 m³'), findsNWidgets(2));
   });
 
   testWidgets('imprimir y anular la hoja', (tester) async {
@@ -612,6 +652,7 @@ void main() {
       texto: 'T001-5 - 6',
       bultos: 5,
       peso: 48.5,
+      volumen: 0.75,
     );
     final html = htmlDeHoja(
       HojaDespacho(
@@ -632,6 +673,8 @@ void main() {
     expect(html, contains('21:30'));
     expect(html, contains('TOTAL · 2 guías'));
     expect(html, contains('48.50'));
+    expect(html, contains('>M3</th>'));
+    expect('<td class="n">0.75</td>'.allMatches(html), hasLength(2));
     // El código del consolidado se queda en la app.
     expect(html, isNot(contains('CONS')));
     expect('<td class="n">25</td>'.allMatches(html), hasLength(1));

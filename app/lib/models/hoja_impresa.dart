@@ -11,6 +11,8 @@ const _filasMinimas = 25;
 String _peso(double kg) =>
     kg == kg.roundToDouble() ? '${kg.toInt()}' : kg.toStringAsFixed(2);
 
+String _volumen(double? m3) => m3 == null ? '' : numeroCorto(m3);
+
 const _estilo = '''
 *{box-sizing:border-box;margin:0}
 @page{size:A4 portrait;margin:12mm}
@@ -57,13 +59,14 @@ String htmlDeHoja(HojaDespacho hoja) {
       '${f.distrito.isEmpty ? '' : '<small>${e(f.distrito)}</small>'}</td>'
       '<td class="g">${e(f.texto)}</td>'
       '<td class="n">${f.bultos ?? ''}</td>'
-      '<td class="n">${f.peso == null ? '' : _peso(f.peso!)}</td></tr>',
+      '<td class="n">${f.peso == null ? '' : _peso(f.peso!)}</td>'
+      '<td class="n">${_volumen(f.volumen)}</td></tr>',
     );
   }
   for (var i = 0; i < vacias; i++) {
     cuerpo.write(
       '<tr><td class="n">${filas.length + i + 1}</td>'
-      '<td></td><td></td><td></td><td></td></tr>',
+      '<td></td><td></td><td></td><td></td><td></td></tr>',
     );
   }
   return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
@@ -79,12 +82,14 @@ String htmlDeHoja(HojaDespacho hoja) {
       '<tr><td class="k">GUÍAS DEL</td><td class="v">${e(dia)}</td>'
       '<td class="k">CONDUCTOR</td><td></td></tr></table>'
       '<table class="t"><thead><tr><th style="width:6%">N°</th>'
-      '<th style="width:39%">CLIENTE</th><th>GUÍA</th>'
-      '<th style="width:10%">BULTOS</th><th style="width:12%">PESO</th></tr></thead>'
+      '<th style="width:36%">CLIENTE</th><th>GUÍA</th>'
+      '<th style="width:10%">BULTOS</th><th style="width:10%">PESO</th>'
+      '<th style="width:9%">M3</th></tr></thead>'
       '<tbody>$cuerpo'
       '<tr class="to"><td></td><td>TOTAL · ${guiasTexto(t.guias)}</td><td></td>'
       '<td class="n">${t.bultos}</td>'
-      '<td class="n">${_peso(t.peso)}</td></tr></tbody></table>'
+      '<td class="n">${_peso(t.peso)}</td>'
+      '<td class="n">${_volumen(t.volumen)}</td></tr></tbody></table>'
       '<div class="fi"><div><b>FIRMA DESPACHADOR</b>'
       'Nombre: ${e(hoja.almacen)}</div>'
       '<div><b>FIRMA TRANSPORTISTA</b>'

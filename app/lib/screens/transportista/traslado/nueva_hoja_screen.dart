@@ -104,8 +104,9 @@ class _NuevaHojaScreenState extends State<NuevaHojaScreen> {
           const SizedBox(height: 8),
           Text(
             _consolidado
-                ? 'Varias guías juntas, con un solo peso y bultos.'
-                : 'Cada guía con sus propios bultos y peso.',
+                ? 'Varias guías juntas, con un solo total de bultos, peso y '
+                      'volumen.'
+                : 'Cada guía con sus propios bultos, peso y volumen.',
             style: const TextStyle(fontSize: 14, color: Ipesa.textoSuave),
           ),
         ],

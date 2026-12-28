@@ -33,6 +33,7 @@ class FotoTraslado {
 
   final bultos = TextEditingController();
   final peso = TextEditingController();
+  final volumen = TextEditingController();
 
   /// Lo que respondió el servidor si no se pudo despachar.
   String? error;
@@ -41,8 +42,13 @@ class FotoTraslado {
       estado == EstadoFoto.enCola || estado == EstadoFoto.leyendo;
   bool get leida => estado == EstadoFoto.leida;
 
-  /// Leída, pero sin bultos o peso.
-  String? get falta => leida ? faltaMedidas(bultos.text, peso.text) : null;
+  /// Leída, pero sin bultos o peso (el volumen es opcional).
+  String? get falta =>
+      leida ? faltaMedidas(bultos.text, peso.text, volumen.text) : null;
+
+  /// Le anotaron la V, pero no se leyó bien y nadie la ha escrito.
+  bool get volumenPorVer =>
+      leida && lectura.volumenDudoso && volumen.text.trim().isEmpty;
 
   /// Otra foto en su lugar: se lee desde cero.
   void cambiar(Uint8List otra) {
@@ -51,6 +57,7 @@ class FotoTraslado {
     lectura = const LecturaTraslado();
     bultos.clear();
     peso.clear();
+    volumen.clear();
     reiniciar();
   }
 
@@ -64,5 +71,6 @@ class FotoTraslado {
   void dispose() {
     bultos.dispose();
     peso.dispose();
+    volumen.dispose();
   }
 }

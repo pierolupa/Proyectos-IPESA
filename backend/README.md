@@ -145,8 +145,9 @@ los almaceneros en "Traslado proveedor", un nombre por fila en la columna
 la primera vez): lo que los almacenes mandan con esos transportes. Van aparte
 para que la hoja de guías no pese más, y no guardan fotos.
 
-- `Traslados`: una fila por guía, con sus bultos y peso, su hoja (`DESP-####`)
-  y, si va en un consolidado, su código (`CONS-####`; bultos y peso dicen
+- `Traslados`: una fila por guía, con sus bultos, peso y volumen (la `V`,
+  opcional), su hoja (`DESP-####`)
+  y, si va en un consolidado, su código (`CONS-####`; las medidas dicen
   "Conso"). Una guía repetida se guarda igual y se anota en `Reescaneo`.
 - `Consolidados`: una fila por lote, con los totales.
 - `Despachos`: una fila por hoja de despacho. Se le pueden agregar guías el

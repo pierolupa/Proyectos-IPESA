@@ -50,6 +50,16 @@ describe('validaciones', () => {
     expect(numeros({ pedido: '4600151077', orden_compra: '4600151077', entrega: '' })).toEqual(['', '']);
   });
 
+  it('volumen: el de la V; si está y no se lee, solo avisa', () => {
+    const v = (mas) => validarLectura(leido(mas), '');
+    expect(v({})).toMatchObject({ volumen: null, volumen_dudoso: false });
+    expect(v({ volumen: '1,200 m3', volumen_seguro: true, hay_volumen: true }))
+      .toMatchObject({ volumen: 1.2, volumen_dudoso: false });
+    const dudoso = v({ volumen: '0.8', volumen_seguro: false, hay_volumen: true });
+    expect(dudoso).toMatchObject({ volumen: null, volumen_dudoso: true, peso: 25, bultos: 2 });
+    expect(dudoso.error).toBeUndefined();
+  });
+
   it('peso y bultos: como los escriben, y solo si la IA está segura', () => {
     expect(validarLectura(leido({ peso: '25,5', bultos: '02' }), '')).toMatchObject({ peso: 25.5, bultos: 2 });
     expect(validarLectura(leido({ peso_seguro: false, bultos: '' }), '')).toMatchObject({ peso: null, bultos: null });

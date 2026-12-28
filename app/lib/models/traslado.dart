@@ -46,6 +46,8 @@ class LecturaTraslado {
     this.entrega = '',
     this.bultos,
     this.peso,
+    this.volumen,
+    this.volumenDudoso = false,
     this.falla,
   });
 
@@ -57,9 +59,13 @@ class LecturaTraslado {
   final String pedido;
   final String entrega;
 
-  /// Lo anotado a mano (B y P); null si no se leyó con seguridad.
+  /// Lo anotado a mano (B, P y V); null si no se leyó con seguridad.
   final int? bultos;
   final double? peso;
+  final double? volumen;
+
+  /// Hay una V anotada, pero no se leyó con seguridad.
+  final bool volumenDudoso;
   final FallaLectura? falla;
 
   factory LecturaTraslado.fromJson(Map<String, dynamic> json) {
@@ -75,6 +81,8 @@ class LecturaTraslado {
       entrega: texto('numero_entrega'),
       bultos: (json['bultos'] as num?)?.toInt(),
       peso: (json['peso'] as num?)?.toDouble(),
+      volumen: (json['volumen'] as num?)?.toDouble(),
+      volumenDudoso: json['volumen_dudoso'] == true,
       falla: error == null
           ? null
           : FallaLectura(
@@ -97,6 +105,7 @@ class GuiaTraslado {
     required this.lng,
     this.bultos,
     this.peso,
+    this.volumen,
   });
 
   final String escaneo;
@@ -107,6 +116,9 @@ class GuiaTraslado {
   /// null en un consolidado (ahí van los de todo el lote).
   final int? bultos;
   final double? peso;
+
+  /// Opcional: no todas las guías lo traen.
+  final double? volumen;
 
   Map<String, dynamic> toJson() => {
     'escaneo': escaneo,
@@ -119,23 +131,31 @@ class GuiaTraslado {
     'numeroEntrega': lectura.entrega,
     'bultos': ?bultos,
     'peso': ?peso,
+    'volumen': ?volumen,
     'geo': {'lat': lat, 'lng': lng},
   };
 }
 
-/// Varias guías juntas: un solo peso y unos solos bultos para todas.
+/// Varias guías juntas: un solo peso, bultos y volumen para todas.
 class Consolidado {
   const Consolidado({
     required this.id,
     required this.bultos,
     required this.peso,
+    this.volumen,
   });
 
   final String id;
   final int bultos;
   final double peso;
+  final double? volumen;
 
-  Map<String, dynamic> toJson() => {'id': id, 'bultos': bultos, 'peso': peso};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'bultos': bultos,
+    'peso': peso,
+    'volumen': ?volumen,
+  };
 }
 
 class ResultadoTraslado {
@@ -169,6 +189,7 @@ class FilaHoja {
     required this.texto,
     required this.bultos,
     required this.peso,
+    this.volumen,
   });
 
   /// "CONS-0001"; vacío si es una guía sola.
@@ -181,8 +202,9 @@ class FilaHoja {
   final String texto;
   final int? bultos;
   final double? peso;
+  final double? volumen;
 
-  String get medidas => textoMedidas(bultos, peso);
+  String get medidas => textoMedidas(bultos, peso, volumen);
 
   factory FilaHoja.fromJson(Map<String, dynamic> json) => FilaHoja(
     codigo: json['codigo'] as String? ?? '',
@@ -192,6 +214,7 @@ class FilaHoja {
     texto: json['texto'] as String? ?? '',
     bultos: (json['bultos'] as num?)?.toInt(),
     peso: (json['peso'] as num?)?.toDouble(),
+    volumen: (json['volumen'] as num?)?.toDouble(),
   );
 
   static List<FilaHoja> lista(dynamic json) => [
@@ -200,15 +223,24 @@ class FilaHoja {
   ];
 }
 
-({int guias, int bultos, double peso}) totalesDe(Iterable<FilaHoja> filas) {
+/// `volumen` es null si ninguna lo trae.
+({int guias, int bultos, double peso, double? volumen}) totalesDe(
+  Iterable<FilaHoja> filas,
+) {
   var guias = 0, bultos = 0;
-  var peso = 0.0;
+  var peso = 0.0, volumen = 0.0;
   for (final f in filas) {
     guias += f.guias.length;
     bultos += f.bultos ?? 0;
     peso += f.peso ?? 0;
+    volumen += f.volumen ?? 0;
   }
-  return (guias: guias, bultos: bultos, peso: (peso * 100).round() / 100);
+  return (
+    guias: guias,
+    bultos: bultos,
+    peso: (peso * 100).round() / 100,
+    volumen: volumen == 0 ? null : (volumen * 1000).round() / 1000,
+  );
 }
 
 /// Una hoja de despacho: lo que se lleva un transporte, para imprimir y

@@ -16,7 +16,9 @@
  * a abrir la sigan leyendo.
  */
 const { ESTADOS } = require('./columns');
-const { bultosDe, pesoDe, claveGuia } = require('./despachos');
+const {
+  bultosDe, pesoDe, volumenDe, claveGuia,
+} = require('./despachos');
 const { FORMATO_GUIA } = require('./lecturaTraslado');
 
 const texto = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -48,7 +50,8 @@ const recortar = (v, max = 300) => texto(v).slice(0, max);
 
 /**
  * Lo que manda la app de una guía → el traslado para guardar, o { error }.
- * En un consolidado, los bultos y el peso son los de todo el lote.
+ * En un consolidado, los bultos, el peso y el volumen son los de todo el lote.
+ * El volumen es opcional.
  */
 function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
   const numero = String(datos?.numeroGuia ?? '').replace(/\s/g, '').toUpperCase();
@@ -76,6 +79,7 @@ function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
       numero_entrega: recortar(datos.numeroEntrega, 20),
       bultos,
       peso,
+      volumen: enConsolidado ? null : volumenDe(datos.volumen),
       transporte,
       almacen,
       lat: geo.lat,

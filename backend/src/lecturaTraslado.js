@@ -1,14 +1,14 @@
 /**
  * Lectura de las guías de "Traslado proveedor" con IA: los datos de la guía y
- * el peso y los bultos anotados a mano. Son las reglas del sistema anterior
+ * el peso, los bultos y el volumen anotados a mano. Son las reglas del sistema anterior
  * ("Registro de Guías"): dos lecturas a la vez (la segunda relee solo el
  * número) y, después, validaciones fijas. Ante la duda, el dato queda vacío o
  * se pide repetir la foto: nunca se guarda uno equivocado.
  */
 const { getClient, MODELO, RUC_IPESA, jsonDeLaIA, claveGuia } = require('./ocrAgente');
-const { bultosDe, pesoDe } = require('./despachos');
+const { bultosDe, pesoDe, volumenDe } = require('./despachos');
 
-// Los dos pedidos del sistema anterior, tal cual (sin el volumen).
+// Los dos pedidos del sistema anterior, tal cual (el volumen, con la "V").
 const PROMPT_EXTRACCION = `Eres un extractor de datos de Guías de Remisión Electrónicas peruanas (formato SUNAT).
 REGLA CRÍTICA: NUNCA inventes ni completes datos que no se lean con total claridad en la imagen. Ante cualquier duda, devuelve cadena vacía. Es preferible un campo vacío a un dato incorrecto.
 ORIENTACIÓN: la imagen puede llegar rotada 180° (boca abajo) o girada 90°, especialmente si viene de un escáner o fax. ANTES de leer cualquier campo, identifica la orientación correcta usando el encabezado "GUÍA DE REMISIÓN ELECTRÓNICA" y el logo "IPESA" como referencia, y lee el documento mentalmente ya orientado. Nunca transcribas texto tal como aparece en pantalla si está invertido: primero reorienta, luego lee.
@@ -30,6 +30,7 @@ Analiza la imagen y devuelve SOLO un objeto JSON válido, sin markdown ni texto 
   "entrega": "número que sigue a Entrega: en la sección Datos adicionales / Documentos. Viene con ceros de relleno al inicio (ej. 'Entrega:0080213036'): quítalos y devuelve solo 80213036. Solo dígitos. Si no existe o realmente no se lee, cadena vacía.",
   "peso": "SOLO la anotación ESCRITA A MANO tipo P=25Kg (número en kg). NO el Peso Bruto impreso. Si no hay o no se lee, cadena vacía.",
   "bultos": "SOLO la anotación ESCRITA A MANO tipo B=1 (entero). NO el Nro. de Bultos impreso. Si no hay o no se lee, cadena vacía.",
+  "volumen": "SOLO la anotación ESCRITA A MANO tipo V=1.5 o V=0.08 (metros cúbicos, puede tener decimales con punto o coma). NO confundir con la P del peso ni con la B de bultos. Si no hay o no se lee, cadena vacía.",
   "confianza": "número entero 0-100: qué tan legible es el NÚMERO DE GUÍA en esta imagen. 100 = cada carácter perfectamente nítido; 50 = parcialmente legible; 0 = ilegible o borroso. Si la imagen está rotada, borrosa, movida, o cualquier dígito del número de guía generó duda durante la doble revisión, reporta menos de 50."
 }`;
 
@@ -49,13 +50,16 @@ FORMATO DE RESPUESTA: solo el número exacto (ej. "T001-92853"), sin texto extra
 const PROMPT_MEDIDAS = `Sobre "peso" y "bultos": el almacén los anota A MANO junto a las letras "P" (peso, en kg) y "B" (bultos). Pueden estar de dos formas, y las dos valen igual:
 1. En el sello de tinta "IPESA S.A.C. CARGO DISTRIBUCIÓN": trae impresas la "P" y la "B", y el número va escrito a mano al lado.
 2. SIN sello: la persona escribió ella misma, con lapicero o plumón, la letra y el número en cualquier espacio de la hoja (ej. "P: 0.3  B: 1", "P=12.5 B=2", "P 140 / B 3", "Peso 8 kg", "2 bultos"). Busca en toda la hoja: abajo, en los márgenes, sobre el texto impreso o de lado.
-Mira con cuidado el punto decimal del peso, que puede ser muy pequeño, y no cambies uno por otro. No uses otras anotaciones a mano (fechas, horas, DNI, placas, teléfonos, firmas).
+Junto a ellas a veces anotan también la "V" (volumen, en m³; ej. "V: 0.5", "V=1,2 m3"). El sello no la trae impresa: la letra y el número van escritos a mano. Muchas guías no la tienen: no la busques en otros números ni la calcules.
+Mira con cuidado el punto decimal del peso y del volumen, que puede ser muy pequeño, y no cambies uno por otro. No uses otras anotaciones a mano (fechas, horas, DNI, placas, teléfonos, firmas).
 
 Un "pedido" también puede empezar con 46 y tener 10 dígitos. NUNCA pongas en "pedido" el número que sigue a "Orden de Compra:", que es del cliente.
 
 Agrega al mismo JSON estos campos:
   "peso_seguro": true SOLO si el número del peso se ve con total claridad y no podría ser otro; false si dudas de algún dígito, del punto decimal o de cuál letra le corresponde,
   "bultos_seguro": lo mismo para los bultos,
+  "hay_volumen": true si en la hoja hay una "V" de volumen escrita a mano, aunque no se lea bien el número; false si no hay,
+  "volumen_seguro": lo mismo que peso_seguro para el volumen,
   "orden_compra": "número que sigue a Orden de Compra:, solo dígitos; cadena vacía si no hay"`;
 
 const CONFIANZA_MINIMA = 80;
@@ -119,7 +123,10 @@ function validarLectura(leido, verificacion) {
     numero_entrega: entrega,
     peso: esSi(leido?.peso_seguro) ? pesoDe(leido.peso) : null,
     bultos: esSi(leido?.bultos_seguro) ? bultosDe(leido.bultos) : null,
+    volumen: esSi(leido?.volumen_seguro) ? volumenDe(leido.volumen) : null,
   };
+  // Es opcional: si lo anotaron y no se lee, solo se avisa.
+  datos.volumen_dudoso = datos.volumen === null && esSi(leido?.hay_volumen);
   const segunda = numeroLimpio(verificacion);
   const confianza = Number(leido?.confianza);
   let falla = null;
