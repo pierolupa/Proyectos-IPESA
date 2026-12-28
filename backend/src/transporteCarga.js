@@ -35,12 +35,10 @@ const nombreDeTransporte = (escrito, lista = []) =>
   lista.find((t) => mismoTransporte(t, escrito)) || '';
 
 /** Lo que cambia en una guía al despacharla con un transporte. */
-function cierreConTransporte(transporte, geo, ahora) {
+function cierreConTransporte(transporte, ahora) {
   return {
     estado: ESTADOS.FINALIZADO,
     transporte_carga: transporte,
-    cierre_lat: geo.lat,
-    cierre_lng: geo.lng,
     fecha_cierre: ahora,
     fecha_actualizacion: ahora,
   };
@@ -58,10 +56,6 @@ const recortar = (v, max = 300) => texto(v).slice(0, max);
 function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
   const numero = String(datos?.numeroGuia ?? '').replace(/\s/g, '').toUpperCase();
   if (!FORMATO_GUIA.test(numero)) return { error: 'Nro inválido' };
-  const { geo } = datos;
-  if (typeof geo?.lat !== 'number' || typeof geo?.lng !== 'number') {
-    return { error: 'Activa el GPS para despachar.' };
-  }
   const bultos = enConsolidado ? null : bultosDe(datos.bultos);
   const peso = enConsolidado ? null : pesoDe(datos.peso);
   if (!enConsolidado && (bultos === null || peso === null)) {
@@ -86,8 +80,6 @@ function trasladoDe(datos, { transporte, almacen, fecha, enConsolidado }) {
       ...(enConsolidado && { flete: null }),
       transporte,
       almacen,
-      lat: geo.lat,
-      lng: geo.lng,
       escaneo: datos.escaneo,
     },
   };

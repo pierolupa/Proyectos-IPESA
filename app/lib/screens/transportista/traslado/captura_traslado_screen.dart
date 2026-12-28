@@ -12,7 +12,6 @@ import '../../../services/nitidez.dart';
 import '../../../state/app_state.dart';
 import '../../../theme.dart';
 import '../../../widgets/barra_ipesa.dart';
-import '../../../widgets/gps_transportista.dart';
 import '../capture_flow_screen.dart' show esperasIAOcupada;
 import 'flete_traslado.dart';
 import 'foto_traslado.dart';
@@ -82,8 +81,7 @@ class CapturaTrasladoScreen extends StatefulWidget {
   State<CapturaTrasladoScreen> createState() => _CapturaTrasladoScreenState();
 }
 
-class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
-    with GpsTransportista {
+class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   final _fotos = <FotoTraslado>[];
   final _bultos = TextEditingController();
   final _peso = TextEditingController();
@@ -166,7 +164,6 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
       }
       _lote = null;
       _leerSiguientes();
-      refrescarGps();
     } catch (_) {
       if (mounted) _avisar('No se pudo abrir la foto. Intenta de nuevo.');
     } finally {
@@ -395,8 +392,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
 
   Future<void> _despachar() async {
     final listas = _listas;
-    final (la, lo) = (lat, lng);
-    if (listas.isEmpty || la == null || lo == null) return;
+    if (listas.isEmpty) return;
     setState(() {
       _enviando = true;
       for (final f in listas) {
@@ -412,8 +408,6 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
             GuiaTraslado(
               escaneo: f.escaneo,
               lectura: f.lectura,
-              lat: la,
-              lng: lo,
               bultos: widget.consolidado ? null : bultosEscritos(f.bultos.text),
               peso: widget.consolidado ? null : pesoEscrito(f.peso.text),
               volumen: widget.consolidado
@@ -520,7 +514,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
 
   @override
   Widget build(BuildContext context) {
-    final puede = gpsActivo && !_abriendo && !_enviando;
+    final puede = !_abriendo && !_enviando;
     final cabe = _fotos.length < _maximo;
     return PopScope(
       canPop: _fotos.isEmpty,
@@ -540,14 +534,6 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
               _TransporteElegido(widget.transporte, codigo: widget.codigo),
-              if (!gpsActivo || gpsAproximado) ...[
-                const SizedBox(height: 10),
-                tarjetaGps(
-                  textoActivo: 'Ubicación disponible.',
-                  textoApagado: 'Actívalo para poder tomar las fotos.',
-                  avisoAproximada: false,
-                ),
-              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -643,7 +629,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
                       : null
                 : 'Repite o quita las fotos marcadas para registrar.'),
         ocupado: _enviando,
-        onPressed: completo && gpsActivo ? _despachar : null,
+        onPressed: completo ? _despachar : null,
       );
     }
     final listas = _listas.length;
@@ -665,7 +651,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen>
               ? null
               : 'Falta elegir hasta dónde ${sinRuta == 1 ? 'va 1 guía' : 'van $sinRuta guías'}.'),
       ocupado: _enviando,
-      onPressed: listas > 0 && gpsActivo ? _despachar : null,
+      onPressed: listas > 0 ? _despachar : null,
     );
   }
 

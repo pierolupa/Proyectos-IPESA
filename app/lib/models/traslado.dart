@@ -102,8 +102,6 @@ class GuiaTraslado {
   const GuiaTraslado({
     required this.escaneo,
     required this.lectura,
-    required this.lat,
-    required this.lng,
     this.bultos,
     this.peso,
     this.volumen,
@@ -112,8 +110,6 @@ class GuiaTraslado {
 
   final String escaneo;
   final LecturaTraslado lectura;
-  final double lat;
-  final double lng;
 
   /// null en un consolidado (ahí van los de todo el lote).
   final int? bultos;
@@ -139,7 +135,6 @@ class GuiaTraslado {
     'peso': ?peso,
     'volumen': ?volumen,
     'flete': ?flete?.toJson(),
-    'geo': {'lat': lat, 'lng': lng},
   };
 }
 

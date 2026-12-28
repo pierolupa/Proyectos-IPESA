@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -225,20 +224,9 @@ void main() {
     servidor = _Servidor();
     fotos = 2;
     Ubicacion.olvidarUltima();
-    // Ya dio permiso: el GPS se enciende solo.
-    Ubicacion.permisoConcedido = () async => true;
-    Ubicacion.leer = () async => Position(
-      latitude: -6.77,
-      longitude: -79.84,
-      timestamp: DateTime.now(),
-      accuracy: 5,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
+    // Sin GPS: aquí no se pide.
+    Ubicacion.permisoConcedido = () async => false;
+    Ubicacion.leer = () async => throw StateError('No debe pedir el GPS');
     Nitidez.medir = (_) async => 500;
     CapturaTrasladoScreen.elegirFotos = () async => [
       for (var i = 0; i < fotos; i++) Uint8List.fromList(_png),
@@ -316,8 +304,7 @@ void main() {
     expect(find.textContaining('Todavía no hay ninguna'), findsOneWidget);
     await nuevaHoja(tester);
     expect(find.text('Se van con'), findsOneWidget);
-    // Con el GPS encendido no estorba su tarjeta.
-    expect(find.text('GPS activo'), findsNothing);
+    expect(find.textContaining('GPS'), findsNothing);
     await tocar(tester, find.text('Galería · 0/50'));
     await tocar(tester, find.text('Despachar 2 guías'));
 

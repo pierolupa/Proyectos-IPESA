@@ -18,7 +18,7 @@ const despachar = (cuerpo, sesion = almacen) =>
 let serie = 0;
 const datos = (numeroGuia, mas = {}) => ({
   escaneo: `foto-${numeroGuia.replace(/\W/g, '-')}-${(serie += 1)}`, numeroGuia, cliente: 'Cliente Demo SAC', ruc: '20123456789',
-  partida: 'Chiclayo', destino: 'Arequipa', bultos: 2, peso: 25, geo: { lat: -6.77, lng: -79.84 }, ...mas,
+  partida: 'Chiclayo', destino: 'Arequipa', bultos: 2, peso: 25, ...mas,
 });
 const traslado = (mas = {}) => ({
   numero_guia: 'T001-1', cliente: 'Cliente Demo SAC', fecha: new Date().toISOString(), numero_pedido: '',
@@ -48,7 +48,7 @@ describe('despacho con transporte de carga', () => {
     const [[nuevos]] = repo.crearTraslados.mock.calls;
     expect(nuevos[0]).toMatchObject({
       numero_guia: 'T001-1', transporte: 'Cargo Demo S.A.C.', hoja: 'DESP-0001', bultos: 2, peso: 25, reescaneo: '',
-      almacen: 'Almacen Chiclayo', cliente: 'Cliente Demo SAC', destino: 'Arequipa', lat: -6.77,
+      almacen: 'Almacen Chiclayo', cliente: 'Cliente Demo SAC', destino: 'Arequipa',
     });
     expect(nuevos[1]).toMatchObject({ numero_guia: 'T001-2', peso: 0.3, volumen: 0.5 });
     expect(res.body).toEqual({
@@ -150,18 +150,17 @@ describe('despacho con transporte de carga', () => {
     const [[cerradas]] = repo.actualizarGuias.mock.calls;
     expect(cerradas).toHaveLength(1);
     expect(cerradas[0]).toMatchObject({
-      _row: 9, estado: 'finalizado', transporte_carga: 'Cargo Demo S.A.C.', eliminacion: '', transbordo_estado: '', cierre_lat: -6.77,
+      _row: 9, estado: 'finalizado', transporte_carga: 'Cargo Demo S.A.C.', eliminacion: '', transbordo_estado: '',
     });
     expect(res.body.cerradas[0]).not.toHaveProperty('_row');
   });
 
-  it('sin transporte de la lista, sin guías, sin GPS o con la app vieja no despacha', async () => {
+  it('sin transporte de la lista, sin guías o con la app vieja no despacha', async () => {
     const con = (mas) => despachar({ transporte: 'Cargo Demo SAC', guias: [datos('T001-1')], ...mas });
     expect((await con({ transporte: 'Norte Carga' })).status).toBe(400);
     expect((await con({ transporte: ' ' })).status).toBe(400);
     expect((await con({ guias: [] })).status).toBe(400);
     expect((await con({ guias: [datos('T001-1', { escaneo: undefined })] })).body.error).toMatch('versión nueva');
-    expect((await con({ guias: [datos('T001-1', { geo: null })] })).body.resultados[0].error).toMatch('GPS');
     expect((await con({ guias: Array.from({ length: 51 }, (_, i) => datos(`T001-${i}`)) })).status).toBe(400);
     expect(repo.crearTraslados).not.toHaveBeenCalled();
   });

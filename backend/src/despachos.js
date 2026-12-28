@@ -278,7 +278,8 @@ function filaDeTraslado(t) {
     dia, hora, t.numero_guia, t.cliente, t.ruc, t.partida, t.destino, t.numero_pedido,
     t.numero_entrega, t.consolidado ? EN_CONSOLIDADO : t.bultos, t.consolidado ? EN_CONSOLIDADO : t.peso,
     t.transporte, t.almacen, t.hoja, t.consolidado || '', sucursalIpesa(t.cliente, t.destino),
-    t.reescaneo || '', t.lat, t.lng, t.escaneo, t.consolidado ? EN_CONSOLIDADO : t.volumen,
+    // Latitud y Longitud: ya no se pide el GPS, quedan vacías.
+    t.reescaneo || '', '', '', t.escaneo, t.consolidado ? EN_CONSOLIDADO : t.volumen,
     t.flete_desde || '', t.flete_hasta || '', t.consolidado ? EN_CONSOLIDADO : t.flete,
   ];
 }

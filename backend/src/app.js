@@ -2082,8 +2082,7 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       else await repo.crearTraslados(traslados);
     }
     for (const g of suyas) {
-      const { lat, lng } = traslados.find((t) => claveGuia(t.numero_guia) === claveGuia(g.numero_guia));
-      Object.assign(g, transporteCarga.cierreConTransporte(transporte, { lat, lng }, fecha), {
+      Object.assign(g, transporteCarga.cierreConTransporte(transporte, fecha), {
         eliminacion: '', motivo_eliminacion: '',
       });
       limpiarTransbordoAbierto(g);

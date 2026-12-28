@@ -44,7 +44,7 @@ const traslado = (n, mas = {}) => ({
   fecha: FECHA, numero_guia: `T001-${100200 + n}`, transporte: 'Cargo Demo', bultos: 2, peso: 0.3, volumen: 0.5,
   cliente: 'Cliente Demo', ruc: '20123456789', partida: 'Chiclayo', destino: 'AV. UNO 1, CAYMA - AREQUIPA - AREQUIPA',
   numero_pedido: '188169878', numero_entrega: '80213036', almacen: 'Almacen Chiclayo', hoja: 'DESP-0001', reescaneo: '',
-  lat: -6.77, lng: -79.84, escaneo: `escaneo-${n}`, flete_desde: 'Chiclayo', flete_hasta: 'Lima', flete: 36, ...mas,
+  escaneo: `escaneo-${n}`, flete_desde: 'Chiclayo', flete_hasta: 'Lima', flete: 36, ...mas,
 });
 const suelto = (n) => traslado(n, { bultos: null, peso: null, volumen: null, flete: null });
 const filasDe = (titulo) => [...mockHoja.pestanas.values()].find((p) => p.titulo === titulo)?.filas.slice(1) ?? [];
@@ -64,7 +64,7 @@ describe('pestañas de Traslado proveedor', () => {
     expect(await hoy()).toEqual([]);
     await repo.crearTraslados([traslado(1), traslado(2)]);
     expect(filasDe('Traslados')[0].slice(0, 4)).toEqual(['24/12/2026', '10:05:09', 'T001-100201', 'Cliente Demo']);
-    const { lat, lng, ruc, partida, reescaneo, ...leido } = traslado(1);
+    const { ruc, partida, reescaneo, ...leido } = traslado(1);
     const [uno, dos] = await hoy();
     expect(uno).toEqual({ ...leido, sucursal: '', origen: 'traslado', consolidado: '' });
     expect(dos.numero_guia).toBe('T001-100202');
