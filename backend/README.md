@@ -141,7 +141,9 @@ tercero no se les pide. Ver `src/kilometraje.js`.
 los almaceneros en "Traslado proveedor", un nombre por fila en la columna
 `nombre`. Se edita a mano; desde la app no se agregan.
 Las otras dos columnas dicen cuántos kilos cobra cada uno por 1 m³ (terrestre
-y aéreo): vacías, el volumen no cuenta para el flete.
+y aéreo): vacías, el volumen no cuenta para el flete, salvo en Log y Toscano,
+que cobran por el mayor entre el peso y el volumen tal como están anotados
+(`COBRAN_EL_MAYOR` en `src/fletes.js`).
 
 **Pestaña "Fletes"**: el tarifario, una fila por ruta de cada transporte. Se
 edita a mano y la app usa los precios nuevos la próxima vez que se escanea.

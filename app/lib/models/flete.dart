@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'despacho.dart' show numeroCorto;
+
 /// El flete de "Traslado proveedor": con el tarifario del transporte (pestaña
 /// "Fletes" del Excel, ver backend/src/fletes.js), hasta dónde lleva cada guía
 /// y cuánto cuesta.
@@ -175,12 +177,16 @@ class RutaFlete {
   }) {
     final deVolumen = (volumen ?? 0) * (kgPorM3 ?? 0);
     final kg = peso > deVolumen ? peso : deVolumen;
+    final porVolumen = deVolumen > peso;
+    // A 1 el volumen se compara directo con el peso: no son kilos.
+    final directo = porVolumen && kgPorM3 == 1;
+    final cobrado = directo ? numeroCorto(_centavos(kg)) : _kilos(kg);
     final tramo = tramos.where((t) => t.abarca(kg)).firstOrNull;
     if (tramo?.fijo case final fijo?) {
       final veces = tramo!.porBulto && (bultos ?? 1) > 1 ? bultos! : 1;
       return CuentaFlete(
-        kg: kg,
-        porVolumen: deVolumen > peso,
+        kilos: cobrado,
+        porVolumen: porVolumen,
         concepto: veces > 1
             ? '$veces bultos × ${soles(fijo)}'
             : 'Tarifa fija hasta ${_kilos(tramo.hasta ?? kg)}',
@@ -198,9 +204,9 @@ class RutaFlete {
         0;
     final suma = _centavos(kg * porKg + cargo);
     return CuentaFlete(
-      kg: kg,
-      porVolumen: deVolumen > peso,
-      concepto: '${_kilos(kg)} × ${_tarifa(porKg)}',
+      kilos: cobrado,
+      porVolumen: porVolumen,
+      concepto: '$cobrado × ${_tarifa(porKg)}',
       subtotal: _centavos(kg * porKg),
       base: cargo,
       minimo: minimo,
@@ -222,7 +228,7 @@ String _kilos(double kg) {
 /// De dónde sale el flete.
 class CuentaFlete {
   const CuentaFlete({
-    required this.kg,
+    required this.kilos,
     required this.concepto,
     required this.subtotal,
     required this.total,
@@ -231,8 +237,9 @@ class CuentaFlete {
     this.minimo = 0,
   });
 
-  /// Los kilos que se cobran: el peso, o el volumen llevado a kilos si es más.
-  final double kg;
+  /// Lo que se cobra: "15 kg" del peso o, si es más, del volumen llevado a
+  /// kilos; "20" si el volumen se cobra tal cual.
+  final String kilos;
   final bool porVolumen;
 
   /// "100 kg × S/ 0.82".
@@ -242,7 +249,6 @@ class CuentaFlete {
   final double minimo;
   final double total;
 
-  String get kilos => _kilos(kg);
   bool get cobraMinimo => minimo > _centavos(subtotal + base);
 }
 

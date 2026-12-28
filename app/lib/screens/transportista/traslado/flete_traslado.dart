@@ -224,7 +224,7 @@ class _DetalleFlete extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           dato(
-            c.porVolumen ? 'Peso cobrado (por volumen)' : 'Peso cobrado',
+            c.porVolumen ? 'Volumen cobrado (más que el peso)' : 'Peso cobrado',
             c.kilos,
           ),
           dato(c.concepto, soles(c.subtotal)),

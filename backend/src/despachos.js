@@ -193,7 +193,7 @@ function medida(valor) {
 
 const MAX_BULTOS = 9999;
 const MAX_PESO_KG = 99999;
-const MAX_VOLUMEN_M3 = 999;
+const MAX_VOLUMEN = 99999;
 
 /** Los bultos: un entero; null si no se sabe. */
 function bultosDe(valor) {
@@ -210,7 +210,7 @@ function pesoDe(valor) {
 /** El volumen en m³, hasta con 3 decimales ("1,200" es 1.2); null si no se sabe. */
 function volumenDe(valor) {
   const n = medida(typeof valor === 'string' ? valor.replace(',', '.') : valor);
-  return n !== null && n <= MAX_VOLUMEN_M3 ? Math.round(n * 1000) / 1000 || null : null;
+  return n !== null && n <= MAX_VOLUMEN ? Math.round(n * 1000) / 1000 || null : null;
 }
 
 /**

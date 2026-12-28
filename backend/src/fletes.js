@@ -108,12 +108,23 @@ const leerTransportes = (filas) => filas
   .map((f) => ({ nombre: texto(f[0]), terrestre: precio(f[1]), aereo: precio(f[2]) }))
   .filter((t) => t.nombre);
 
-/** Las rutas de un transporte y cuántos kilos cobra por m³. */
+/**
+ * Los que cobran por el mayor entre el peso y el volumen tal como están
+ * anotados, sin convertir: 0.4 de peso y 20 de volumen se cobran como 20. Es
+ * la fórmula del tarifario original: MAX(PESO, VOLUMEN).
+ */
+const COBRAN_EL_MAYOR = new Set(['log', 'toscano']);
+
+/**
+ * Las rutas de un transporte y cuántos kilos cobra por cada unidad de volumen
+ * (1: el volumen se compara directo con el peso).
+ */
 function tarifarioDe(transporte, fletes, transportes) {
   const suyo = (nombre) => clave(nombre) === clave(transporte);
-  const { terrestre = null, aereo = null } = transportes.find((t) => suyo(t.nombre)) || {};
+  const { terrestre, aereo } = transportes.find((t) => suyo(t.nombre)) || {};
+  const directo = COBRAN_EL_MAYOR.has(clave(transporte)) ? 1 : null;
   return {
-    kg_por_m3: { terrestre, aereo },
+    kg_por_m3: { terrestre: terrestre ?? directo, aereo: aereo ?? directo },
     rutas: fletes.filter((r) => suyo(r.transporte)).map(({ transporte: _, ...ruta }) => ruta),
   };
 }

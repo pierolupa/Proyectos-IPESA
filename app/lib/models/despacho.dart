@@ -26,7 +26,7 @@ double? volumenEscrito(String texto) {
         .replaceFirst(RegExp(r'\s*(m3|m³)$'), '')
         .replaceFirst(',', '.'),
   );
-  return n != null && n <= 999 ? n : null;
+  return n != null && n <= 99999 ? n : null;
 }
 
 /// "0.3", "15": sin decimales de más.

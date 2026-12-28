@@ -183,7 +183,7 @@ describe('la hoja impresa', () => {
 
 test('volumen como lo escriben', () => {
   expect(['0.5', '1,200', '0.08 m3', '2m³', '.5', 1.2345].map(volumenDe)).toEqual([0.5, 1.2, 0.08, 2, 0.5, 1.235]);
-  expect(['', null, '0', 'V', '30x20', 5000].map(volumenDe)).toEqual(Array(6).fill(null));
+  expect(['', null, '0', 'V', '30x20', 999999].map(volumenDe)).toEqual(Array(6).fill(null));
 });
 
 test('peso y bultos como los escriben', () => {

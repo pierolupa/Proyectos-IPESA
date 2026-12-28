@@ -74,6 +74,23 @@ void main() {
     expect(r.cuenta(300, volumen: 1, kgPorM3: 250)!.porVolumen, isFalse);
   });
 
+  test('Log y Toscano: el volumen se compara directo con el peso', () {
+    const r = RutaFlete(
+      origen: 'LIMA',
+      destino: 'ICA',
+      tramos: [TramoFlete(porKg: 1.5)],
+      base: [(hasta: null, monto: 5)],
+      minimo: 20,
+    );
+    final c = r.cuenta(0.4, volumen: 20, kgPorM3: 1)!;
+    expect(c.total, 35);
+    expect(c.concepto, '20 × S/ 1.50');
+    expect((c.kilos, c.porVolumen, c.cobraMinimo), ('20', true, false));
+    // Con más peso que volumen, el peso.
+    final p = r.cuenta(30, volumen: 20, kgPorM3: 1)!;
+    expect((p.total, p.kilos, p.porVolumen), (50, '30 kg', false));
+  });
+
   test('la ciudad de una dirección', () {
     expect(ciudadDe('AV. UNO 1, CAYMA - AREQUIPA - AREQUIPA'), 'Arequipa');
     expect(ciudadDe('AV. 1, MOLLENDO - ISLAY - AREQUIPA'), 'Mollendo');

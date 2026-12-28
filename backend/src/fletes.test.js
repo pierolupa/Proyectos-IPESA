@@ -65,6 +65,16 @@ describe('tarifario', () => {
     expect(tarifarioDe('Otro', fletes, transportes)).toEqual({ kg_por_m3: { terrestre: null, aereo: null }, rutas: [] });
   });
 
+  it('Log y Toscano comparan el volumen directo con el peso', () => {
+    const transportes = leerTransportes([['Log'], ['Toscano', '', ''], ['Aval']]);
+    for (const t of ['Log', 'TOSCANO']) {
+      expect(tarifarioDe(t, [], transportes).kg_por_m3).toEqual({ terrestre: 1, aereo: 1 });
+    }
+    expect(tarifarioDe('Aval', [], transportes).kg_por_m3).toEqual({ terrestre: null, aereo: null });
+    // Si algún día se llena en la hoja, vale lo de la hoja.
+    expect(tarifarioDe('Log', [], leerTransportes([['Log', 250]])).kg_por_m3).toEqual({ terrestre: 250, aereo: 1 });
+  });
+
   it('del flete que manda la app se guarda solo lo válido', () => {
     expect(fleteDe({ desde: ' Piura ', hasta: 'Lima', monto: 36.004 }))
       .toEqual({ flete_desde: 'Piura', flete_hasta: 'Lima', flete: 36 });
