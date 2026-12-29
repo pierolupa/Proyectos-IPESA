@@ -171,11 +171,12 @@ List<PasoGuia> pasosDeGuia(
             ('Salió de', d.almacen),
             ('Transporte', d.transporte),
             if (d.esTraslado) ...[
-              ('Hoja de despacho', d.hojaDespacho),
-              ('Consolidado', d.consolidadoTexto),
-              (d.etiquetaBultos, d.bultosTexto),
-              (d.etiquetaPeso, d.pesoTexto),
-              (d.etiquetaVolumen, d.volumenTexto),
+              // En un consolidado son del lote entero, no de esta guía.
+              if (d.consolidado.isEmpty) ...[
+                ('Bultos', d.bultosTexto),
+                ('Peso', d.pesoTexto),
+                ('Volumen', d.volumenTexto),
+              ],
               ('Destino', d.destino),
               ('Lo lleva hasta', d.loLlevaHasta),
             ],

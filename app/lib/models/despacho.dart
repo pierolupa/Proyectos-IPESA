@@ -78,8 +78,6 @@ class Despacho {
     this.loLlevaHasta = '',
     this.almacenTraslado = '',
     this.consolidado = '',
-    this.guiasLote,
-    this.hojaDespacho = '',
   });
 
   final String numeroGuia;
@@ -115,25 +113,8 @@ class Despacho {
   /// Solo en los traslados: la cuenta que lo mandó ("Almacen Chiclayo").
   final String almacenTraslado;
 
-  /// El consolidado en el que va ("CONS-0001"; vacío si va sola) y cuántas
-  /// guías lleva.
+  /// El consolidado en el que va ("CONS-0001"; vacío si va sola).
   final String consolidado;
-  final int? guiasLote;
-
-  /// La hoja de despacho en la que salió ("DESP-0001").
-  final String hojaDespacho;
-
-  /// Los bultos, el peso y el volumen son del lote entero si va en un consolidado.
-  String get etiquetaBultos =>
-      consolidado.isEmpty ? 'Bultos' : 'Bultos del lote';
-  String get etiquetaPeso => consolidado.isEmpty ? 'Peso' : 'Peso del lote';
-  String get etiquetaVolumen =>
-      consolidado.isEmpty ? 'Volumen' : 'Volumen del lote';
-
-  /// "CONS-0001 (3 guías)".
-  String get consolidadoTexto => consolidado.isEmpty || guiasLote == null
-      ? consolidado
-      : '$consolidado (${guiasTexto(guiasLote!)})';
 
   bool get esSantaClara => origen == 'santa_clara';
   bool get esTraslado => origen == 'traslado';
@@ -186,7 +167,5 @@ class Despacho {
     loLlevaHasta: json['flete_hasta'] as String? ?? '',
     almacenTraslado: json['almacen'] as String? ?? '',
     consolidado: json['consolidado'] as String? ?? '',
-    guiasLote: (json['guias_lote'] as num?)?.toInt(),
-    hojaDespacho: json['hoja'] as String? ?? '',
   );
 }

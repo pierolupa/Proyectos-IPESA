@@ -71,17 +71,17 @@ class RastreoDetalleScreen extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(
             numeroGuia,
-            style: Ipesa.titulo(pc ? 44 : 28, color: Colors.white),
+            style: Ipesa.titulo(pc ? 34 : 28, color: Colors.white),
           ),
         ),
         Text(
           'Guía de remisión',
           style: TextStyle(
-            fontSize: pc ? 17 : 14,
+            fontSize: pc ? 15 : 14,
             color: Ipesa.suaveSobreNegro,
           ),
         ),
-        SizedBox(height: pc ? 24 : 16),
+        SizedBox(height: pc ? 18 : 16),
         if (despacho != null)
           _Boleto.despacho(despacho)
         else if (guia == null)
@@ -142,10 +142,10 @@ class RastreoDetalleScreen extends StatelessWidget {
                             child: Center(
                               heightFactor: pc ? null : 1,
                               child: _Portada(
-                                alto: pc ? 190 : 114,
+                                alto: pc ? 150 : 114,
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(
-                                    maxWidth: pc ? 1180 : 480,
+                                    maxWidth: pc ? 980 : 480,
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -388,7 +388,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
             child: Transform.rotate(
               angle: -9 * math.pi / 180,
               child: MediaQuery.withClampedTextScaling(
-                minScaleFactor: _enPc(context) ? 1.45 : 1,
+                minScaleFactor: _enPc(context) ? 1.2 : 1,
                 child: _Sello(texto: texto, fecha: fecha, detalles: detalles),
               ),
             ),
@@ -399,14 +399,14 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   );
 
   TextStyle get _estiloCliente => TextStyle(
-    fontSize: _enPc(context) ? 20 : 16,
+    fontSize: _enPc(context) ? 18 : 16,
     fontWeight: FontWeight.w700,
     color: Ipesa.texto,
   );
 
   /// Entre una fila de datos y la siguiente.
   Widget get _hueco => _enPc(context)
-      ? const Divider(height: 29, color: Ipesa.segmento)
+      ? const Divider(height: 21, color: Ipesa.segmento)
       : const SizedBox(height: 10);
 
   /// Una guía de una hoja de despachos (Ate o Santa Clara): lo que se sabe
@@ -415,7 +415,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   Widget _boletoDespacho(Despacho d) {
     final datos = Padding(
       padding: _enPc(context)
-          ? const EdgeInsets.all(32)
+          ? const EdgeInsets.all(24)
           : const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,7 +438,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     );
     final talon = Padding(
       padding: _enPc(context)
-          ? const EdgeInsets.all(32)
+          ? const EdgeInsets.all(24)
           : const EdgeInsets.fromLTRB(20, 6, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -471,32 +471,21 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
   List<Widget> _datosDespacho(Despacho d) => [
     if (d.esTraslado) ...[
       _Dato('Destino', d.destino),
-      _hueco,
-      if (d.loLlevaHasta.isNotEmpty) ...[
-        _Dato('Lo lleva hasta', d.loLlevaHasta),
+      // En un consolidado son del lote entero, no de esta guía.
+      if (d.consolidado.isEmpty) ...[
         _hueco,
-      ],
-      if (d.consolidado.isNotEmpty || d.hojaDespacho.isNotEmpty) ...[
-        _par(
-          _Dato('Consolidado', d.consolidadoTexto),
-          _Dato('Hoja de despacho', d.hojaDespacho),
-        ),
-        _hueco,
-      ],
-      _par(
-        _Dato(d.etiquetaBultos, d.bultosTexto),
-        _Dato(d.etiquetaPeso, d.pesoTexto),
-      ),
-      if (d.volumen != null) ...[
-        _hueco,
-        _Dato(d.etiquetaVolumen, d.volumenTexto),
+        _par(_Dato('Bultos', d.bultosTexto), _Dato('Peso', d.pesoTexto)),
+        if (d.volumen != null) ...[_hueco, _Dato('Volumen', d.volumenTexto)],
       ],
     ] else
       _Dato('Sucursal IPESA', d.sucursal),
     _hueco,
     _par(_Dato('Recogida en', d.almacen), _Dato('Entregada a', d.transporte)),
     _hueco,
-    _Dato('Salió', _salida(d)),
+    if (d.loLlevaHasta.isNotEmpty)
+      _par(_Dato('Lo lleva hasta', d.loLlevaHasta), _Dato('Salió', _salida(d)))
+    else
+      _Dato('Salió', _salida(d)),
   ];
 
   /// Dónde se recogió y se entregó, cuándo salió y quién la lleva.
@@ -569,7 +558,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
 
     final datos = Padding(
       padding: _enPc(context)
-          ? const EdgeInsets.all(32)
+          ? const EdgeInsets.all(24)
           : const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -605,7 +594,7 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
 
     final talon = Padding(
       padding: _enPc(context)
-          ? const EdgeInsets.all(32)
+          ? const EdgeInsets.all(24)
           : const EdgeInsets.fromLTRB(20, 6, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -692,13 +681,13 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
     );
     return Padding(
       padding: _enPc(context)
-          ? const EdgeInsets.fromLTRB(32, 0, 32, 28)
+          ? const EdgeInsets.fromLTRB(24, 0, 24, 22)
           : const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Divider(height: _enPc(context) ? 1 : 24),
-          if (_enPc(context)) const SizedBox(height: 22),
+          if (_enPc(context)) const SizedBox(height: 16),
           LineaTiempo(pasos: pasos, alVerFoto: _verFoto),
         ],
       ),
@@ -724,11 +713,11 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
                         Expanded(child: datos),
                         const VerticalDivider(
                           width: 1,
-                          indent: 32,
-                          endIndent: 32,
+                          indent: 24,
+                          endIndent: 24,
                         ),
                         SizedBox(
-                          width: 420,
+                          width: 340,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -754,9 +743,9 @@ class _BoletoState extends State<_Boleto> with SingleTickerProviderStateMixin {
               borderRadius: BorderRadius.circular(Ipesa.radio),
               boxShadow: Ipesa.sombraSuave,
             ),
-            // En la PC hay sitio: todo el texto de la hoja, más grande.
+            // En la PC, el texto de la hoja un poco más grande.
             child: MediaQuery.withClampedTextScaling(
-              minScaleFactor: 1.2,
+              minScaleFactor: 1.05,
               child: boleto,
             ),
           )

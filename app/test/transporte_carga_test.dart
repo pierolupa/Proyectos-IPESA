@@ -757,7 +757,7 @@ void main() {
     expect(d.medidas, '2 bultos · 15 kg');
   });
 
-  test('un consolidado y su hoja se ven en Rastrear', () {
+  test('un consolidado en Rastrear: sin la hoja ni el peso del lote', () {
     final d = Despacho.fromJson({
       ..._traslado('T1', 'CARGO DEMO', {'bultos': 5, 'peso': 48}),
       'consolidado': 'CONS-0001',
@@ -773,9 +773,11 @@ void main() {
       lugarEntrega: (_) => '',
       enAgencia: (_) => false,
     ).single;
-    expect(paso.datos, contains(('Hoja de despacho', 'DESP-0002')));
-    expect(paso.datos, contains(('Consolidado', 'CONS-0001 (3 guías)')));
-    expect(paso.datos, contains(('Peso del lote', '48 kg')));
+    // Ni la hoja, ni el consolidado, ni lo que pesa todo el lote.
+    expect(
+      paso.datos.where((d) => d.$2.isNotEmpty).map((d) => d.$1),
+      unorderedEquals(['Salió de', 'Transporte', 'Destino', 'Registrada en']),
+    );
     // El pedido se busca con o sin los ceros con que está impreso.
     for (final buscado in ['188169878', '0188169878']) {
       final f = FiltrosRastreo(numeroPedido: buscado);
