@@ -8,10 +8,10 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'agencias_sheet.dart';
 
-/// Las agencias de transporte como casitas pequeñas, para saber cuáles hay
-/// cerca. Van debajo de las guías; al tocar una sale su ficha (dirección,
+/// Las agencias de transporte como pines naranjas, para saber cuáles hay
+/// cerca: la punta señala el sitio. Van debajo de las guías; al tocar una sale su ficha (dirección,
 /// teléfono y destinos), y de cerca el nombre se lee sin tocarla. Las que
-/// quedarían encimadas se juntan en una casa con cuántas son: al tocarla
+/// quedarían encimadas se juntan en un pin con cuántas son: al tocarlo
 /// sale la lista, y al acercar el mapa se van separando.
 class CapaAgencias extends StatefulWidget {
   const CapaAgencias({super.key});
@@ -68,6 +68,7 @@ class _CapaAgenciasState extends State<CapaAgencias> {
           if (g.agencias.length > 1)
             Marker(
               point: camara.unprojectAtZoom(g.centro),
+              alignment: Alignment.topCenter,
               width: _Grupo.zona,
               height: _Grupo.zona,
               child: _Grupo(g.agencias),
@@ -75,12 +76,13 @@ class _CapaAgenciasState extends State<CapaAgencias> {
           else
             Marker(
               point: LatLng(g.agencias.single.lat, g.agencias.single.lng),
-              width: _conNombre.contains(g) ? 130 : _Punto.zona,
-              height: _conNombre.contains(g) ? 56 : _Punto.zona,
+              alignment: Alignment.topCenter,
+              width: _Punto.zona,
+              height: _Punto.zona,
               child: _Punto(
                 agencia: g.agencias.single,
                 // De lejos, más chico.
-                tamano: camara.zoom < 14 ? 18 : 22,
+                tamano: camara.zoom < 14 ? 30 : 36,
                 conNombre: _conNombre.contains(g),
               ),
             ),
@@ -119,7 +121,7 @@ class BotonAgencias extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  PuntoAgencia(tamano: 20),
+                  PuntoAgencia(tamano: 24),
                   SizedBox(width: 8),
                   Text(
                     'Buscar agencia',
@@ -154,7 +156,7 @@ class GrupoAgencias {
 List<GrupoAgencias> agruparAgencias(
   List<Agencia> agencias,
   Offset Function(Agencia) enPixeles, {
-  double distancia = 36,
+  double distancia = 40,
 }) {
   final grupos = [
     for (final a in agencias) GrupoAgencias([a], enPixeles(a)),
@@ -187,12 +189,11 @@ class _Grupo extends StatelessWidget {
 
   final List<Agencia> agencias;
 
-  static const double zona = 36;
+  static const double zona = 44;
 
   @override
   Widget build(BuildContext context) {
     final cuantas = agencias.length;
-    final tamano = cuantas < 10 ? 28.0 : 34.0;
     return Tooltip(
       message: [
         '$cuantas agencias',
@@ -202,8 +203,9 @@ class _Grupo extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => verAgencias(context, agencias),
-        child: Center(
-          child: PuntoAgencia(tamano: tamano, cantidad: cuantas),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: PuntoAgencia(tamano: 40, cantidad: cuantas),
         ),
       ),
     );
@@ -221,8 +223,8 @@ class _Punto extends StatelessWidget {
   final double tamano;
   final bool conNombre;
 
-  /// Lo que se puede tocar: más que el punto, para el dedo.
-  static const double zona = 32;
+  /// Lo que se puede tocar: más que el pin, para el dedo.
+  static const double zona = 36;
 
   @override
   Widget build(BuildContext context) {
@@ -237,35 +239,38 @@ class _Punto extends StatelessWidget {
         onTap: () => verAgencias(context, [agencia]),
         child: SizedBox.square(
           dimension: zona,
-          child: Center(child: PuntoAgencia(tamano: tamano)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: PuntoAgencia(tamano: tamano),
+          ),
         ),
       ),
     );
     if (!conNombre) return punto;
     return Stack(
       clipBehavior: Clip.none,
-      alignment: Alignment.center,
       children: [
         punto,
+        // Debajo de la punta, más ancho que el pin.
         Positioned(
-          top: 41,
+          top: zona + 3,
+          left: (zona - 130) / 2,
+          width: 130,
           child: IgnorePointer(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Text(
-                agencia.nombre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  height: 1.1,
-                  fontWeight: FontWeight.w600,
-                  color: PuntoAgencia.color,
-                  shadows: [
-                    Shadow(color: Ipesa.negro, blurRadius: 3),
-                    Shadow(color: Ipesa.negro, blurRadius: 3),
-                  ],
-                ),
+            child: Text(
+              agencia.nombre,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                color: PuntoAgencia.color,
+                shadows: [
+                  Shadow(color: Ipesa.negro, blurRadius: 3),
+                  Shadow(color: Ipesa.negro, blurRadius: 3),
+                ],
               ),
             ),
           ),
@@ -275,75 +280,150 @@ class _Punto extends StatelessWidget {
   }
 }
 
-/// La marca de una agencia, en el mapa y en su leyenda: una casita ámbar. Si
-/// son varias juntas, lleva cuántas en vez de la puerta.
+/// La marca de una agencia, en el mapa y en su leyenda: un pin naranja con un
+/// local adentro. Si son varias juntas, lleva cuántas en la esquina.
 class PuntoAgencia extends StatelessWidget {
-  const PuntoAgencia({super.key, this.tamano = 16, this.cantidad = 1});
+  const PuntoAgencia({super.key, this.tamano = 18, this.cantidad = 1});
 
-  /// Ámbar: no se confunde con los almacenes (blanco), las guías (blanco y
+  /// Naranja: no se confunde con los almacenes (blanco), las guías (blanco y
   /// negro) ni las unidades (verde).
-  static const color = Color(0xFFFFB938);
+  static const color = Color(0xFFFF9A2E);
 
   final double tamano;
   final int cantidad;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: tamano,
-    child: CustomPaint(
-      painter: _Casa(conPuerta: cantidad < 2),
-      child: cantidad < 2
-          ? null
-          : Align(
-              // En el cuerpo de la casa, debajo del techo.
-              alignment: const Alignment(0, .52),
-              child: Text(
-                '$cantidad',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  color: Ipesa.negro,
-                ),
+  Widget build(BuildContext context) {
+    final pin = SizedBox.square(
+      dimension: tamano,
+      child: const CustomPaint(painter: _Pin()),
+    );
+    if (cantidad < 2) return pin;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        pin,
+        Positioned(
+          top: -2,
+          left: tamano * .56,
+          child: Container(
+            height: 16,
+            constraints: const BoxConstraints(minWidth: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFB83A00),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
+            child: Text(
+              '$cantidad',
+              style: const TextStyle(
+                fontSize: 10.5,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
               ),
             ),
-    ),
-  );
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _Casa extends CustomPainter {
-  const _Casa({required this.conPuerta});
+/// El pin, dibujado sobre un cuadro de 64 × 64 con la punta abajo al centro.
+class _Pin extends CustomPainter {
+  const _Pin();
 
-  final bool conPuerta;
+  static final _globo = Path()
+    ..moveTo(32, 63)
+    ..cubicTo(28, 54, 8, 46, 8, 26)
+    ..arcToPoint(const Offset(56, 26), radius: const Radius.circular(24))
+    ..cubicTo(56, 46, 36, 54, 32, 63)
+    ..close();
+
+  static final _brillo = Path()
+    ..moveTo(13, 22)
+    ..arcToPoint(const Offset(41, 7), radius: const Radius.circular(20))
+    ..arcToPoint(
+      const Offset(13, 22),
+      radius: const Radius.circular(28),
+      clockwise: false,
+    )
+    ..close();
+
+  static final _techo = Path()
+    ..moveTo(32, 10.5)
+    ..lineTo(49.5, 26)
+    ..lineTo(48, 29)
+    ..lineTo(16, 29)
+    ..lineTo(14.5, 26)
+    ..close();
+
+  /// La mitad del techo que queda en sombra.
+  static final _techoSombra = Path()
+    ..moveTo(32, 10.5)
+    ..lineTo(49.5, 26)
+    ..lineTo(48, 29)
+    ..lineTo(32, 29)
+    ..close();
+
+  static final _naranja = Paint()
+    ..shader = const RadialGradient(
+      center: Alignment(-.3, -.5),
+      radius: .9,
+      colors: [Color(0xFFFFC98A), PuntoAgencia.color, Color(0xFFE86500)],
+      stops: [0, .45, 1],
+    ).createShader(const Rect.fromLTRB(8, 2, 56, 63));
+
+  static final _pared = Paint()
+    ..shader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Colors.white, Color(0xFFFFE6CC)],
+    ).createShader(const Rect.fromLTRB(19, 25, 45, 43));
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (w, h) = (size.width, size.height);
-    final casa = Path()
-      ..moveTo(w * .5, h * .04)
-      ..lineTo(w * .98, h * .45)
-      ..lineTo(w * .86, h * .45)
-      ..lineTo(w * .86, h * .97)
-      ..lineTo(w * .14, h * .97)
-      ..lineTo(w * .14, h * .45)
-      ..lineTo(w * .02, h * .45)
-      ..close();
-    final borde = Paint()
-      ..color = Ipesa.negro
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = 3;
-    // El borde va por detrás: separa la casa del mapa sin achicarla.
+    final negro = Paint()..color = Ipesa.negro;
     canvas
-      ..drawPath(casa, borde)
-      ..drawPath(casa, Paint()..color = PuntoAgencia.color);
-    if (!conPuerta) return;
-    canvas.drawRect(
-      Rect.fromLTRB(w * .39, h * .58, w * .61, h * .97),
-      Paint()..color = Ipesa.negro,
-    );
+      ..save()
+      ..scale(size.width / 64, size.height / 64)
+      // Sombra en el suelo.
+      ..drawOval(
+        Rect.fromCenter(center: const Offset(32, 61.5), width: 24, height: 7),
+        Paint()..color = Colors.black.withValues(alpha: .4),
+      )
+      ..drawPath(
+        _globo,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 5,
+      )
+      ..drawPath(_globo, _naranja)
+      ..drawPath(_brillo, Paint()..color = Colors.white.withValues(alpha: .5))
+      // El costado del local.
+      ..drawRect(
+        const Rect.fromLTRB(45, 28, 48.5, 43),
+        Paint()..color = const Color(0xFFB34A00),
+      )
+      ..drawRect(const Rect.fromLTRB(19, 25, 45, 43), _pared)
+      ..drawPath(_techo, Paint()..color = const Color(0xFF2B3238))
+      ..drawPath(_techoSombra, negro)
+      ..drawRect(const Rect.fromLTRB(24.5, 32, 39.5, 43), negro);
+    // La cortina de la puerta.
+    final raya = Paint()
+      ..color = const Color(0xFF8A949C)
+      ..strokeWidth = 1;
+    for (final y in const [35.5, 39.0]) {
+      canvas.drawLine(Offset(24.5, y), Offset(39.5, y), raya);
+    }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_Casa anterior) => anterior.conPuerta != conPuerta;
+  bool shouldRepaint(_Pin anterior) => false;
 }

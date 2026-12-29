@@ -188,7 +188,7 @@ class FichaAgencia extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 2, right: 12),
-            child: PuntoAgencia(tamano: 26),
+            child: PuntoAgencia(tamano: 30),
           ),
           Expanded(
             child: Column(

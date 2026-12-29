@@ -149,12 +149,13 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    await tester.tapAt(alLado);
+    // El pin queda encima del sitio que señala su punta.
+    await tester.tapAt(alLado - const Offset(0, 18));
     await tester.pumpAndSettle();
     expect(find.text('Pegada'), findsOneWidget);
   });
 
-  testWidgets('Las que están muy juntas salen en una casa con su lista', (
+  testWidgets('Las que están muy juntas salen en un pin con su lista', (
     tester,
   ) async {
     await _mapa(
