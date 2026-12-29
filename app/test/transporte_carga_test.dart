@@ -329,6 +329,7 @@ void main() {
     await tocar(tester, find.text('Empezar a escanear'));
     expect(find.text('Se agregan a DESP-0001'), findsOneWidget);
     await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Terminar'));
     await tocar(tester, find.text('Despachar 1 guía'));
     expect(servidor.despachos.last['hoja'], d['hoja']);
     expect(find.text('3 guías'), findsOneWidget);
@@ -340,6 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     await nuevaHoja(tester);
     await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Terminar'));
     await tocar(tester, find.text('Despachar 1 guía'));
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -351,6 +353,52 @@ void main() {
     expect(find.text('Pendientes · 1'), findsOneWidget);
     expect(find.text('Entregadas hoy · 0'), findsOneWidget);
   });
+
+  for (final consolidado in [false, true]) {
+    testWidgets(
+      'fotos seguidas, ${consolidado ? 'consolidado' : 'individual'}',
+      (tester) async {
+        servidor.lecturas.addAll([
+          for (final n in ['T1', 'T2', 'T3', 'T4'])
+            _lectura(n, bultos: 1, peso: 1),
+        ]);
+        await abrir(tester);
+        await abrirTraslado(tester);
+        await nuevaHoja(tester, consolidado: consolidado);
+        await tocar(tester, find.text('Tomar foto'));
+        expect(find.text('Foto 1'), findsOneWidget);
+        expect(find.text('1 leída'), findsOneWidget);
+        await tocar(tester, find.text('Tomar otra foto'));
+        await tocar(tester, find.text('Tomar otra foto'));
+        expect(find.text('Foto 3'), findsOneWidget);
+        expect(find.text('3 leídas'), findsOneWidget);
+        // Si cierra la cámara sin tomar nada, sigue ahí.
+        final camara = CapturaTrasladoScreen.tomarFoto;
+        CapturaTrasladoScreen.tomarFoto = () async => const [];
+        await tocar(tester, find.text('Tomar otra foto'));
+        expect(find.text('Foto 3'), findsOneWidget);
+        // Repetir cambia la última, no agrega otra.
+        CapturaTrasladoScreen.tomarFoto = camara;
+        await tocar(tester, find.text('Repetir esta foto'));
+        expect(find.text('Foto 3'), findsOneWidget);
+        await tocar(tester, find.text('Terminar'));
+        expect(find.text('Foto 3'), findsNothing);
+        for (final n in ['T1', 'T2', 'T4']) {
+          await tester.scrollUntilVisible(
+            find.text(n),
+            80,
+            scrollable: find
+                .descendant(
+                  of: find.byType(ListView).last,
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        }
+        expect(find.text('T3'), findsNothing);
+      },
+    );
+  }
 
   testWidgets('sin peso o bultos claros, los escribe mirando la foto', (
     tester,
@@ -666,6 +714,7 @@ void main() {
     await abrirTraslado(tester);
     await nuevaHoja(tester);
     await tocar(tester, find.text('Tomar foto'));
+    await tocar(tester, find.text('Terminar'));
     await tocar(tester, find.text('Despachar 1 guía'));
     await tocar(tester, find.text('Imprimir'));
     expect(impresas.single, contains('DESP-0001'));

@@ -106,6 +106,9 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   /// Cómo quedó la hoja después del último envío.
   HojaDespacho? _hoja;
 
+  /// Avisa a la ventana de las fotos seguidas, que va encima de esta pantalla.
+  final _cambios = ValueNotifier(0);
+
   int get _maximo => widget.consolidado ? maxConsolidado : maxTraslados;
 
   @override
@@ -125,10 +128,17 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   }
 
   @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _cambios.value++;
+  }
+
+  @override
   void dispose() {
     for (final f in _fotos) {
       f.dispose();
     }
+    _cambios.dispose();
     _bultos.dispose();
     _peso.dispose();
     _volumen.dispose();
@@ -138,6 +148,29 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   void _avisar(String texto) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(texto)));
+
+  /// Las fotos van seguidas: después de cada una se puede tomar otra ahí
+  /// mismo, hasta que se toque "Terminar".
+  Future<void> _tomarFotos() async {
+    final antes = _fotos.length;
+    await _agregar(CapturaTrasladoScreen.tomarFoto);
+    if (!mounted || _fotos.length == antes) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      builder: (_) => ListenableBuilder(
+        listenable: _cambios,
+        builder: (_, _) => _FotosSeguidas(
+          fotos: _fotos,
+          maximo: _maximo,
+          alTomarOtra: () => _agregar(CapturaTrasladoScreen.tomarFoto),
+          alRepetir: () => _repetir(_fotos.last),
+        ),
+      ),
+    );
+  }
 
   /// Abre la cámara o la galería. Con [enLugarDe], la foto nueva reemplaza a
   /// esa.
@@ -541,9 +574,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
                     child: _BotonFoto(
                       icono: Icons.photo_camera_outlined,
                       texto: _fotos.isEmpty ? 'Tomar foto' : 'Otra foto',
-                      onPressed: puede && cabe
-                          ? () => _agregar(CapturaTrasladoScreen.tomarFoto)
-                          : null,
+                      onPressed: puede && cabe ? _tomarFotos : null,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -913,6 +944,118 @@ class _TransporteElegido extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// La foto que se acaba de tomar y qué sigue: otra, repetirla o terminar.
+class _FotosSeguidas extends StatelessWidget {
+  const _FotosSeguidas({
+    required this.fotos,
+    required this.maximo,
+    required this.alTomarOtra,
+    required this.alRepetir,
+  });
+
+  final List<FotoTraslado> fotos;
+  final int maximo;
+  final VoidCallback alTomarOtra;
+  final VoidCallback alRepetir;
+
+  /// Cómo van las lecturas: lo que haya que repetir se sabe con la guía
+  /// todavía a la mano.
+  Widget _lecturas() {
+    final leyendo = fotos.where((f) => f.leyendose).length;
+    final leidas = fotos.where((f) => f.leida).length;
+    final mal = fotos.length - leyendo - leidas;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: [
+              if (leidas > 0) leidas == 1 ? '1 leída' : '$leidas leídas',
+              if (leyendo > 0) 'leyendo $leyendo…',
+            ].join(' · '),
+          ),
+          if (mal > 0)
+            TextSpan(
+              text: '${mal < fotos.length ? ' · ' : ''}$mal por revisar',
+              style: const TextStyle(
+                color: colorAviso,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        ],
+      ),
+      style: const TextStyle(fontSize: 14, color: Ipesa.textoSuave),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (fotos.isEmpty) return const SizedBox.shrink();
+    final cabe = fotos.length < maximo;
+    final ultima = fotos.last;
+    final mala =
+        ultima.estado == EstadoFoto.repetir ||
+        ultima.estado == EstadoFoto.fallo;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Foto ${fotos.length}',
+            style: Ipesa.titulo(22, color: Ipesa.texto),
+          ),
+          const SizedBox(height: 2),
+          _lecturas(),
+          const SizedBox(height: 14),
+          Flexible(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Ipesa.radio),
+              child: ColoredBox(
+                color: Ipesa.negro,
+                child: Image.memory(
+                  ultima.bytes,
+                  height: MediaQuery.sizeOf(context).height * .46,
+                  fit: BoxFit.contain,
+                  cacheWidth: 900,
+                  gaplessPlayback: true,
+                  semanticLabel: 'La última foto',
+                ),
+              ),
+            ),
+          ),
+          if (mala)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _Estado(
+                '${ultima.titulo}. ${ultima.mensaje}',
+                bien: false,
+              ),
+            ),
+          Align(
+            child: TextButton.icon(
+              onPressed: alRepetir,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Repetir esta foto'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FilledButton.icon(
+            onPressed: cabe ? alTomarOtra : null,
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: Text(cabe ? 'Tomar otra foto' : 'Máximo $maximo fotos'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Terminar'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BotonFoto extends StatelessWidget {
