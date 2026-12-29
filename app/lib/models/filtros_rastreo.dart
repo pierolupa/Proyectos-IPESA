@@ -112,32 +112,57 @@ class FiltrosRastreo {
       despachos.where(aceptaDespacho).toList()
         ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
-  /// Lo que encuentra la búsqueda: las guías y los despachos sueltos. Un
-  /// despacho que siguió en la app cuenta como esa guía, no aparte.
-  ({List<Guia> guias, List<Despacho> despachos}) buscar(
+  /// Lo que encuentra la búsqueda, una vez cada guía aunque haya hecho varios
+  /// viajes (la llevaron a un almacén y de ahí al cliente, volvió a salir
+  /// tras un rechazo…), de la más reciente a la más antigua. Basta que
+  /// coincida uno de sus viajes; el estado es el del último. [llegoAlCliente]
+  /// dice si una tarea ya terminó fuera de nuestros almacenes.
+  List<GuiaEncontrada> buscar(
     Iterable<Guia> guias,
-    Iterable<Despacho> despachos,
-  ) {
+    Iterable<Despacho> despachos, {
+    required bool Function(Guia) llegoAlCliente,
+  }) {
     final union = unirDespachos(guias, despachos);
-    final encontradas = aplicar(guias);
-    final claves = {for (final g in encontradas) g.clave};
-    // También la guía cuyo despacho es el que coincide.
+    final viajes = conGrupo(null);
+    // Por número, la salida más reciente de las que coinciden.
+    final fechas = <String, DateTime>{};
+    void coincide(String numero, DateTime fecha) {
+      final antes = fechas[numero];
+      if (antes == null || fecha.isAfter(antes)) fechas[numero] = fecha;
+    }
+
     for (final g in guias) {
-      if (!claves.contains(g.clave) &&
-          (union.deGuia[g.clave]?.any(aceptaDespacho) ?? false)) {
-        encontradas.add(g);
+      // También la guía cuyo despacho es el que coincide.
+      if (viajes.acepta(g) ||
+          (union.deGuia[g.clave]?.any(viajes.aceptaDespacho) ?? false)) {
+        coincide(numeroComparable(g.numeroGuia), g.fechaCreacion);
       }
     }
-    // Una guía que salió por dos hojas es una sola: la última salida (las
-    // demás están en su línea de tiempo).
-    final vistas = <String>{};
-    return (
-      guias: encontradas,
-      despachos: [
-        for (final d in aplicarDespachos(union.sueltos))
-          if (vistas.add(d.numeroGuia.trim().toUpperCase())) d,
-      ],
-    );
+    for (final d in union.sueltos.where(viajes.aceptaDespacho)) {
+      coincide(numeroComparable(d.numeroGuia), d.fecha);
+    }
+
+    final tareas = <String, List<Guia>>{};
+    for (final g in guias) {
+      final n = numeroComparable(g.numeroGuia);
+      if (fechas.containsKey(n)) (tareas[n] ??= []).add(g);
+    }
+    final sueltos = <String, List<Despacho>>{};
+    for (final d in union.sueltos) {
+      final n = numeroComparable(d.numeroGuia);
+      if (fechas.containsKey(n)) (sueltos[n] ??= []).add(d);
+    }
+    return [
+        for (final MapEntry(key: n, value: fecha) in fechas.entries)
+          GuiaEncontrada(
+            fecha: fecha,
+            tareas: tareas[n] ?? [],
+            sueltos: sueltos[n] ?? [],
+            deGuia: union.deGuia,
+            llegoAlCliente: llegoAlCliente,
+          ),
+      ].where((e) => grupo == null || e.guia?.estado.grupo == grupo).toList()
+      ..sort((a, b) => b.fecha.compareTo(a.fecha));
   }
 
   /// Guías que pasan los filtros, de la más reciente a la más antigua.
@@ -150,4 +175,57 @@ class FiltrosRastreo {
     });
     return lista;
   }
+}
+
+/// Una guía que encontró la búsqueda, con todos sus viajes.
+class GuiaEncontrada {
+  GuiaEncontrada({
+    required this.fecha,
+    required this.tareas,
+    required this.sueltos,
+    required this.deGuia,
+    required bool Function(Guia) llegoAlCliente,
+  }) {
+    tareas.sort((a, b) => a.fechaCreacion.compareTo(b.fechaCreacion));
+    sueltos.sort((a, b) => a.fecha.compareTo(b.fecha));
+    final tarea = tareas.lastOrNull;
+    final suelto = sueltos.lastOrNull;
+    // Lo último que pasó. Si ya la tiene el cliente, una hoja de despachos
+    // anotada después no la pone otra vez en camino.
+    final manda =
+        suelto != null &&
+        (tarea == null ||
+            (!suelto.fecha.isBefore(tarea.fechaCreacion) &&
+                !llegoAlCliente(tarea)));
+    guia = manda ? null : tarea;
+    despacho = manda ? suelto : null;
+  }
+
+  /// La salida más reciente de las que coinciden con la búsqueda.
+  final DateTime fecha;
+
+  /// Las veces que se registró en la app, en orden.
+  final List<Guia> tareas;
+
+  /// Los despachos de otras hojas que nadie registró después, en orden.
+  final List<Despacho> sueltos;
+
+  /// Los despachos de otras hojas que continúa cada tarea, por [Guia.clave].
+  final Map<String, List<Despacho>> deGuia;
+
+  /// Cómo está ahora: su última tarea o, si salió después por una hoja de
+  /// despachos, ese despacho. Siempre hay uno de los dos.
+  late final Guia? guia;
+  late final Despacho? despacho;
+
+  /// Los despachos de otras hojas que la tarea [g] continúa.
+  List<Despacho> salidasDe(Guia g) => deGuia[g.clave] ?? const [];
+
+  bool get recepcionada => tareas.any((g) => g.recepcionada);
+
+  /// Cuántas veces salió (una recepción sin salida no es un viaje).
+  int get viajes => tareas.where((g) => !g.sinSalida).length + sueltos.length;
+
+  /// ¿Hay algo más que contar que su último movimiento?
+  bool get varias => tareas.length + sueltos.length > 1;
 }

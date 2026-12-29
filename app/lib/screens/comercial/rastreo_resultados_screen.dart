@@ -64,10 +64,14 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    var (:guias, :despachos) = filtros
+    var guias = filtros
         .conGrupo(null)
-        .buscar(appState.todasLasGuias, appState.despachos);
-    final total = guias.length + despachos.length;
+        .buscar(
+          appState.todasLasGuias,
+          appState.despachos,
+          llegoAlCliente: appState.llegoAlCliente,
+        );
+    final total = guias.length;
     final recibidas = guias.where((g) => g.recepcionada).toList();
     final cuentas = {
       _Recepcion.todas: total,
@@ -80,13 +84,12 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
         break;
       case _Recepcion.recepcionadas:
         guias = recibidas;
-        despachos = const [];
       case _Recepcion.sinRecepcionar:
         guias = guias.where((g) => !g.recepcionada).toList();
     }
     final ver = recibidas.isEmpty ? _Recepcion.todas : _ver;
     final ancho = MediaQuery.sizeOf(context).width;
-    final n = guias.length + despachos.length;
+    final n = guias.length;
     final maximo = BoxConstraints(maxWidth: ancho >= 1000 ? 1200 : 560);
 
     return VolverConEsc(
@@ -158,8 +161,6 @@ class _RastreoResultadosScreenState extends State<RastreoResultadosScreen> {
                   constraints: maximo,
                   child: _Resultados(
                     guias: guias,
-                    despachos: despachos,
-                    total: n,
                     cargando:
                         appState.cargando && appState.todasLasGuias.isEmpty,
                     error: appState.error,
@@ -213,68 +214,141 @@ class _Opcion extends StatelessWidget {
   );
 }
 
-void _abrirDespacho(BuildContext context, Despacho d) =>
-    abrirDespachoRastreo(context, d);
-
-void _abrirGuia(BuildContext context, Guia guia) =>
-    abrirGuiaRastreo(context, guia);
-
 final _hora = DateFormat('HH:mm');
 final _dia = DateFormat('dd/MM');
 final _diaHora = DateFormat('dd/MM HH:mm');
 const _dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-/// Un resultado de la línea de tiempo: una guía de la app o un despacho de
-/// una hoja de despachos, con lo que se muestra de cada uno.
+/// Un resultado de la lista: la guía una sola vez, con su estado de ahora y
+/// lo que se muestra de sus viajes.
 class _Evento {
-  _Evento.guia(BuildContext context, Guia g, List<Despacho> salidas)
-    : fecha = g.fechaCreacion.toLocal(),
-      numero = g.numeroGuia,
-      cliente = g.destinatario,
-      estado = g.soloRecepcion
+  factory _Evento(BuildContext context, GuiaEncontrada e) {
+    final base = e.guia != null
+        ? _Evento._deGuia(context, e)
+        : _Evento._deDespacho(e);
+    return e.varias ? base._conViajes(context) : base;
+  }
+
+  _Evento._({
+    required this.encontrada,
+    required this.cliente,
+    required this.estado,
+    required this.detalle,
+    required this.numeros,
+    this.pasos = const [],
+  });
+
+  factory _Evento._deGuia(BuildContext context, GuiaEncontrada e) {
+    final g = e.guia!;
+    final salidas = e.salidasDe(g);
+    return _Evento._(
+      encontrada: e,
+      cliente: g.destinatario,
+      estado: g.soloRecepcion
           ? 'Recepcionada'
           : g.enCustodia
           ? 'En custodia'
           : entregadaEnAgencia(context, g)
           ? 'Entregado en agencia'
           : g.estado.etiqueta,
-      pasos = [
-        // Si nadie la escaneó en la app, el despacho ya es el detalle.
-        for (final d in g.soloRecepcion ? salidas.skip(1) : salidas)
-          if (d != trasladoDe(g, salidas))
-            (Icons.local_shipping_outlined, _despacho(d)),
-        if (g.recepcionFecha case final f?)
-          (
-            Icons.move_to_inbox_outlined,
-            'Recepcionada en ${g.recepcionPor} · '
-                '${_diaHora.format(f.toLocal())}',
-          ),
+      pasos: [
+        for (final (_, icono, texto) in _pasosDe(g, salidas)) (icono, texto),
       ],
-      detalle = g.soloRecepcion && salidas.isNotEmpty
+      detalle: g.soloRecepcion && salidas.isNotEmpty
           ? _salida(salidas.first)
           : switch (trasladoDe(g, salidas)) {
               final d? => _salida(d),
-              null => _detalleGuia(context, g),
+              null => _unir([
+                _salioGuia(context, g, _soloHora),
+                _finGuia(context, g, _soloHora),
+              ]),
             },
-      numeros = _numeros(g.numeroPedido, g.numeroEntrega),
-      abrir = ((c) => _abrirGuia(c, g));
+      numeros: _numeros(g.numeroPedido, g.numeroEntrega),
+    );
+  }
 
-  _Evento.despacho(Despacho d)
-    : fecha = d.fecha.toLocal(),
-      numero = d.numeroGuia,
-      cliente = d.cliente,
-      estado = d.esTraslado
+  factory _Evento._deDespacho(GuiaEncontrada e) {
+    final d = e.despacho!;
+    return _Evento._(
+      encontrada: e,
+      cliente: d.cliente,
+      estado: d.esTraslado
           ? EstadoGuia.despachado.etiqueta
           : d.esSantaClara
           ? d.hoja
           : 'Despachado',
-      pasos = const [],
-      detalle = _salida(d),
-      numeros = _numeros(d.numeroPedido, d.numeroEntrega),
-      abrir = ((c) => _abrirDespacho(c, d));
+      detalle: _salida(d),
+      numeros: _numeros(d.numeroPedido, d.numeroEntrega),
+    );
+  }
 
-  final DateTime fecha;
-  final String numero;
+  /// Varios viajes: de dónde salió la primera vez y cómo terminó el último.
+  /// Lo de en medio está en su línea de tiempo.
+  _Evento _conViajes(BuildContext context) {
+    final e = encontrada;
+    // La hora sola si fue el día con el que sale en la lista.
+    String cuando(DateTime f) =>
+        (DateUtils.isSameDay(f, fecha) ? _hora : _diaHora).format(f);
+    String salio(Despacho d) =>
+        'Salió ${d.tieneHora ? cuando(d.fecha.toLocal()) : _dia.format(d.fecha.toLocal())} '
+        'de ${d.almacen}';
+
+    final primera = e.tareas.firstOrNull;
+    // El despacho con el que empezó, si fue antes que cualquier tarea.
+    final apertura = switch (e.sueltos.firstOrNull) {
+      final d?
+          when primera == null || d.fecha.isBefore(primera.fechaCreacion) =>
+        d,
+      _ => null,
+    };
+    final String inicio;
+    if (primera == null || apertura != null) {
+      inicio = salio(apertura!);
+    } else {
+      final salidas = e.salidasDe(primera);
+      final d = primera.soloRecepcion
+          ? salidas.firstOrNull
+          : trasladoDe(primera, salidas);
+      inicio = d != null ? salio(d) : _salioGuia(context, primera, cuando);
+    }
+    final fin = switch (e.guia) {
+      final g? when g.soloRecepcion => '',
+      final g? => _finGuia(context, g, cuando),
+      // El último despacho ya sale abajo, con su hora y su transporte.
+      null => '',
+    };
+    final pasos = [
+      for (final g in e.tareas) ..._pasosDe(g, e.salidasDe(g)),
+      for (final d in e.sueltos)
+        if (d != apertura)
+          (d.fecha, Icons.local_shipping_outlined, _despacho(d)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+
+    // Lo que el último viaje no trae, del más reciente que lo tenga.
+    String dato(String Function(Guia) deTarea, String Function(Despacho) de) =>
+        [
+          if (e.guia case final g?) deTarea(g),
+          if (e.despacho case final d?) de(d),
+          ...e.tareas.reversed.map(deTarea),
+          ...e.sueltos.reversed.map(de),
+        ].firstWhere((v) => v.isNotEmpty, orElse: () => '');
+    return _Evento._(
+      encontrada: e,
+      cliente: dato((g) => g.destinatario, (d) => d.cliente),
+      estado: estado,
+      detalle: _unir([inicio, fin]),
+      pasos: [for (final (_, icono, texto) in pasos) (icono, texto)],
+      numeros: _unir([
+        if (e.viajes > 1) '${e.viajes} viajes',
+        _numeros(
+          dato((g) => g.numeroPedido, (d) => d.numeroPedido),
+          dato((g) => g.numeroEntrega, (d) => d.numeroEntrega),
+        ),
+      ]),
+    );
+  }
+
+  final GuiaEncontrada encontrada;
   final String cliente;
   final String estado;
   final String detalle;
@@ -285,12 +359,39 @@ class _Evento {
 
   /// "Pedido … · Entrega …" (lo que se tenga).
   final String numeros;
-  final void Function(BuildContext) abrir;
 
-  static String _numeros(String pedido, String entrega) => [
+  DateTime get fecha => encontrada.fecha.toLocal();
+  String get numero =>
+      encontrada.guia?.numeroGuia ?? encontrada.despacho!.numeroGuia;
+
+  static String _soloHora(DateTime f) => _hora.format(f);
+
+  static String _unir(List<String> partes) =>
+      partes.where((p) => p.isNotEmpty).join(' · ');
+
+  static String _numeros(String pedido, String entrega) => _unir([
     if (pedido.isNotEmpty) 'Pedido $pedido',
     if (entrega.isNotEmpty) 'Entrega $entrega',
-  ].join(' · ');
+  ]);
+
+  static Iterable<(DateTime, IconData, String)> _pasosDe(
+    Guia g,
+    List<Despacho> salidas,
+  ) sync* {
+    // Si nadie la escaneó en la app, el despacho ya es el detalle.
+    for (final d in g.soloRecepcion ? salidas.skip(1) : salidas) {
+      if (d != trasladoDe(g, salidas)) {
+        yield (d.fecha, Icons.local_shipping_outlined, _despacho(d));
+      }
+    }
+    if (g.recepcionFecha case final f?) {
+      yield (
+        f,
+        Icons.move_to_inbox_outlined,
+        'Recepcionada en ${g.recepcionPor} · ${_diaHora.format(f.toLocal())}',
+      );
+    }
+  }
 
   static String _salida(Despacho d) => [
     d.tieneHora
@@ -309,50 +410,54 @@ class _Evento {
     if (d.medidas.isNotEmpty) d.medidas,
   ].join(' · ');
 
-  static String _detalleGuia(BuildContext context, Guia g) {
+  static String _salioGuia(
+    BuildContext context,
+    Guia g,
+    String Function(DateTime) cuando,
+  ) {
     if (g.sinSalida) return 'No se escaneó al salir';
     final recojo = sucursalDeRecojo(context, g);
-    final salida = [
-      'Salió ${_hora.format(g.fechaCreacion.toLocal())}',
+    return [
+      'Salió ${cuando(g.fechaCreacion.toLocal())}',
       if (recojo != null) 'de $recojo',
     ].join(' ');
-    final String fin;
+  }
+
+  static String _finGuia(
+    BuildContext context,
+    Guia g,
+    String Function(DateTime) cuando,
+  ) {
+    if (g.sinSalida) return '';
     if (g.estado.esFinal) {
       final lugar = lugarDeEntrega(context, g);
-      final cuando = fechaDeCierre(g);
-      fin = [
+      final cierre = fechaDeCierre(g);
+      return [
         'Entregada',
-        if (cuando != null) _hora.format(cuando),
+        if (cierre != null) cuando(cierre),
         if (lugar != null) lugar == 'Cliente' ? 'al cliente' : 'en $lugar',
       ].join(' ');
-    } else if (g.estado == EstadoGuia.despachado) {
-      fin = 'Con ${g.transporteCarga}';
-    } else if (g.estado == EstadoGuia.rechazado) {
-      fin = g.motivoRechazo.isEmpty
+    }
+    if (g.estado == EstadoGuia.despachado) return 'Con ${g.transporteCarga}';
+    if (g.estado == EstadoGuia.rechazado) {
+      return g.motivoRechazo.isEmpty
           ? 'No se entregó'
           : 'Rechazada: ${g.motivoRechazo}';
-    } else if (g.enCustodia) {
-      fin = 'En custodia de ${g.transportista}';
-    } else {
-      fin = g.transportista;
     }
-    return [salida, if (fin.isNotEmpty) fin].join(' · ');
+    if (g.enCustodia) return 'En custodia de ${g.transportista}';
+    return g.transportista;
   }
 }
 
 class _Resultados extends StatelessWidget {
   const _Resultados({
     required this.guias,
-    this.despachos = const [],
-    required this.total,
     required this.cargando,
     required this.error,
     required this.ancha,
   });
 
-  final List<Guia> guias;
-  final List<Despacho> despachos;
-  final int total;
+  final List<GuiaEncontrada> guias;
   final bool cargando;
   final String? error;
 
@@ -362,7 +467,7 @@ class _Resultados extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (cargando) return const Center(child: CircularProgressIndicator());
-    if (error != null && total == 0) {
+    if (error != null && guias.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -374,7 +479,7 @@ class _Resultados extends StatelessWidget {
         ),
       );
     }
-    if (guias.isEmpty && despachos.isEmpty) {
+    if (guias.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -386,15 +491,8 @@ class _Resultados extends StatelessWidget {
       );
     }
 
-    // Los despachos de otras hojas que cada guía continúa.
-    final app = context.read<AppState>();
-    final salidas = unirDespachos(app.todasLasGuias, app.despachos).deGuia;
     // Por día de salida, del más reciente al más antiguo.
-    final eventos = [
-      for (final g in guias)
-        _Evento.guia(context, g, salidas[g.clave] ?? const []),
-      for (final d in despachos) _Evento.despacho(d),
-    ]..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final eventos = [for (final g in guias) _Evento(context, g)];
     final dias = <DateTime, List<_Evento>>{};
     for (final e in eventos) {
       dias.putIfAbsent(DateUtils.dateOnly(e.fecha), () => []).add(e);
@@ -516,7 +614,7 @@ class _FilaEvento extends StatelessWidget {
       borderRadius: BorderRadius.circular(Ipesa.radio),
       child: InkWell(
         borderRadius: BorderRadius.circular(Ipesa.radio),
-        onTap: () => e.abrir(context),
+        onTap: () => abrirEncontrada(context, e.encontrada),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
           child: Column(

@@ -828,6 +828,10 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// ¿La tarea ya se entregó, y no en una de nuestras sucursales?
+  bool llegoAlCliente(Guia g) =>
+      g.estado.esFinal && sucursalPorNombre(g.destino) == null;
+
   Future<void> guardarSucursal(Sucursal sucursal) async {
     await _api.guardarSucursal(sucursal);
     _sucursales = await _api.listarSucursales();

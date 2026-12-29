@@ -2,7 +2,8 @@ import 'despacho.dart';
 import 'estado_guia.dart';
 import 'guia.dart';
 
-String _numero(String numero) =>
+/// El número de guía sin espacios y en mayúsculas, para comparar.
+String numeroComparable(String numero) =>
     numero.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
 /// Une cada despacho de las hojas externas (Ate, Santa Clara) con la tarea
@@ -13,16 +14,16 @@ String _numero(String numero) =>
   Iterable<Guia> guias,
   Iterable<Despacho> despachos,
 ) {
-  final numeros = {for (final d in despachos) _numero(d.numeroGuia)};
+  final numeros = {for (final d in despachos) numeroComparable(d.numeroGuia)};
   final tareas = <String, List<Guia>>{};
   for (final g in guias) {
-    final n = _numero(g.numeroGuia);
+    final n = numeroComparable(g.numeroGuia);
     if (numeros.contains(n)) (tareas[n] ??= []).add(g);
   }
   final deGuia = <String, List<Despacho>>{};
   final sueltos = <Despacho>[];
   for (final d in despachos) {
-    final g = _tareaDe(d, tareas[_numero(d.numeroGuia)] ?? const []);
+    final g = _tareaDe(d, tareas[numeroComparable(d.numeroGuia)] ?? const []);
     if (g == null) {
       sueltos.add(d);
     } else {
@@ -150,9 +151,11 @@ List<PasoGuia> pasosDeGuia(
   required String Function(Guia) lugarEntrega,
   required bool Function(Guia) enAgencia,
 }) {
-  final n = _numero(numero);
-  final salidas = despachos.where((d) => _numero(d.numeroGuia) == n).toList();
-  final tareas = guias.where((g) => _numero(g.numeroGuia) == n);
+  final n = numeroComparable(numero);
+  final salidas = despachos
+      .where((d) => numeroComparable(d.numeroGuia) == n)
+      .toList();
+  final tareas = guias.where((g) => numeroComparable(g.numeroGuia) == n);
   // (momento para ordenar, paso)
   final pasos = <(DateTime, PasoGuia)>[
     for (final d in salidas)

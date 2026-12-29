@@ -4,11 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/despacho.dart';
+import '../../models/filtros_rastreo.dart';
 import '../../models/guia.dart';
 import '../../state/app_state.dart';
 import '../../widgets/pasos_registro.dart';
 import '../../widgets/ventana_busqueda.dart';
 import 'rastreo_detalle_screen.dart';
+
+/// Abre lo último que se sabe de la guía: su línea de tiempo trae el resto.
+Future<void> abrirEncontrada(BuildContext context, GuiaEncontrada e) =>
+    e.guia != null
+    ? abrirGuiaRastreo(context, e.guia!)
+    : abrirDespachoRastreo(context, e.despacho!);
 
 /// Abre una guía de Rastrear (la única que encontró la búsqueda o la que se
 /// tocó en la lista) con la ventana de los pasos. Mientras tanto deja la

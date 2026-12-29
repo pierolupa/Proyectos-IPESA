@@ -191,11 +191,12 @@ class _RastreoScreenState extends State<RastreoScreen> {
       appState.asegurarDespachos(_desde, _hasta),
     ]);
     final sinDatos = appState.todasLasGuias.isEmpty && appState.error != null;
-    final (guias: encontradas, :despachos) = filtros.buscar(
+    final encontradas = filtros.buscar(
       appState.todasLasGuias,
       appState.despachos,
+      llegoAlCliente: appState.llegoAlCliente,
     );
-    if (!sinDatos && encontradas.isEmpty && despachos.isEmpty) {
+    if (!sinDatos && encontradas.isEmpty) {
       return (
         error: _esPorDefecto
             ? 'No encontramos ninguna guía de los últimos $_diasPorDefecto '
@@ -209,10 +210,8 @@ class _RastreoScreenState extends State<RastreoScreen> {
       abrir: () {
         // Una sola: se abre con la ventana de los pasos. Varias: la lista,
         // directo (la ventana sale al abrir una).
-        if (!sinDatos && encontradas.isEmpty && despachos.length == 1) {
-          abrirDespachoRastreo(context, despachos.single);
-        } else if (!sinDatos && encontradas.length == 1 && despachos.isEmpty) {
-          abrirGuiaRastreo(context, encontradas.single);
+        if (!sinDatos && encontradas.length == 1) {
+          abrirEncontrada(context, encontradas.single);
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(

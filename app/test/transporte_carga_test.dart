@@ -749,8 +749,11 @@ void main() {
     expect(pasos.single.datos, contains(('Peso', '15 kg')));
     expect(pasos.single.datos, contains(('Salió de', 'Chiclayo')));
     // Sin tarea, sale sola en Rastrear.
-    final suelto = const FiltrosRastreo().buscar(const [], [d, d]);
-    expect(suelto.despachos, [d]);
+    final suelto = const FiltrosRastreo().buscar(const [], [
+      d,
+      d,
+    ], llegoAlCliente: (_) => false);
+    expect(suelto.single.despacho, d);
     expect(d.medidas, '2 bultos · 15 kg');
   });
 

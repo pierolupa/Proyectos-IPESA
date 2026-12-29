@@ -442,8 +442,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('La misma guía rechazada y luego entregada: cada tarjeta abre '
-      'su propia tarea', (tester) async {
+  testWidgets('La misma guía rechazada y luego entregada es una sola: abre '
+      'entregada, con el rechazo en su línea de tiempo', (tester) async {
     final hoy = DateUtils.dateOnly(DateTime.now());
     await _abrirRastreo(
       tester,
@@ -476,14 +476,13 @@ void main() {
     await tester.ensureVisible(find.text('Buscar'));
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
-    expect(find.text('2 guías'), findsOneWidget);
+    expect(find.text('ENTREGADO'), findsOneWidget);
+    expect(find.text('RECHAZADA'), findsNothing);
 
+    await tester.ensureVisible(find.text('Rechazada'));
     await tester.tap(find.text('Rechazada'));
     await tester.pumpAndSettle();
-    expect(find.text('RECHAZADA'), findsOneWidget);
-    expect(find.text('Motivo: Cliente cerrado'), findsOneWidget);
-    expect(find.text('ENTREGADO'), findsNothing);
-    expect(find.byTooltip('Ver foto'), findsNothing);
+    expect(find.textContaining('Cliente cerrado'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
