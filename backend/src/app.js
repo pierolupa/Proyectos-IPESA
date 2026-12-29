@@ -449,6 +449,15 @@ app.get('/sucursales', async (_req, res, next) => {
   }
 });
 
+// Agencias de transporte, de referencia en el mapa general.
+app.get('/agencias', soloAdministradores, async (_req, res, next) => {
+  try {
+    res.json(await repo.listarAgencias());
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.put('/sucursales/:nombre', soloAdministrador, async (req, res, next) => {
   try {
     const nombre = String(req.params.nombre).trim();

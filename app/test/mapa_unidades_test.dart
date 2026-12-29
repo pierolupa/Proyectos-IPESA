@@ -38,8 +38,14 @@ Future<void> _mapa(
   WidgetTester tester,
   List<Guia> guias, {
   bool recorrido = false,
+  List<Map<String, dynamic>> agencias = const [],
 }) async {
-  final client = MockClient((_) async => http.Response(jsonEncode([]), 200));
+  final client = MockClient(
+    (r) async => http.Response(
+      jsonEncode(r.url.path.endsWith('/agencias') ? agencias : []),
+      200,
+    ),
+  );
   final appState = AppState(api: GuiasApi(client: client));
   tester.view.physicalSize = const Size(900, 700);
   tester.view.devicePixelRatio = 1;
@@ -93,7 +99,67 @@ void main() {
         .widgetList<Tooltip>(find.byType(Tooltip))
         .map((t) => t.message ?? '')
         .where((m) => m.startsWith('Oscar Aspur'));
-    expect(mensajes.single, contains('T2'));
+    // El mismo aviso, en su nombre y en el camión.
+    expect(mensajes.toSet().single, contains('T2'));
+  });
+
+  final agencias = [
+    {
+      'nombre': 'Agencia Demo',
+      'direccion': 'Av. Prueba 1',
+      'distrito': 'Ate',
+      'lat': -12.06,
+      'lng': -77.0,
+    },
+  ];
+
+  testWidgets('Las agencias son un punto con su nombre y dirección', (
+    tester,
+  ) async {
+    await _mapa(tester, guias, agencias: agencias);
+    await tester.pumpAndSettle();
+    expect(find.text('Agencia'), findsOneWidget);
+    expect(find.text('Agencia Demo'), findsNothing);
+    await tester.tap(find.byTooltip('Agencia Demo\nAv. Prueba 1, Ate'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Agencia Demo\nAv. Prueba 1, Ate'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('Una agencia pegada al camión se puede tocar', (tester) async {
+    // Con el ancho del nombre, el recuadro del camión tapaba 85 a cada lado.
+    await _mapa(tester, guias);
+    await tester.pumpAndSettle();
+    final camion = find.byIcon(Icons.local_shipping_rounded).last;
+    final alLado = tester.getCenter(camion) + const Offset(50, 0);
+    final sitio = MapCamera.of(tester.element(camion))
+        .screenOffsetToLatLng(alLado);
+    await tester.pumpWidget(const SizedBox());
+    await _mapa(
+      tester,
+      guias,
+      agencias: [
+        {'nombre': 'Pegada', 'lat': sitio.latitude, 'lng': sitio.longitude},
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(alLado);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Pegada'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('Sin agencias, o en el recorrido de uno solo, no salen', (
+    tester,
+  ) async {
+    await _mapa(tester, guias);
+    await tester.pumpAndSettle();
+    expect(find.text('Agencia'), findsNothing);
+    await _mapa(tester, guias, recorrido: true, agencias: agencias);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Agencia Demo\nAv. Prueba 1, Ate'), findsNothing);
   });
 
   testWidgets('Los que están en el mismo sitio van juntos', (tester) async {

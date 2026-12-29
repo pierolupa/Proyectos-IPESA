@@ -154,6 +154,12 @@ lleva. Lo que se guarda en `Flete desde`, `Flete hasta` y `Flete (S/)` no
 cambia si después cambian los precios. El monto solo lo ve el almacén: no sale
 en Rastrear ni en la hoja impresa.
 
+**Pestaña "Agencias"** (la crea el servidor, ya con una lista inicial): las
+agencias de transporte que salen como puntos en el mapa general, solo de
+referencia. Se edita a mano: `Agencia`, `Dirección`, `Distrito` y `Ubicación
+(Google Maps)`, que se copia de Google Maps con clic derecho sobre el local
+("-12.0542, -76.9600"). Sin ubicación válida, la fila no sale en el mapa.
+
 **Pestañas "Traslados", "Consolidados" y "Despachos"** (las crea el servidor
 la primera vez): lo que los almacenes mandan con esos transportes. Van aparte
 para que la hoja de guías no pese más, y no guardan fotos.

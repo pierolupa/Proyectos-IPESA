@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/agencia.dart';
 import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
@@ -294,6 +295,16 @@ class GuiasApi {
     return lista
         .map((e) => Sucursal.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Las agencias de transporte del mapa general.
+  Future<List<Agencia>> listarAgencias() async {
+    final res = await _client.get(Uri.parse('$apiBaseUrl/agencias'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return [
+      for (final e in jsonDecode(res.body) as List<dynamic>)
+        Agencia.fromJson(e as Map<String, dynamic>),
+    ];
   }
 
   Future<void> guardarSucursal(Sucursal sucursal) async {

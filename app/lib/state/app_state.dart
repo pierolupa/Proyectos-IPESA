@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/agencia.dart';
 import '../models/comunicado.dart';
 import '../models/despacho.dart';
 import '../models/estado_guia.dart';
@@ -112,6 +113,8 @@ class AppState extends ChangeNotifier {
 
   List<Guia> _guias = [];
   List<Sucursal> _sucursales = [];
+  List<Agencia> _agencias = const [];
+  Future<void>? _pidiendoAgencias;
   bool cargando = false;
   String? error;
   RolUsuario? _rolActual;
@@ -603,6 +606,8 @@ class AppState extends ChangeNotifier {
     _guiasRastreo = [];
     _rangoRastreo = null;
     _sucursales = [];
+    _agencias = const [];
+    _pidiendoAgencias = null;
     _equipo = {};
     error = null;
     notifyListeners();
@@ -831,6 +836,21 @@ class AppState extends ChangeNotifier {
   /// ¿La tarea ya se entregó, y no en una de nuestras sucursales?
   bool llegoAlCliente(Guia g) =>
       g.estado.esFinal && sucursalPorNombre(g.destino) == null;
+
+  /// Las agencias de transporte de la base ([cargarAgencias]).
+  List<Agencia> get agencias => _agencias;
+
+  /// Pide las agencias la primera vez que se muestra el mapa general. Son de
+  /// referencia: si fallan, el mapa sale sin ellas y se reintenta al volver.
+  Future<void> cargarAgencias() => _pidiendoAgencias ??= () async {
+    try {
+      final agencias = await _api.listarAgencias();
+      _agencias = List.unmodifiable(agencias);
+      notifyListeners();
+    } catch (_) {
+      _pidiendoAgencias = null;
+    }
+  }();
 
   Future<void> guardarSucursal(Sucursal sucursal) async {
     await _api.guardarSucursal(sucursal);

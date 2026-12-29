@@ -120,6 +120,7 @@ const {
   leerHoja,
   completarTraslados,
 } = require('./hojaDespacho');
+const { COLUMNAS_AGENCIA, AGENCIAS_INICIALES, leerAgencias } = require('./agencias');
 const { COLUMNAS_TRANSPORTE, leerFletes, leerTransportes } = require('./fletes');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
@@ -873,9 +874,9 @@ async function completarEncabezados(sheets, spreadsheetId, sheetId, { titulo, co
   conEncabezados.add(titulo);
 }
 
-/** El id de una pestaña del servidor; si no existe, la crea. */
+/** El id de una pestaña del servidor; si no existe, la crea (con `filas`, si trae). */
 async function idDePestanaPropia(sheets, spreadsheetId, pestana) {
-  const { titulo, id: idNuevo, columnas } = pestana;
+  const { titulo, id: idNuevo, columnas, filas = [] } = pestana;
   const buscar = async () => {
     const res = await sheets.spreadsheets.get({
       spreadsheetId,
@@ -907,7 +908,7 @@ async function idDePestanaPropia(sheets, spreadsheetId, pestana) {
           {
             appendCells: {
               sheetId: idNuevo,
-              rows: [{ values: columnas.map(celdaNueva) }],
+              rows: [columnas, ...filas].map((f) => ({ values: f.map(celdaNueva) })),
               fields: 'userEnteredValue',
             },
           },
@@ -1008,6 +1009,27 @@ async function listarTransportes() {
     .map((f) => String(f[0] ?? '').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   return [...new Set(nombres)];
+}
+
+// Pestaña "Agencias": las que salen en el mapa general (ver agencias.js). Se
+// edita a mano; si se borran filas no vuelven, solo se llena al crearla.
+const AGENCIAS = {
+  titulo: 'Agencias', id: 20261229, columnas: COLUMNAS_AGENCIA, filas: AGENCIAS_INICIALES,
+};
+
+async function listarAgencias() {
+  const sheets = await getSheetsClient();
+  const spreadsheetId = requireSheetId();
+  const leer = async () => (await sheets.spreadsheets.values.get({
+    spreadsheetId, range: `'${AGENCIAS.titulo}'!A2:D`,
+  })).data.values || [];
+  try {
+    return leerAgencias(await leer());
+  } catch (err) {
+    if (!esSinPestana(err)) throw err;
+    await idDePestanaPropia(sheets, spreadsheetId, AGENCIAS);
+    return leerAgencias(await leer());
+  }
 }
 
 /** Lee todos los usuarios de la hoja "Usuarios" (login simple). */
@@ -1826,6 +1848,7 @@ module.exports = {
   crearKilometraje,
   actualizarKilometraje,
   listarTransportes,
+  listarAgencias,
   // Exportadas además para poder testear el parseo sin credenciales reales.
   rowToUsuario,
   rowToGuia,

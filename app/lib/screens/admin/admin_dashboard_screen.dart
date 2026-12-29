@@ -13,6 +13,7 @@ import '../../models/parada.dart';
 import '../../services/notificador.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/capa_agencias.dart';
 import '../../widgets/qr_tercero.dart';
 import '../../widgets/marca_rpa.dart';
 import '../../widgets/actualizacion_automatica.dart';
@@ -1198,6 +1199,7 @@ class MapaGuias extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final sucursales = app.sucursales;
+    final conAgencias = !recorrido && app.agencias.isNotEmpty;
     final conPunto = [
       for (final g in guias)
         if (_punto(g) case final p?) (g, p),
@@ -1270,6 +1272,7 @@ class MapaGuias extends StatelessWidget {
             children: [
               ...capasBaseMapa(gris: true),
               for (final s in sucursales) capaPerimetro(s),
+              if (!recorrido) const CapaAgencias(),
               if (camino.length >= 2)
                 PolylineLayer(
                   polylines: [
@@ -1314,6 +1317,7 @@ class MapaGuias extends StatelessWidget {
                   const CircleAvatar(radius: 6, backgroundColor: Ipesa.verde),
                   recorrido ? 'Última posición' : 'Unidad (última posición)',
                 ),
+                if (conAgencias) const (PuntoAgencia(), 'Agencia'),
               ]),
             ),
           ),
@@ -1660,17 +1664,16 @@ Marker _marcadorUnidades(
     height: alto,
     // El centro del camión, en el punto.
     alignment: const Alignment(0, camion / alto - 1),
-    child: Tooltip(
-      message: [
+    child: _Unidad(
+      unidades: unidades,
+      cantidad: l.cantidad,
+      mensaje: [
         for (final (nombre, g) in unidades)
           '$nombre · última posición ${haceCuanto(g.fechaActualizacion)} · '
               '${g.numeroGuia}',
         _mensajeLugar(l),
       ].join('\n'),
-      child: GestureDetector(
-        onTap: () => _abrirLugar(context, l),
-        child: _Unidad(unidades: unidades, cantidad: l.cantidad),
-      ),
+      alTocar: () => _abrirLugar(context, l),
     ),
   );
 }
@@ -1719,15 +1722,34 @@ void _verLugar(BuildContext context, _Lugar l) {
 }
 
 /// Uno o más transportistas en el mapa: sus nombres arriba y el camión en
-/// verde sobre su última posición.
+/// verde sobre su última posición. Solo se toca lo que se ve: el resto del
+/// recuadro deja pasar el toque a lo que haya debajo.
 class _Unidad extends StatelessWidget {
-  const _Unidad({required this.unidades, required this.cantidad});
+  const _Unidad({
+    required this.unidades,
+    required this.cantidad,
+    required this.mensaje,
+    required this.alTocar,
+  });
 
   /// Cada transportista con la guía de su último movimiento.
   final List<(String, Guia)> unidades;
 
   /// Cuántas guías hay en ese sitio.
   final int cantidad;
+
+  final String mensaje;
+  final VoidCallback alTocar;
+
+  Widget _tocable(Widget child, {bool repetido = false}) => Tooltip(
+    message: mensaje,
+    excludeFromSemantics: repetido,
+    child: GestureDetector(
+      onTap: alTocar,
+      excludeFromSemantics: repetido,
+      child: child,
+    ),
+  );
 
   static final _formato = DateFormat('dd/MM/yyyy HH:mm');
 
@@ -1744,57 +1766,62 @@ class _Unidad extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Container(
-          constraints: const BoxConstraints(maxWidth: 170),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(Ipesa.radio),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (nombre, _) in unidades.take(visibles))
-                Text(
-                  nombre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Ipesa.negro,
+        _tocable(
+          repetido: true,
+          Container(
+            constraints: const BoxConstraints(maxWidth: 170),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(Ipesa.radio),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (nombre, _) in unidades.take(visibles))
+                  Text(
+                    nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Ipesa.negro,
+                    ),
                   ),
-                ),
-              if (unidades.length > visibles)
-                Text('y ${unidades.length - visibles} más', style: _gris),
-              if (unidades.length == 1)
-                Text(
-                  _formato.format(
-                    unidades.single.$2.fechaActualizacion.toLocal(),
+                if (unidades.length > visibles)
+                  Text('y ${unidades.length - visibles} más', style: _gris),
+                if (unidades.length == 1)
+                  Text(
+                    _formato.format(
+                      unidades.single.$2.fechaActualizacion.toLocal(),
+                    ),
+                    maxLines: 1,
+                    style: _gris,
                   ),
-                  maxLines: 1,
-                  style: _gris,
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 11),
-        _conCantidad(
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Ipesa.verde,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
+        _tocable(
+          _conCantidad(
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: Ipesa.verde,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(
+                Icons.local_shipping_rounded,
+                size: 17,
+                color: Ipesa.negro,
+              ),
             ),
-            child: const Icon(
-              Icons.local_shipping_rounded,
-              size: 17,
-              color: Ipesa.negro,
-            ),
+            cantidad,
           ),
-          cantidad,
         ),
       ],
     );
