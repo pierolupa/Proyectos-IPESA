@@ -9,10 +9,12 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:ipesa_guias/models/agencia.dart';
 import 'package:ipesa_guias/models/guia.dart';
 import 'package:ipesa_guias/screens/admin/admin_dashboard_screen.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/state/app_state.dart';
+import 'package:ipesa_guias/widgets/capa_agencias.dart';
 
 final _hoy = DateTime.now().copyWith(hour: 9, minute: 0);
 
@@ -149,6 +151,47 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Pegada'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('Las que están muy juntas salen en un círculo con su lista', (
+    tester,
+  ) async {
+    await _mapa(
+      tester,
+      guias,
+      agencias: [
+        ...agencias,
+        {
+          'nombre': 'Cargo Ejemplo',
+          'direccion': 'Av. Prueba 2',
+          'distrito': 'Ate',
+          'lat': -12.0601,
+          'lng': -77.0001,
+        },
+        {'nombre': 'Lejana', 'lat': -12.02, 'lng': -77.0},
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 agencias en esta zona'), findsOneWidget);
+    expect(find.text('Agencia Demo'), findsOneWidget);
+    expect(find.text('Av. Prueba 2, Ate'), findsOneWidget);
+    expect(find.text('Lejana'), findsNothing);
+  });
+
+  test('Ningún grupo queda encimado con otro ni se pierde una agencia', () {
+    final lista = [
+      for (var i = 0; i < 60; i++)
+        Agencia(nombre: '$i', lat: i * 7.0 % 90, lng: i * 13.0 % 110),
+    ];
+    final grupos = agruparAgencias(lista, (a) => Offset(a.lng, a.lat));
+    expect(grupos.expand((g) => g.agencias).toSet(), lista.toSet());
+    for (final a in grupos) {
+      for (final b in grupos.where((b) => b != a)) {
+        expect((a.centro - b.centro).distance, greaterThanOrEqualTo(36));
+      }
+    }
   });
 
   testWidgets('Sin agencias, o en el recorrido de uno solo, no salen', (

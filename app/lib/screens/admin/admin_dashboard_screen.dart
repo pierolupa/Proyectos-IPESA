@@ -1632,8 +1632,8 @@ Widget _conCantidad(Widget marca, int cantidad) => cantidad < 2
 
 Marker _marcadorLugar(BuildContext context, _Lugar l) => Marker(
   point: l.punto,
-  width: 48,
-  height: 48,
+  width: 40,
+  height: 40,
   child: Tooltip(
     message: _mensajeLugar(l),
     child: GestureDetector(
