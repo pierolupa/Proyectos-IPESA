@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:provider/provider.dart';
 
 import '../models/agencia.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'agencias_sheet.dart';
 
 /// Las agencias de transporte como casitas pequeñas, para saber cuáles hay
-/// cerca. Van debajo de las guías; al tocar una (o pasar el mouse) sale su
-/// nombre y dirección, y de cerca el nombre se lee sin tocarlo. Las que
-/// quedarían encimadas se juntan en un círculo con cuántas son: al tocarlo
+/// cerca. Van debajo de las guías; al tocar una sale su ficha (dirección,
+/// teléfono y destinos), y de cerca el nombre se lee sin tocarla. Las que
+/// quedarían encimadas se juntan en una casa con cuántas son: al tocarla
 /// sale la lista, y al acercar el mapa se van separando.
 class CapaAgencias extends StatefulWidget {
   const CapaAgencias({super.key});
@@ -88,6 +89,56 @@ class _CapaAgenciasState extends State<CapaAgencias> {
   }
 }
 
+/// El botón del mapa para buscar agencias por nombre o destino. La que se
+/// elija queda al centro del mapa.
+class BotonAgencias extends StatelessWidget {
+  const BotonAgencias({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final agencias = context.select((AppState app) => app.agencias);
+    if (agencias.isEmpty) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Material(
+          color: Ipesa.negro.withValues(alpha: .85),
+          borderRadius: BorderRadius.circular(Ipesa.radio),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () async {
+              final mapa = MapController.of(context);
+              final a = await elegirAgencia(context, agencias);
+              if (a != null && context.mounted) {
+                mapa.move(LatLng(a.lat, a.lng), 18);
+              }
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PuntoAgencia(tamano: 20),
+                  SizedBox(width: 8),
+                  Text(
+                    'Buscar agencia',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Agencias que en el mapa caen casi en el mismo sitio.
 class GrupoAgencias {
   GrupoAgencias(this.agencias, this.centro);
@@ -141,7 +192,7 @@ class _Grupo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cuantas = agencias.length;
-    final tamano = cuantas < 10 ? 24.0 : 30.0;
+    final tamano = cuantas < 10 ? 28.0 : 34.0;
     return Tooltip(
       message: [
         '$cuantas agencias',
@@ -150,67 +201,13 @@ class _Grupo extends StatelessWidget {
       ].join('\n'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _verAgencias(context, agencias),
+        onTap: () => verAgencias(context, agencias),
         child: Center(
-          child: Container(
-            width: tamano,
-            height: tamano,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: PuntoAgencia.color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Ipesa.negro, width: 1.5),
-            ),
-            child: Text(
-              '$cuantas',
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1,
-                fontWeight: FontWeight.w800,
-                color: Ipesa.negro,
-              ),
-            ),
-          ),
+          child: PuntoAgencia(tamano: tamano, cantidad: cuantas),
         ),
       ),
     );
   }
-}
-
-/// Las agencias de un círculo, con su dirección.
-void _verAgencias(BuildContext context, List<Agencia> agencias) {
-  final orden = [...agencias]
-    ..sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (hoja) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              '${orden.length} agencias en esta zona',
-              style: Theme.of(hoja).textTheme.titleMedium,
-            ),
-          ),
-          for (final a in orden)
-            ListTile(
-              dense: true,
-              minLeadingWidth: 24,
-              leading: const PuntoAgencia(tamano: 24),
-              title: Text(
-                a.nombre,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: a.donde.isEmpty ? null : Text(a.donde),
-            ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _Punto extends StatelessWidget {
@@ -233,12 +230,15 @@ class _Punto extends StatelessWidget {
       message: [
         agencia.nombre,
         agencia.donde,
+        if (agencia.destinos.isNotEmpty) 'Destinos: ${agencia.destinos}',
       ].where((t) => t.isNotEmpty).join('\n'),
-      triggerMode: TooltipTriggerMode.tap,
-      showDuration: const Duration(seconds: 4),
-      child: SizedBox.square(
-        dimension: zona,
-        child: Center(child: PuntoAgencia(tamano: tamano)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => verAgencias(context, [agencia]),
+        child: SizedBox.square(
+          dimension: zona,
+          child: Center(child: PuntoAgencia(tamano: tamano)),
+        ),
       ),
     );
     if (!conNombre) return punto;
@@ -275,29 +275,75 @@ class _Punto extends StatelessWidget {
   }
 }
 
-/// La marca de una agencia, en el mapa y en su leyenda: una tiendita.
+/// La marca de una agencia, en el mapa y en su leyenda: una casita ámbar. Si
+/// son varias juntas, lleva cuántas en vez de la puerta.
 class PuntoAgencia extends StatelessWidget {
-  const PuntoAgencia({super.key, this.tamano = 16});
+  const PuntoAgencia({super.key, this.tamano = 16, this.cantidad = 1});
 
   /// Ámbar: no se confunde con los almacenes (blanco), las guías (blanco y
   /// negro) ni las unidades (verde).
   static const color = Color(0xFFFFB938);
 
   final double tamano;
+  final int cantidad;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: tamano,
-    height: tamano,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(tamano * .22),
-      border: Border.all(color: Ipesa.negro, width: tamano < 18 ? 0 : 1),
-    ),
-    child: Icon(
-      Icons.storefront_rounded,
-      size: tamano * .72,
-      color: Ipesa.negro,
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: tamano,
+    child: CustomPaint(
+      painter: _Casa(conPuerta: cantidad < 2),
+      child: cantidad < 2
+          ? null
+          : Align(
+              // En el cuerpo de la casa, debajo del techo.
+              alignment: const Alignment(0, .52),
+              child: Text(
+                '$cantidad',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  color: Ipesa.negro,
+                ),
+              ),
+            ),
     ),
   );
+}
+
+class _Casa extends CustomPainter {
+  const _Casa({required this.conPuerta});
+
+  final bool conPuerta;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (w, h) = (size.width, size.height);
+    final casa = Path()
+      ..moveTo(w * .5, h * .04)
+      ..lineTo(w * .98, h * .45)
+      ..lineTo(w * .86, h * .45)
+      ..lineTo(w * .86, h * .97)
+      ..lineTo(w * .14, h * .97)
+      ..lineTo(w * .14, h * .45)
+      ..lineTo(w * .02, h * .45)
+      ..close();
+    final borde = Paint()
+      ..color = Ipesa.negro
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 3;
+    // El borde va por detrás: separa la casa del mapa sin achicarla.
+    canvas
+      ..drawPath(casa, borde)
+      ..drawPath(casa, Paint()..color = PuntoAgencia.color);
+    if (!conPuerta) return;
+    canvas.drawRect(
+      Rect.fromLTRB(w * .39, h * .58, w * .61, h * .97),
+      Paint()..color = Ipesa.negro,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Casa anterior) => anterior.conPuerta != conPuerta;
 }

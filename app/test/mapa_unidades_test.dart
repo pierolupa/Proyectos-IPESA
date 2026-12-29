@@ -110,23 +110,26 @@ void main() {
       'nombre': 'Agencia Demo',
       'direccion': 'Av. Prueba 1',
       'distrito': 'Ate',
+      'telefono': '+51 900 000 001',
+      'destinos': 'Cusco, Juliaca',
       'lat': -12.06,
       'lng': -77.0,
     },
   ];
 
-  testWidgets('Las agencias son un punto con su nombre y dirección', (
-    tester,
-  ) async {
+  const aviso = 'Agencia Demo\nAv. Prueba 1, Ate\nDestinos: Cusco, Juliaca';
+
+  testWidgets('Tocar una agencia abre su ficha', (tester) async {
     await _mapa(tester, guias, agencias: agencias);
     await tester.pumpAndSettle();
     expect(find.text('Agencia'), findsOneWidget);
     expect(find.text('Agencia Demo'), findsNothing);
-    await tester.tap(find.byTooltip('Agencia Demo\nAv. Prueba 1, Ate'));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Agencia Demo\nAv. Prueba 1, Ate'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.tap(find.byTooltip(aviso));
+    await tester.pumpAndSettle();
+    expect(find.text('Av. Prueba 1, Ate'), findsOneWidget);
+    expect(find.text('+51 900 000 001'), findsOneWidget);
+    expect(find.text('Destinos: Cusco, Juliaca'), findsOneWidget);
+    expect(find.text('Google Maps'), findsOneWidget);
   });
 
   testWidgets('Una agencia pegada al camión se puede tocar', (tester) async {
@@ -147,13 +150,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tapAt(alLado);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.text('Pegada'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
-  testWidgets('Las que están muy juntas salen en un círculo con su lista', (
+  testWidgets('Las que están muy juntas salen en una casa con su lista', (
     tester,
   ) async {
     await _mapa(
@@ -194,6 +195,69 @@ void main() {
     }
   });
 
+  testWidgets('Se busca por destino y la elegida queda al centro', (
+    tester,
+  ) async {
+    await _mapa(
+      tester,
+      guias,
+      agencias: [
+        ...agencias,
+        {
+          'nombre': 'Nacional',
+          'distrito': 'San Luis',
+          'destinos': 'Todo el país',
+          'lat': -12.03,
+          'lng': -77.0,
+        },
+        {'nombre': 'Otra', 'distrito': 'San Luis', 'lat': -12.02, 'lng': -77.0},
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buscar agencia'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 agencias'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'cúsco');
+    await tester.pumpAndSettle();
+    expect(find.text('1 agencia'), findsOneWidget);
+    expect(find.text('Agencia Demo'), findsOneWidget);
+    expect(find.text('Nacional'), findsOneWidget);
+    expect(find.text('Otra'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'San Luis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agencia Demo'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Todos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver en el mapa').first);
+    await tester.pumpAndSettle();
+    final centro = MapCamera.of(tester.element(find.byType(CapaAgencias)))
+        .center;
+    expect(centro.latitude, closeTo(-12.06, .0001));
+    expect(centro.longitude, closeTo(-77.0, .0001));
+  });
+
+  test('Buscar por nombre no trae las que van a todo el país', () {
+    const lista = [
+      Agencia(nombre: 'Molina', lat: 0, lng: 0, destinos: 'Ayacucho'),
+      Agencia(nombre: 'Grande', lat: 0, lng: 0, destinos: 'Red nacional'),
+    ];
+    expect(buscarAgencias(lista, 'molina').aTodoElPais, isEmpty);
+    expect(buscarAgencias(lista, 'Ayacucho').aTodoElPais, [lista[1]]);
+    expect(buscarAgencias(lista, 'Tumbes').encontradas, isEmpty);
+    expect(buscarAgencias(lista, 'Tumbes').aTodoElPais, [lista[1]]);
+  });
+
+  test('El enlace a Google Maps y la llamada', () {
+    const a = Agencia(
+      nombre: 'A',
+      lat: -12.05,
+      lng: -76.96,
+      telefono: '+51 900 000 001',
+    );
+    expect('${a.llamada}', 'tel:+51900000001');
+    expect(a.enGoogleMaps.queryParameters['query'], '-12.05,-76.96');
+  });
+
   testWidgets('Sin agencias, o en el recorrido de uno solo, no salen', (
     tester,
   ) async {
@@ -202,7 +266,7 @@ void main() {
     expect(find.text('Agencia'), findsNothing);
     await _mapa(tester, guias, recorrido: true, agencias: agencias);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Agencia Demo\nAv. Prueba 1, Ate'), findsNothing);
+    expect(find.byTooltip(aviso), findsNothing);
   });
 
   testWidgets('Los que están en el mismo sitio van juntos', (tester) async {

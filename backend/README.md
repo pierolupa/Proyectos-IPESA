@@ -156,8 +156,9 @@ en Rastrear ni en la hoja impresa.
 
 **Pestaña "Agencias"** (la crea el servidor, ya con una lista inicial): las
 agencias de transporte que salen como puntos en el mapa general, solo de
-referencia. Se edita a mano: `Agencia`, `Dirección`, `Distrito` y `Ubicación
-(Google Maps)`, que se copia de Google Maps con clic derecho sobre el local
+referencia. Se edita a mano: `Agencia`, `Dirección`, `Distrito`, `Teléfono`,
+`Destinos` (separados por comas; la app busca ahí) y `Ubicación (Google
+Maps)`, que se copia de Google Maps con clic derecho sobre el local
 ("-12.0542, -76.9600"). Sin ubicación válida, la fila no sale en el mapa.
 
 **Pestañas "Traslados", "Consolidados" y "Despachos"** (las crea el servidor

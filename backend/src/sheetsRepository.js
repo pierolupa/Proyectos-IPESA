@@ -120,7 +120,9 @@ const {
   leerHoja,
   completarTraslados,
 } = require('./hojaDespacho');
-const { COLUMNAS_AGENCIA, AGENCIAS_INICIALES, leerAgencias } = require('./agencias');
+const {
+  COLUMNAS_AGENCIA, AGENCIAS_INICIALES, completarAgencias, leerAgencias,
+} = require('./agencias');
 const { COLUMNAS_TRANSPORTE, leerFletes, leerTransportes } = require('./fletes');
 const LETRA_FECHA_CREACION = letraColumna(COLUMNS.indexOf('fecha_creacion') + 1);
 
@@ -1017,19 +1019,58 @@ const AGENCIAS = {
   titulo: 'Agencias', id: 20261229, columnas: COLUMNAS_AGENCIA, filas: AGENCIAS_INICIALES,
 };
 
+let completandoAgencias = null; // Dos pedidos a la vez no la completan dos veces.
+
+/** Agrega teléfono y destinos a una pestaña de la primera versión. */
+async function completarPestanaAgencias(sheets, spreadsheetId, [encabezado, ...filas]) {
+  const { cambios, nuevas } = completarAgencias(filas);
+  const sheetId = await idDePestanaPropia(sheets, spreadsheetId, {
+    ...AGENCIAS, columnas: encabezado,
+  });
+  const requests = [
+    ...COLUMNAS_AGENCIA.slice(encabezado.length)
+      .map((nombre, i) => escribirCelda(sheetId, 0, encabezado.length + i, nombre)),
+    ...cambios.flatMap(({ fila, datos }) =>
+      datos.map((valor, i) => escribirCelda(sheetId, fila - 1, i, valor))),
+  ];
+  if (nuevas.length > 0) {
+    requests.push({
+      appendCells: {
+        sheetId,
+        rows: nuevas.map((f) => ({ values: f.map(celdaNueva) })),
+        fields: 'userEnteredValue',
+      },
+    });
+  }
+  await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
+}
+
 async function listarAgencias() {
   const sheets = await getSheetsClient();
   const spreadsheetId = requireSheetId();
   const leer = async () => (await sheets.spreadsheets.values.get({
-    spreadsheetId, range: `'${AGENCIAS.titulo}'!A2:D`,
+    spreadsheetId, range: `'${AGENCIAS.titulo}'!A1:F`,
   })).data.values || [];
+  let filas;
   try {
-    return leerAgencias(await leer());
+    filas = await leer();
   } catch (err) {
     if (!esSinPestana(err)) throw err;
     await idDePestanaPropia(sheets, spreadsheetId, AGENCIAS);
-    return leerAgencias(await leer());
+    filas = await leer();
   }
+  if (filas[0]?.length === 4) {
+    try {
+      completandoAgencias ??= completarPestanaAgencias(sheets, spreadsheetId, filas);
+      await completandoAgencias;
+      filas = await leer();
+    } catch (err) {
+      console.error(err); // El mapa sale con lo que ya había.
+    } finally {
+      completandoAgencias = null;
+    }
+  }
+  return leerAgencias(filas.slice(1));
 }
 
 /** Lee todos los usuarios de la hoja "Usuarios" (login simple). */

@@ -1297,6 +1297,7 @@ class MapaGuias extends StatelessWidget {
                 ],
               ),
               atribucionMapa,
+              if (!recorrido) const BotonAgencias(),
             ],
           ),
           Positioned(
@@ -1537,9 +1538,10 @@ class _LeyendaMapa extends StatelessWidget {
 }
 
 /// Un punto del mapa general: negro donde entregó y blanco si la guía sigue
-/// en ruta, con cuántas guías hay si son varias.
+/// en ruta, con cuántas guías hay si son varias. Chico, para que no compita
+/// con las unidades ni con las agencias.
 class _Circulo extends StatelessWidget {
-  const _Circulo({this.claro = false, this.cantidad = 1, this.tamano = 28});
+  const _Circulo({this.claro = false, this.cantidad = 1, this.tamano = 20});
 
   final bool claro;
   final int cantidad;
@@ -1551,23 +1553,23 @@ class _Circulo extends StatelessWidget {
     return Container(
       width: tamano,
       height: tamano,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(1),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: claro ? Colors.white : Ipesa.negro,
         shape: BoxShape.circle,
-        border: Border.all(color: color, width: tamano > 20 ? 2 : 1.5),
+        border: Border.all(color: color, width: 1.5),
       ),
-      child: tamano <= 20
+      child: tamano < 20
           ? null
           : cantidad > 1
           ? FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('$cantidad', style: Ipesa.titulo(13, color: color)),
+              child: Text('$cantidad', style: Ipesa.titulo(10.5, color: color)),
             )
           : Icon(
               claro ? Icons.inventory_2_rounded : Icons.check_rounded,
-              size: 15,
+              size: 12,
               color: color,
             ),
     );

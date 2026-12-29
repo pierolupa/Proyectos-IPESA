@@ -3,7 +3,9 @@
  * referencia. Están en la pestaña "Agencias" de la base y se editan a mano;
  * el servidor la crea una sola vez con AGENCIAS_INICIALES.
  */
-const COLUMNAS_AGENCIA = Object.freeze(['Agencia', 'Dirección', 'Distrito', 'Ubicación (Google Maps)']);
+const COLUMNAS_AGENCIA = Object.freeze([
+  'Agencia', 'Dirección', 'Distrito', 'Ubicación (Google Maps)', 'Teléfono', 'Destinos',
+]);
 
 const texto = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -20,16 +22,81 @@ function leerUbicacion(valor) {
 
 /** Las filas de la pestaña (sin encabezado) → las agencias que se pueden ubicar. */
 function leerAgencias(filas) {
-  return filas.flatMap(([nombre, direccion, distrito, ubicacion]) => {
+  return filas.flatMap(([nombre, direccion, distrito, ubicacion, telefono, destinos]) => {
     const punto = leerUbicacion(ubicacion);
     if (!texto(nombre) || !punto) return [];
-    return [{ nombre: texto(nombre), direccion: texto(direccion), distrito: texto(distrito), ...punto }];
+    return [{
+      nombre: texto(nombre),
+      direccion: texto(direccion),
+      distrito: texto(distrito),
+      telefono: texto(telefono),
+      destinos: texto(destinos),
+      ...punto,
+    }];
   });
+}
+
+// Con teléfono y destinos.
+const CON_DESTINOS = Object.freeze([
+  ['Expreso Los Chankas', 'Av. Los Chancas 541', 'Santa Anita', '-12.0377601, -76.9648047',
+    '+51 931 836 096', 'Andahuaylas, Abancay, Ayacucho, Cusco'],
+  ['Cruz del Sur', 'Av. Francisco Bolognesi 501', 'Santa Anita', '-12.053823, -76.9704468',
+    '+51 1 3115050', 'Red nacional (ciudades por confirmar)'],
+  ['Urbano Express', 'Ca. 6 A lote 13', 'Santa Anita', '-12.0398668, -76.9589901',
+    '', 'Por confirmar'],
+  ['Olva Santa Anita', 'Av. Santa Rosa 131', 'Santa Anita', '-12.052463, -76.9615148',
+    '+51 1 7140909', 'Todo el país (25 regiones)'],
+  ['Unión Cargo Express (Molina)', 'Av. Nicolás Arriola 2090', 'San Luis', '-12.0733493, -77.0030511',
+    '+51 951 551 058', 'Ayacucho'],
+  ['Agencia Molina', 'Av. San Luis 700', 'San Luis', '-12.0726038, -77.0029083',
+    '+51 951 551 058', 'Ayacucho'],
+  ['Chexpress San Luis', 'Av. San Luis 505', 'San Luis', '-12.0700386, -77.003994',
+    '+51 954 416 924', 'Cusco, Arequipa, Juliaca (según reseñas, por confirmar)'],
+  ['Chavin Express Transport', 'Río Tumbes 242', 'San Luis', '-12.0748045, -77.002663',
+    '+51 916 033 757', 'Por confirmar'],
+  ['Antezana', 'Av. San Luis 824', 'San Luis', '-12.0736398, -77.0022602',
+    '+51 1 7149634', 'Huancayo, Huanta, Ayacucho, Andahuaylas'],
+  ['Logistics Cargo Express S.A.', 'Av. México 260', 'La Victoria', '-12.0764155, -77.0268873',
+    '+51 1 6737919', 'Por confirmar'],
+  ['Transmar Cargo', 'Av. Bausate y Meza 680', 'La Victoria', '-12.0641706, -77.0249976',
+    '+51 1 2650190', 'Pucallpa, Tingo María, Huánuco, Tocache, Aucayacu, Chiclayo'],
+  ['Andeskar Carga Express', 'Jr. Renovación 300', 'La Victoria', '-12.06357, -77.02697',
+    '+51 1 3328113', 'Por confirmar'],
+  ['Transportes Shalom', 'Jr. Luna Pizarro 701', 'La Victoria', '-12.067058, -77.0270743',
+    '+51 1 7158800', 'Todo el país'],
+  ['Orion Express Logistic SAC', 'Av. Bausate y Meza 446', 'La Victoria', '-12.0645675, -77.0282001',
+    '+51 974 318 818', 'Por confirmar'],
+]);
+// La ubicación que tenían en la primera versión de la lista las que ya estaban.
+const UBICACION_ANTERIOR = Object.freeze({
+  'Cruz del Sur · Santa Anita': '-12.05508, -76.97122',
+  'Unión Cargo Express (Molina) · San Luis': '-12.07281, -77.003',
+  'Antezana · San Luis': '-12.0735, -77.00233',
+  'Transportes Shalom · La Victoria': '-12.06712, -77.02716',
+});
+
+/**
+ * La primera versión de la pestaña no tenía teléfono ni destinos. Con las
+ * filas que hay (sin encabezado), qué filas completar (número de fila → datos)
+ * y cuáles agregar. Lo que alguien haya cambiado a mano no se toca.
+ */
+function completarAgencias(filas) {
+  const cambios = [];
+  const nuevas = [];
+  for (const datos of CON_DESTINOS) {
+    const [nombre, direccion, distrito] = datos;
+    const anterior = UBICACION_ANTERIOR[`${nombre} · ${distrito}`];
+    const i = anterior ? filas.findIndex((f) => texto(f[3]) === anterior) : -1;
+    if (i >= 0) cambios.push({ fila: i + 2, datos });
+    else if (!filas.some((f) => texto(f[0]) === nombre && texto(f[1]) === direccion)) nuevas.push(datos);
+  }
+  return { cambios, nuevas };
 }
 
 // Locales de La Victoria, San Luis, Ate y Santa Anita. De OpenStreetMap
 // (© colaboradores de OpenStreetMap, ODbL) y de reparto.
 const AGENCIAS_INICIALES = Object.freeze([
+  ...CON_DESTINOS,
   ['Ave Fénix', 'Av. Paseo de la República 749', 'La Victoria', '-12.06608, -77.03286'],
   ['Bahía Continental', 'Jr. Renovación', 'La Victoria', '-12.06307, -77.02694'],
   ['Cavassa', 'Jr. Antonio Raimondi', 'La Victoria', '-12.06094, -77.03396'],
@@ -69,7 +136,6 @@ const AGENCIAS_INICIALES = Object.freeze([
   ['Rey Bus', 'Jr. Renovación', 'La Victoria', '-12.06047, -77.02751'],
   ['Shalom', 'Av. México', 'La Victoria', '-12.07338, -77.01756'],
   ['Shalom', 'Av. México 1320', 'La Victoria', '-12.07337, -77.01599'],
-  ['Shalom', 'Jr. Luna Pizarro', 'La Victoria', '-12.06712, -77.02716'],
   ['Shalom', 'Av. Manco Cápac 205', 'La Victoria', '-12.0606, -77.02967'],
   ['Tarapoto Courier', 'Jr. Luna Pizarro 546', 'La Victoria', '-12.06469, -77.02767'],
   ['Tarapoto Courier', 'Av. José Gálvez', 'La Victoria', '-12.06074, -77.03253'],
@@ -92,16 +158,13 @@ const AGENCIAS_INICIALES = Object.freeze([
   ['Turismo Tacna Internacional', 'Av. Paseo de la República', 'La Victoria', '-12.06451, -77.03327'],
   ['Viajes Perú Cargo', 'Jr. Luna Pizarro', 'La Victoria', '-12.0599, -77.02817'],
   ['Yalet Courier', 'Jr. Hipólito Unanue', 'La Victoria', '-12.06729, -77.02846'],
-  ['Antezana', 'Av. San Luis', 'San Luis', '-12.0735, -77.00233'],
   ['Transportes Balletta', 'Av. Agustín Gamarra', 'San Luis', '-12.0676, -76.9905'],
   ['Terminal Yerbateros', 'Av. Nicolás Ayllón 1352', 'San Luis', '-12.0644, -76.99619'],
-  ['Unión Express (Molina Unión)', 'Av. Nicolás Arriola 2090', 'San Luis', '-12.07281, -77.003'],
   ['Shalom', 'Av. Nicolás Ayllón', 'Ate', '-12.05709, -76.96947'],
   ['Shalom', 'Av. Santa Rosa', 'Ate', '-12.07082, -76.98101'],
   ['Tarapoto Courier', 'Calle Huayllabamba', 'Ate', '-12.05418, -76.96002'],
   ['Terminal a Pasco', 'Av. Marcos Puente Llanos', 'Ate', '-12.03044, -76.92256'],
   ['Terminal Salazar', 'Av. Nicolás Ayllón 1329', 'Ate', '-12.06353, -76.99576'],
-  ['Cruz del Sur', 'Av. Minería', 'Santa Anita', '-12.05508, -76.97122'],
   ['Expreso Pérez e Hijos', 'Av. Huarochirí', 'Santa Anita', '-12.04048, -76.95329'],
   ['LBA Cargo', 'Los Robles 201', 'Santa Anita', '-12.04707, -76.97687'],
   ['Shalom', 'Av. Santa Rosa 147', 'Santa Anita', '-12.05234, -76.96158'],
@@ -109,4 +172,6 @@ const AGENCIAS_INICIALES = Object.freeze([
   ['Turismo Santa María', 'Av. Huancaray', 'Santa Anita', '-12.03712, -76.95297'],
 ]);
 
-module.exports = { COLUMNAS_AGENCIA, AGENCIAS_INICIALES, leerAgencias, leerUbicacion };
+module.exports = {
+  COLUMNAS_AGENCIA, AGENCIAS_INICIALES, completarAgencias, leerAgencias, leerUbicacion,
+};
