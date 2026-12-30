@@ -16,6 +16,8 @@ import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
+import 'camara_de_prueba.dart';
+
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
@@ -129,6 +131,38 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('fotos seguidas: en la cámara no avisa; al cerrarla, todo', (
+    tester,
+  ) async {
+    leidas = ['T-LISTA', 'T-OTRO', 'T-LISTA', '', 'T-NUEVA'];
+    await mostrar(tester, await entrar(), const RecepcionScreen());
+    await tomarSeguidas(tester, 5, listo: false);
+    // La de otro almacén espera: no corta las fotos.
+    expect(find.text('Guía ya recepcionada'), findsNothing);
+    expect(find.text('Foto 6'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guía ya recepcionada'), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guía ya recepcionada'), findsNothing);
+
+    expect(find.text('Revisa 3 de 5'), findsOneWidget);
+    expect(find.text('1 sin número legible'), findsOneWidget);
+    expect(find.text('1 repetida'), findsOneWidget);
+    expect(find.text('1 ya recepcionada'), findsOneWidget);
+    // Primero las que hay que revisar.
+    double y(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(
+      y('Ya la recepcionó Almacen Piura'),
+      lessThan(y('Nueva: nadie la escaneó al salir')),
+    );
+    await tester.tap(find.text('Confirmar recepción (2)'));
+    await tester.pumpAndSettle();
+    expect(recibidas, hasLength(2));
+    expect(find.text('Revisa 3 de 3'), findsOneWidget);
+  });
 
   testWidgets('"Recepcionar guías" está en el menú solo del almacenero', (
     tester,

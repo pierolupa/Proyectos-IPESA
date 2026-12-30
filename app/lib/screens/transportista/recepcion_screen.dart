@@ -11,6 +11,8 @@ import '../../state/app_state.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
+import '../../widgets/revisar_fotos.dart';
+import 'camara_guias_screen.dart';
 import 'capture_flow_screen.dart'
     show esperasIAOcupada, fotoDeCamara, fotosDeGaleria;
 
@@ -48,6 +50,9 @@ class _Llegada {
 
   bool enviando = false;
   bool recibida = false;
+
+  /// La recepcionó otro almacén y se le avisa al cerrar la cámara.
+  bool porAvisar = false;
   String? error;
 
   /// El almacenero dijo que llegó de nuevo con el mismo número: se
@@ -97,6 +102,8 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
   int _siguienteId = 0;
   bool _abriendoFotos = false;
   bool _confirmando = false;
+  bool _enCamara = false;
+  final _orden = OrdenRevision<_Llegada>();
 
   @override
   void dispose() {
@@ -111,6 +118,39 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
   int get _porConfirmar => _llegadas
       .where((l) => !l.recibida && (!l.yaRecibida || l.regularizacion))
       .length;
+
+  /// La cámara se queda abierta para tomarlas una tras otra.
+  Future<void> _camara() async {
+    _enCamara = true;
+    final laDelCelular = await CamaraGuiasScreen.abrir(
+      context,
+      hay: _porConfirmar,
+      ultima: _porConfirmar == 0 ? null : _llegadas.firstOrNull?.foto,
+      maximo: maxGuiasPorCarga,
+      alTomar: (foto) => _recibir([foto]),
+    );
+    _enCamara = false;
+    if (!mounted) return;
+    if (laDelCelular) return _agregarFotos(RecepcionScreen.tomarFoto);
+    // Lo que se guardó para no interrumpir las fotos.
+    for (final l in _llegadas.reversed.where((l) => l.porAvisar).toList()) {
+      await _avisarSiEsDeOtro(l);
+      if (!mounted) return;
+    }
+  }
+
+  void _recibir(List<Uint8List> fotos) {
+    setState(() {
+      for (final foto in fotos) {
+        final l = _Llegada(foto, _siguienteId++);
+        // La última foto, arriba.
+        _llegadas.insert(0, l);
+        _cola.add(l);
+      }
+      _orden.alAgregar();
+    });
+    _leerSiguientes();
+  }
 
   Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendoFotos = true);
@@ -129,15 +169,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
           ),
         );
       }
-      setState(() {
-        for (final foto in fotos) {
-          final l = _Llegada(foto, _siguienteId++);
-          // La última foto, arriba.
-          _llegadas.insert(0, l);
-          _cola.add(l);
-        }
-      });
-      _leerSiguientes();
+      _recibir(fotos);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -193,7 +225,11 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
     } finally {
       if (_sigue(l)) {
         setState(() => l.leyendo = false);
-        unawaited(_revisar(l));
+        unawaited(
+          _revisar(l).whenComplete(() {
+            if (mounted) setState(_ordenarSiTermino);
+          }),
+        );
       }
     }
   }
@@ -241,7 +277,8 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
     final quien = l.recibidaPorOtro(
       context.read<AppState>().transportistaActual,
     );
-    if (quien == null || _avisando) return;
+    l.porAvisar = quien != null && _enCamara;
+    if (quien == null || _avisando || _enCamara) return;
     _avisando = true;
     final fecha = l.revision!.guia!.recepcionFecha;
     await showDialog<void>(
@@ -296,6 +333,27 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
     final numero = l.numero.text.trim();
     return _llegadas.any((o) => o.id < l.id && o.numero.text.trim() == numero);
   }
+
+  /// Por qué hay que mirar una guía ya leída; null si está lista.
+  String? _porRevisar(_Llegada l) {
+    if (l.enCola || l.leyendo || l.revisando || l.recibida || l.enviando) {
+      return null;
+    }
+    if (l.error != null) return 'sin poder recepcionarse';
+    if (l.numero.text.trim().isEmpty) return 'sin número legible';
+    if (_repetida(l)) return 'repetida';
+    if (l.yaRecibida && !l.regularizacion) return 'ya recepcionada';
+    return null;
+  }
+
+  bool get _leyendoAlguna =>
+      _llegadas.any((l) => l.enCola || l.leyendo || l.revisando);
+
+  void _ordenarSiTermino() => _orden.ordenar(
+    _llegadas,
+    leyendo: _leyendoAlguna,
+    revisar: (l) => _porRevisar(l) != null,
+  );
 
   bool _lista(_Llegada l) =>
       !l.enCola &&
@@ -425,9 +483,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: puedeFotografiar
-                        ? () => _agregarFotos(RecepcionScreen.tomarFoto)
-                        : null,
+                    onPressed: puedeFotografiar ? _camara : null,
                     icon: const Icon(Icons.camera_alt),
                     label: Text(_llegadas.isEmpty ? 'Tomar foto' : 'Otra foto'),
                   ),
@@ -460,7 +516,12 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
                 ),
               ),
             ),
-            for (final l in _llegadas)
+            if (!_leyendoAlguna)
+              ResumenRevisar(
+                motivos: _llegadas.map(_porRevisar),
+                de: _llegadas.where((l) => !l.recibida).length,
+              ),
+            for (final l in _orden.ver(_llegadas, nuevasPrimero: true))
               Padding(
                 key: ValueKey(l.id),
                 padding: const EdgeInsets.only(top: 12),

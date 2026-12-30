@@ -3,45 +3,69 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../services/camara.dart';
-import '../../../theme.dart';
-import 'foto_traslado.dart';
+import '../../services/camara.dart';
+import '../../theme.dart';
 
 /// La cámara de las guías: se queda abierta y cada toque del botón es una
 /// foto, una tras otra. Se van leyendo solas, pero aquí no se avisa nada para
-/// no frenar: lo que falte se ve después, en la lista. Devuelve true si
-/// prefieren la cámara del celular.
-class CamaraTrasladoScreen extends StatefulWidget {
-  const CamaraTrasladoScreen({
-    super.key,
-    required this.fotos,
+/// no frenar: lo que falte se ve después, en la lista.
+class CamaraGuiasScreen extends StatefulWidget {
+  const CamaraGuiasScreen._({
+    required this.hay,
+    required this.ultima,
     required this.maximo,
+    required this.ladoMaximo,
+    required this.repetir,
     required this.alTomar,
-    this.repetir,
   });
 
-  /// La lista viva de la pantalla de abajo: [alTomar] la agrega ahí.
-  final List<FotoTraslado> fotos;
+  final int hay;
+  final Uint8List? ultima;
   final int maximo;
+  final int ladoMaximo;
+  final bool repetir;
+  final ValueChanged<Uint8List> alTomar;
 
-  final void Function(Uint8List foto, {FotoTraslado? enLugarDe}) alTomar;
-
-  /// Se abrió solo para tomar otra vez esta: al tomarla se cierra.
-  final FotoTraslado? repetir;
-
-  /// Suficiente para leer la guía, y pesa poco con los datos del celular.
-  static const ladoMaximo = 1400;
+  /// Abre la cámara y espera a que la cierren. [hay] son las fotos que ya
+  /// están en la lista y [ultima], la más reciente. Con [repetir] es para
+  /// tomar una sola otra vez: al tomarla se cierra. Devuelve true si hay que
+  /// usar la cámara del celular (no dieron permiso).
+  static Future<bool> abrir(
+    BuildContext context, {
+    required int hay,
+    required Uint8List? ultima,
+    required int maximo,
+    required ValueChanged<Uint8List> alTomar,
+    int ladoMaximo = 1920,
+    bool repetir = false,
+  }) async =>
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => CamaraGuiasScreen._(
+            hay: hay,
+            ultima: ultima,
+            maximo: maximo,
+            ladoMaximo: ladoMaximo,
+            repetir: repetir,
+            alTomar: alTomar,
+          ),
+        ),
+      ) ??
+      false;
 
   /// Los tests la reemplazan (no hay cámara ahí).
   @visibleForTesting
   static Camara Function() crear = Camara.new;
 
   @override
-  State<CamaraTrasladoScreen> createState() => _CamaraTrasladoScreenState();
+  State<CamaraGuiasScreen> createState() => _CamaraGuiasScreenState();
 }
 
-class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
+class _CamaraGuiasScreenState extends State<CamaraGuiasScreen> {
   late final AppLifecycleListener _ciclo;
+  late int _hay = widget.hay;
+  late Uint8List? _ultima = widget.ultima;
   Camara? _camara;
   bool _lista = false;
   bool _abriendo = false;
@@ -69,7 +93,7 @@ class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
     if (_abriendo) return;
     _abriendo = true;
     try {
-      final camara = _camara ??= CamaraTrasladoScreen.crear();
+      final camara = _camara ??= CamaraGuiasScreen.crear();
       await camara.abrir();
       if (mounted) setState(() => _lista = true);
     } catch (_) {
@@ -89,14 +113,16 @@ class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
     if (_tomando || !_lista) return;
     _tomando = true;
     try {
-      final foto = await _camara!.foto(
-        ladoMaximo: CamaraTrasladoScreen.ladoMaximo,
-      );
+      final foto = await _camara!.foto(ladoMaximo: widget.ladoMaximo);
       if (!mounted || foto == null) return;
       unawaited(HapticFeedback.mediumImpact());
-      widget.alTomar(foto, enLugarDe: widget.repetir);
-      if (widget.repetir != null) return Navigator.of(context).pop();
-      setState(() => _destello = true);
+      widget.alTomar(foto);
+      if (widget.repetir) return Navigator.of(context).pop();
+      setState(() {
+        _hay++;
+        _ultima = foto;
+        _destello = true;
+      });
       _apagarDestello?.cancel();
       _apagarDestello = Timer(const Duration(milliseconds: 90), () {
         if (mounted) setState(() => _destello = false);
@@ -130,20 +156,17 @@ class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
     ),
   );
 
-  Widget _arriba() {
-    final tomadas = widget.fotos.length;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Text(
-        widget.repetir != null
-            ? 'Tómala otra vez'
-            : tomadas >= widget.maximo
-            ? 'Máximo ${widget.maximo} fotos'
-            : 'Foto ${tomadas + 1}',
-        style: Ipesa.titulo(20, color: Colors.white),
-      ),
-    );
-  }
+  Widget _arriba() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Text(
+      widget.repetir
+          ? 'Tómala otra vez'
+          : _hay >= widget.maximo
+          ? 'Máximo ${widget.maximo} fotos'
+          : 'Foto ${_hay + 1}',
+      style: Ipesa.titulo(20, color: Colors.white),
+    ),
+  );
 
   Widget _visor() => Stack(
     fit: StackFit.expand,
@@ -157,9 +180,7 @@ class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
   );
 
   Widget _abajo() {
-    final fotos = widget.fotos;
-    final puede =
-        _lista && (widget.repetir != null || fotos.length < widget.maximo);
+    final puede = _lista && (widget.repetir || _hay < widget.maximo);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Row(
@@ -167,16 +188,17 @@ class _CamaraTrasladoScreenState extends State<CamaraTrasladoScreen> {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: fotos.isEmpty
-                  ? null
-                  : _Miniatura(fotos.last, cuantas: fotos.length),
+              child: switch (_ultima) {
+                final foto? => _Miniatura(foto, cuantas: _hay),
+                null => null,
+              },
             ),
           ),
           _Disparador(onTap: puede ? _tomar : null),
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: fotos.isEmpty || widget.repetir != null
+              child: _hay == 0 || widget.repetir
                   ? TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       style: TextButton.styleFrom(
@@ -240,7 +262,7 @@ class _Disparador extends StatelessWidget {
 class _Miniatura extends StatelessWidget {
   const _Miniatura(this.foto, {required this.cuantas});
 
-  final FotoTraslado foto;
+  final Uint8List foto;
   final int cuantas;
 
   @override
@@ -250,7 +272,7 @@ class _Miniatura extends StatelessWidget {
       ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Image.memory(
-          foto.bytes,
+          foto,
           width: 47,
           height: 60,
           cacheWidth: 160,

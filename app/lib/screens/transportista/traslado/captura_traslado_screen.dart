@@ -12,8 +12,9 @@ import '../../../services/nitidez.dart';
 import '../../../state/app_state.dart';
 import '../../../theme.dart';
 import '../../../widgets/barra_ipesa.dart';
+import '../../../widgets/revisar_fotos.dart';
+import '../camara_guias_screen.dart';
 import '../capture_flow_screen.dart' show esperasIAOcupada;
-import 'camara_traslado_screen.dart';
 import 'flete_traslado.dart';
 import 'foto_traslado.dart';
 import 'piezas.dart';
@@ -107,10 +108,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   /// Cómo quedó la hoja después del último envío.
   HojaDespacho? _hoja;
 
-  /// Cómo se ven: al terminar de leerlas, primero las que hay que revisar. No
-  /// cambia después, para que no se muevan mientras se corrigen.
-  var _orden = <FotoTraslado>[];
-  bool _ordenar = false;
+  final _orden = OrdenRevision<FotoTraslado>();
 
   int get _maximo => widget.consolidado ? maxConsolidado : maxTraslados;
 
@@ -152,18 +150,16 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
   /// La cámara se queda abierta para tomarlas una tras otra. Con [repetir],
   /// solo esa otra vez.
   Future<void> _camara({FotoTraslado? repetir}) async {
-    final laDelCelular = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => CamaraTrasladoScreen(
-          fotos: _fotos,
-          maximo: _maximo,
-          alTomar: (foto, {enLugarDe}) => _recibir([foto], enLugarDe),
-          repetir: repetir,
-        ),
-      ),
+    final laDelCelular = await CamaraGuiasScreen.abrir(
+      context,
+      hay: _fotos.length,
+      ultima: _fotos.lastOrNull?.bytes,
+      maximo: _maximo,
+      ladoMaximo: _ladoMaximo.toInt(),
+      repetir: repetir != null,
+      alTomar: (foto) => _recibir([foto], repetir),
     );
-    if (mounted && laDelCelular == true) {
+    if (mounted && laDelCelular) {
       await _agregar(CapturaTrasladoScreen.tomarFoto, enLugarDe: repetir);
     }
   }
@@ -199,7 +195,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
         );
       }
       setState(() => _fotos.addAll(caben.map(FotoTraslado.new)));
-      _ordenar = true;
+      _orden.alAgregar();
     }
     _lote = null;
     _leerSiguientes();
@@ -339,32 +335,13 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
           : null,
   };
 
-  void _ordenarSiTermino() {
-    if (!_ordenar || _cargandoTarifario || _fotos.any((f) => f.leyendose)) {
-      return;
-    }
-    _ordenar = false;
-    // Ya está escribiendo en una: que no se le mueva.
-    if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
-      return;
-    }
-    final revisar = {
-      for (final f in _fotos)
-        if (_porRevisar(f) != null) f,
-    };
-    _orden = [
-      ...revisar,
-      for (final f in _fotos)
-        if (!revisar.contains(f)) f,
-    ];
-  }
+  void _ordenarSiTermino() => _orden.ordenar(
+    _fotos,
+    leyendo: _cargandoTarifario || _fotos.any((f) => f.leyendose),
+    revisar: (f) => _porRevisar(f) != null,
+  );
 
-  List<FotoTraslado> get _enPantalla => [
-    for (final f in _orden)
-      if (_fotos.contains(f)) f,
-    for (final f in _fotos)
-      if (!_orden.contains(f)) f,
-  ];
+  List<FotoTraslado> get _enPantalla => _orden.ver(_fotos);
 
   /// Leída y sin problema (el peso se mira aparte).
   bool _buena(FotoTraslado f) => f.leida && !_repetida(f);
@@ -664,7 +641,11 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
                     ],
                   ),
                 ),
-              ?_resumen(),
+              if (!_fotos.any((f) => f.leyendose))
+                ResumenRevisar(
+                  motivos: _fotos.map(_porRevisar),
+                  de: _fotos.length,
+                ),
               if (widget.consolidado && _fotos.isNotEmpty)
                 ..._cuerpoConsolidado()
               else
@@ -676,46 +657,6 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  /// Terminadas las fotos, todo lo que falta de una vez.
-  Widget? _resumen() {
-    if (_fotos.isEmpty || _fotos.any((f) => f.leyendose)) return null;
-    final motivos = <String, int>{};
-    for (final f in _fotos) {
-      if (_porRevisar(f) case final m?) motivos[m] = (motivos[m] ?? 0) + 1;
-    }
-    if (motivos.isEmpty) return null;
-    final cuantas = motivos.values.reduce((a, b) => a + b);
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF1DC),
-        borderRadius: BorderRadius.circular(Ipesa.radio),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Revisa $cuantas de ${_fotos.length}',
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: colorAviso,
-            ),
-          ),
-          for (final MapEntry(key: motivo, value: n) in motivos.entries)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                '$n $motivo',
-                style: const TextStyle(fontSize: 15, color: Ipesa.texto),
-              ),
-            ),
-        ],
       ),
     );
   }

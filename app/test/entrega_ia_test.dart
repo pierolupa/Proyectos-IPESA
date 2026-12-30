@@ -14,6 +14,8 @@ import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/services/ubicacion.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
+import 'camara_de_prueba.dart';
+
 // PNG de 1×1 (la foto en sí no importa: la "IA" del test responde por orden).
 const _png = [
   0x89,
@@ -191,6 +193,19 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('fotos seguidas con la cámara; al final dice qué revisar', (
+    tester,
+  ) async {
+    leidas = ['T001-1', 'X999-9', null, 'T001-2'];
+    await abrir(tester, 0);
+    await tomarSeguidas(tester, 4);
+    expect(find.text('Revisa 2 de 4'), findsOneWidget);
+    expect(find.text('1 que no está en tus tareas en ruta'), findsOneWidget);
+    expect(find.text('1 sin número legible'), findsOneWidget);
+    expect(find.text('Para entregar · 2'), findsOneWidget);
+    expect(entregas, isEmpty);
+  });
 
   testWidgets('Entrega solo las fotos cuya guía está en sus tareas en ruta', (
     tester,

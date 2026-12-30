@@ -18,14 +18,15 @@ import 'package:ipesa_guias/models/traslado.dart';
 import 'package:ipesa_guias/screens/admin/dashboard.dart';
 import 'package:ipesa_guias/screens/admin/transportistas.dart';
 import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
-import 'package:ipesa_guias/screens/transportista/traslado/camara_traslado_screen.dart';
+import 'package:ipesa_guias/screens/transportista/camara_guias_screen.dart';
 import 'package:ipesa_guias/screens/transportista/traslado/captura_traslado_screen.dart';
 import 'package:ipesa_guias/screens/transportista/traslado/hoja_despacho_screen.dart';
-import 'package:ipesa_guias/services/camara.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/services/nitidez.dart';
 import 'package:ipesa_guias/services/ubicacion.dart';
 import 'package:ipesa_guias/state/app_state.dart';
+
+import 'camara_de_prueba.dart';
 
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -71,30 +72,6 @@ Map<String, dynamic> _traslado(
   'destino': 'Arequipa',
   'almacen': 'Almacen Chiclayo',
 };
-
-class _Camara implements Camara {
-  bool permiso = true;
-  bool cerrada = false;
-
-  @override
-  Future<void> abrir() async {
-    if (!permiso) throw StateError('NotAllowedError');
-    cerrada = false;
-  }
-
-  @override
-  Widget vista() => const SizedBox.expand();
-
-  @override
-  Future<Uint8List?> foto({required int ladoMaximo}) async =>
-      Uint8List.fromList(_png);
-
-  @override
-  Future<bool> reanudar() async => true;
-
-  @override
-  void cerrar() => cerrada = true;
-}
 
 /// Un servidor de mentira: guarda las hojas que se van despachando.
 class _Servidor {
@@ -246,13 +223,11 @@ void main() {
   /// Cuántas fotos da la galería y la cámara.
   late int fotos;
 
-  late _Camara camara;
-  Finder disparador() => find.bySemanticsLabel('Tomar foto');
-
+  late CamaraDePrueba camara;
   setUp(() {
     servidor = _Servidor();
-    camara = _Camara();
-    CamaraTrasladoScreen.crear = () => camara;
+    camara = CamaraDePrueba();
+    CamaraGuiasScreen.crear = () => camara;
     fotos = 2;
     Ubicacion.olvidarUltima();
     // Sin GPS: aquí no se pide.

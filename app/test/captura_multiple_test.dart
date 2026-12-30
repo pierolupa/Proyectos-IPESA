@@ -14,6 +14,8 @@ import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/services/ubicacion.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
+import 'camara_de_prueba.dart';
+
 // PNG de 1×1 válido (la tarjeta muestra la miniatura).
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -162,6 +164,26 @@ void main() {
       ),
     );
   }
+
+  testWidgets('fotos seguidas con la cámara; al final dice qué revisar', (
+    tester,
+  ) async {
+    leidas = ['T200', 'T200', '', 'T201'];
+    await abrir(tester);
+    await tester.tap(find.text('GPS activo'));
+    await tester.pumpAndSettle();
+    await tomarSeguidas(tester, 4);
+    expect(find.text('Revisa 2 de 4'), findsOneWidget);
+    expect(find.text('1 repetida'), findsOneWidget);
+    expect(find.text('1 sin número legible'), findsOneWidget);
+    // Primero las que hay que revisar.
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    expect(
+      y(find.text('Esta guía ya está en otra foto de esta lista.')),
+      lessThan(y(find.text('Lista para registrar').first)),
+    );
+    expect(find.text('Registrar 2 guías'), findsOneWidget);
+  });
 
   testWidgets('Varias fotos se leen a la vez y se registran juntas', (
     tester,

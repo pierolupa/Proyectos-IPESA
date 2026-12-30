@@ -14,6 +14,8 @@ import '../../state/app_state.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/gps_transportista.dart';
+import '../../widgets/revisar_fotos.dart';
+import 'camara_guias_screen.dart';
 import 'entrega_flow_screen.dart';
 
 /// Cuántas fotos lee la IA a la vez y cuántas entregas se envían a la vez
@@ -131,6 +133,31 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
     return porNumero;
   }
 
+  /// La cámara se queda abierta para tomarlas una tras otra.
+  Future<void> _camara() async {
+    final laDelCelular = await CamaraGuiasScreen.abrir(
+      context,
+      hay: _fotos.length,
+      ultima: _fotos.lastOrNull?.bytes,
+      maximo: maxGuiasPorCarga,
+      alTomar: (foto) => _recibir([foto]),
+    );
+    if (!mounted) return;
+    if (laDelCelular) return _agregar(EntregaIAScreen.tomarFoto);
+    unawaited(refrescarGps());
+  }
+
+  void _recibir(List<Uint8List> nuevas) {
+    setState(() {
+      for (final bytes in nuevas) {
+        final f = _Foto(bytes, _siguienteId++);
+        _fotos.add(f);
+        _cola.add(f);
+      }
+    });
+    _leerSiguientes();
+  }
+
   Future<void> _agregar(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendo = true);
     try {
@@ -148,14 +175,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
           ),
         );
       }
-      setState(() {
-        for (final bytes in nuevas) {
-          final f = _Foto(bytes, _siguienteId++);
-          _fotos.add(f);
-          _cola.add(f);
-        }
-      });
-      _leerSiguientes();
+      _recibir(nuevas);
       refrescarGps();
     } catch (e) {
       if (!mounted) return;
@@ -372,6 +392,19 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
     if (fallidas == 0) Navigator.of(context).pop();
   }
 
+  /// Por qué hay que mirar una foto ya leída; null si se entrega.
+  static String? _porRevisar(_Foto f) => switch (f.estado) {
+    _Estado.leyendo => null,
+    _Estado.encontrada when f.error != null => 'sin poder entregarse',
+    _Estado.encontrada when _documento(f) != null =>
+      'para entregar aparte (${_documento(f)!.nombre})',
+    _Estado.encontrada => null,
+    _Estado.noEncontrada => 'que no está en tus tareas en ruta',
+    _Estado.sinNumero => 'sin número legible',
+    _Estado.repetida => 'repetida',
+    _Estado.error => 'sin leer',
+  };
+
   @override
   Widget build(BuildContext context) {
     final leyendo = _fotos.where((f) => f.estado == _Estado.leyendo).length;
@@ -474,9 +507,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: puedeAgregar
-                        ? () => _agregar(EntregaIAScreen.tomarFoto)
-                        : null,
+                    onPressed: puedeAgregar ? _camara : null,
                     icon: const Icon(Icons.camera_alt),
                     label: Text(_fotos.isEmpty ? 'Tomar foto' : 'Otra foto'),
                   ),
@@ -497,6 +528,11 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
                 ),
               ],
             ),
+            if (leyendo == 0)
+              ResumenRevisar(
+                motivos: _fotos.map(_porRevisar),
+                de: _fotos.length,
+              ),
             if (encontradas.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text(

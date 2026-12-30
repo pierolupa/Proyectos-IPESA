@@ -16,6 +16,8 @@ import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
 import '../../widgets/gps_transportista.dart';
 import '../../widgets/pasos_registro.dart';
+import '../../widgets/revisar_fotos.dart';
+import 'camara_guias_screen.dart';
 
 /// Cuántas fotos lee la IA a la vez (el resto espera su turno).
 const _lecturasSimultaneas = 3;
@@ -142,6 +144,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
   bool _registrando = false;
   final _borradores = <_Borrador>[];
   final _cola = <_Borrador>[];
+  final _orden = OrdenRevision<_Borrador>();
   int _leyendoAhora = 0;
   int _siguienteId = 0;
 
@@ -194,6 +197,33 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     return seguir ?? false;
   }
 
+  /// La cámara se queda abierta para tomarlas una tras otra.
+  Future<void> _camara() async {
+    final laDelCelular = await CamaraGuiasScreen.abrir(
+      context,
+      hay: _borradores.length,
+      ultima: _borradores.lastOrNull?.foto,
+      maximo: maxGuiasPorCarga,
+      alTomar: (foto) => _recibir([foto]),
+    );
+    if (!mounted) return;
+    if (laDelCelular) return _agregarFotos(CaptureFlowScreen.tomarFoto);
+    // Cada tanda de fotos lleva la ubicación del momento.
+    unawaited(refrescarGps());
+  }
+
+  void _recibir(List<Uint8List> fotos) {
+    setState(() {
+      for (final foto in fotos) {
+        final b = _Borrador(foto, _siguienteId++);
+        _borradores.add(b);
+        _cola.add(b);
+      }
+      _orden.alAgregar();
+    });
+    _leerSiguientes();
+  }
+
   Future<void> _agregarFotos(Future<List<Uint8List>> Function() origen) async {
     setState(() => _abriendoFotos = true);
     try {
@@ -213,14 +243,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
         );
       }
       if (fotos.isEmpty) return;
-      setState(() {
-        for (final foto in fotos) {
-          final b = _Borrador(foto, _siguienteId++);
-          _borradores.add(b);
-          _cola.add(b);
-        }
-      });
-      _leerSiguientes();
+      _recibir(fotos);
       // Cada tanda de fotos lleva la ubicación del momento.
       refrescarGps();
     } catch (e) {
@@ -283,6 +306,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
         setState(() {
           b.leyendo = false;
           b.leida = DateTime.now();
+          _ordenarSiTermino();
         });
       }
     }
@@ -309,6 +333,31 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     }
   }
 
+  /// Por qué hay que mirar una guía ya leída; null si está lista.
+  String? _porRevisar(_Borrador b, AppState appState) {
+    if (b.enCola || b.leyendo || b.enviando || b.registrada != null) {
+      return null;
+    }
+    if (b.error != null) return 'sin poder registrarse';
+    if (_falta(b, appState) == null) return null;
+    final numero = b.numero.text.trim();
+    if (numero.isEmpty) return 'sin número legible';
+    return _estaAntes(b, numero) ? 'repetida' : 'con datos por completar';
+  }
+
+  void _ordenarSiTermino() {
+    final appState = context.read<AppState>();
+    _orden.ordenar(
+      _borradores,
+      leyendo: _borradores.any((b) => b.enCola || b.leyendo),
+      revisar: (b) => _porRevisar(b, appState) != null,
+    );
+  }
+
+  bool _estaAntes(_Borrador b, String numero) => _borradores.any(
+    (o) => o != b && o.id < b.id && o.numero.text.trim() == numero,
+  );
+
   void _quitar(_Borrador b) {
     setState(() {
       _borradores.remove(b);
@@ -323,10 +372,9 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
     if (b.enCola || b.leyendo) return 'Leyendo…';
     final numero = b.numero.text.trim();
     if (numero.isEmpty) return 'Falta el número de guía.';
-    final repetida = _borradores.any(
-      (o) => o != b && o.id < b.id && o.numero.text.trim() == numero,
-    );
-    if (repetida) return 'Esta guía ya está en otra foto de esta lista.';
+    if (_estaAntes(b, numero)) {
+      return 'Esta guía ya está en otra foto de esta lista.';
+    }
     if (b.destinatario.text.trim().isEmpty) return 'Falta el destinatario.';
     if (b.origen.text.trim().isEmpty && _sucursalAqui(appState) == null) {
       return 'Falta el punto de partida.';
@@ -690,9 +738,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: puedeFotografiar
-                        ? () => _agregarFotos(CaptureFlowScreen.tomarFoto)
-                        : null,
+                    onPressed: puedeFotografiar ? _camara : null,
                     icon: const Icon(Icons.camera_alt),
                     label: Text(
                       _borradores.isEmpty ? 'Tomar foto' : 'Otra foto',
@@ -729,7 +775,12 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen>
                 ),
               ),
             ),
-            for (final b in _borradores) ...[
+            if (leyendo == 0)
+              ResumenRevisar(
+                motivos: _borradores.map((b) => _porRevisar(b, appState)),
+                de: _borradores.length,
+              ),
+            for (final b in _orden.ver(_borradores)) ...[
               const SizedBox(height: 14),
               _TarjetaBorrador(
                 key: ValueKey(b.id),
