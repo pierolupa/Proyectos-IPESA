@@ -986,7 +986,7 @@ class _TarjetaBorrador extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(0, 12, 8, 4),
-              child: PasosRegistro(pasos: _pasos()),
+              child: PasosRegistro(pasos: _pasos(), sobrio: true),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
