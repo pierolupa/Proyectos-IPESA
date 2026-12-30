@@ -18,8 +18,10 @@ import 'package:ipesa_guias/models/traslado.dart';
 import 'package:ipesa_guias/screens/admin/dashboard.dart';
 import 'package:ipesa_guias/screens/admin/transportistas.dart';
 import 'package:ipesa_guias/screens/transportista/task_list_screen.dart';
+import 'package:ipesa_guias/screens/transportista/traslado/camara_traslado_screen.dart';
 import 'package:ipesa_guias/screens/transportista/traslado/captura_traslado_screen.dart';
 import 'package:ipesa_guias/screens/transportista/traslado/hoja_despacho_screen.dart';
+import 'package:ipesa_guias/services/camara.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/services/nitidez.dart';
 import 'package:ipesa_guias/services/ubicacion.dart';
@@ -69,6 +71,30 @@ Map<String, dynamic> _traslado(
   'destino': 'Arequipa',
   'almacen': 'Almacen Chiclayo',
 };
+
+class _Camara implements Camara {
+  bool permiso = true;
+  bool cerrada = false;
+
+  @override
+  Future<void> abrir() async {
+    if (!permiso) throw StateError('NotAllowedError');
+    cerrada = false;
+  }
+
+  @override
+  Widget vista() => const SizedBox.expand();
+
+  @override
+  Future<Uint8List?> foto({required int ladoMaximo}) async =>
+      Uint8List.fromList(_png);
+
+  @override
+  Future<bool> reanudar() async => true;
+
+  @override
+  void cerrar() => cerrada = true;
+}
 
 /// Un servidor de mentira: guarda las hojas que se van despachando.
 class _Servidor {
@@ -220,8 +246,13 @@ void main() {
   /// Cuántas fotos da la galería y la cámara.
   late int fotos;
 
+  late _Camara camara;
+  Finder disparador() => find.bySemanticsLabel('Tomar foto');
+
   setUp(() {
     servidor = _Servidor();
+    camara = _Camara();
+    CamaraTrasladoScreen.crear = () => camara;
     fotos = 2;
     Ubicacion.olvidarUltima();
     // Sin GPS: aquí no se pide.
@@ -329,7 +360,8 @@ void main() {
     await tocar(tester, find.text('Empezar a escanear'));
     expect(find.text('Se agregan a DESP-0001'), findsOneWidget);
     await tocar(tester, find.text('Tomar foto'));
-    await tocar(tester, find.text('Terminar'));
+    await tocar(tester, disparador());
+    await tocar(tester, find.text('Listo'));
     await tocar(tester, find.text('Despachar 1 guía'));
     expect(servidor.despachos.last['hoja'], d['hoja']);
     expect(find.text('3 guías'), findsOneWidget);
@@ -341,7 +373,8 @@ void main() {
     await tester.pumpAndSettle();
     await nuevaHoja(tester);
     await tocar(tester, find.text('Tomar foto'));
-    await tocar(tester, find.text('Terminar'));
+    await tocar(tester, disparador());
+    await tocar(tester, find.text('Listo'));
     await tocar(tester, find.text('Despachar 1 guía'));
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -367,38 +400,88 @@ void main() {
         await nuevaHoja(tester, consolidado: consolidado);
         await tocar(tester, find.text('Tomar foto'));
         expect(find.text('Foto 1'), findsOneWidget);
-        expect(find.text('1 leída'), findsOneWidget);
-        await tocar(tester, find.text('Tomar otra foto'));
-        await tocar(tester, find.text('Tomar otra foto'));
-        expect(find.text('Foto 3'), findsOneWidget);
-        expect(find.text('3 leídas'), findsOneWidget);
-        // Si cierra la cámara sin tomar nada, sigue ahí.
-        final camara = CapturaTrasladoScreen.tomarFoto;
-        CapturaTrasladoScreen.tomarFoto = () async => const [];
-        await tocar(tester, find.text('Tomar otra foto'));
-        expect(find.text('Foto 3'), findsOneWidget);
-        // Repetir cambia la última, no agrega otra.
-        CapturaTrasladoScreen.tomarFoto = camara;
-        await tocar(tester, find.text('Repetir esta foto'));
-        expect(find.text('Foto 3'), findsOneWidget);
-        await tocar(tester, find.text('Terminar'));
-        expect(find.text('Foto 3'), findsNothing);
-        for (final n in ['T1', 'T2', 'T4']) {
-          await tester.scrollUntilVisible(
-            find.text(n),
-            80,
-            scrollable: find
-                .descendant(
-                  of: find.byType(ListView).last,
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
+        // Una tras otra, sin nada en medio.
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(disparador());
+          await tester.pump();
         }
-        expect(find.text('T3'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.text('Foto 5'), findsOneWidget);
+        await tocar(tester, find.text('Listo'));
+        expect(camara.cerrada, isTrue);
+        expect(
+          find.text('Galería · 4/${consolidado ? 25 : 50}'),
+          findsOneWidget,
+        );
       },
     );
   }
+
+  testWidgets('en la cámara no avisa nada; al final, todo lo que falta', (
+    tester,
+  ) async {
+    servidor.lecturas.addAll([
+      _lectura('T1', bultos: 1, peso: 1),
+      _lectura('T1', bultos: 1, peso: 1),
+      _lectura('T2', bultos: 2),
+      _lectura('T3', bultos: 1, peso: 1),
+    ]);
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Tomar foto'));
+    for (var i = 0; i < 3; i++) {
+      await tocar(tester, disparador());
+    }
+    Nitidez.medir = (_) async => 1;
+    await tocar(tester, disparador());
+    Nitidez.medir = (_) async => 500;
+    expect(find.text('Foto 5'), findsOneWidget);
+    expect(find.textContaining('orrosa'), findsNothing);
+    expect(find.textContaining('T1'), findsNothing);
+    await tocar(tester, find.text('Listo'));
+
+    expect(find.text('Revisa 3 de 4'), findsOneWidget);
+    expect(find.text('1 repetida'), findsOneWidget);
+    expect(find.text('1 sin peso o bultos'), findsOneWidget);
+    expect(find.text('1 para tomar otra vez'), findsOneWidget);
+    // Primero las que hay que revisar, después la que está bien.
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    expect(y(find.text('Foto borrosa')), lessThan(y(find.text('T1').last)));
+    expect(y(find.text('T2')), lessThan(y(find.text('Foto borrosa'))));
+
+    // Al escribir el peso no se mueve de su sitio.
+    await tester.enterText(campo('Peso kg'), '3');
+    await tester.pumpAndSettle();
+    expect(find.text('Revisa 2 de 4'), findsOneWidget);
+    expect(y(find.text('T2')), lessThan(y(find.text('Foto borrosa'))));
+
+    await tocar(tester, find.text('Quitar'));
+    await tocar(tester, find.text('Repetir foto'));
+    expect(find.text('Tómala otra vez'), findsOneWidget);
+    await tocar(tester, disparador());
+    expect(find.textContaining('Revisa'), findsNothing);
+    await tocar(tester, find.text('Despachar 3 guías'));
+    expect(
+      [
+        for (final g in servidor.despachos.single['guias'] as List)
+          (g as Map)['numeroGuia'],
+      ],
+      ['T1', 'T2', 'T3'],
+    );
+  });
+
+  testWidgets('sin permiso, queda la cámara del celular', (tester) async {
+    camara.permiso = false;
+    servidor.lecturas.add(_lectura('T1', bultos: 1, peso: 1));
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Tomar foto'));
+    expect(find.text('No se pudo usar la cámara'), findsOneWidget);
+    await tocar(tester, find.text('Usar la cámara del celular'));
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+  });
 
   testWidgets('sin peso o bultos claros, los escribe mirando la foto', (
     tester,
@@ -419,20 +502,21 @@ void main() {
     // Puede mandar las que están y seguir con las demás.
     expect(find.text('Despachar 1 guía'), findsOneWidget);
 
-    await tocar(tester, find.byIcon(Icons.zoom_in).at(1));
-    expect(find.text('2 de 3'), findsOneWidget);
+    // Las que faltan salen primero, una tras otra.
+    await tocar(tester, find.byIcon(Icons.zoom_in).first);
+    expect(find.text('1 de 3'), findsOneWidget);
     final guardar = find.text('Guardar y ver la siguiente');
     await tocar(tester, guardar);
-    expect(find.text('2 de 3'), findsOneWidget, reason: 'falta el peso');
+    expect(find.text('1 de 3'), findsOneWidget, reason: 'falta el peso');
     await tester.enterText(campo('Peso kg'), '12,5');
     await tester.pump();
     await tocar(tester, guardar);
-    expect(find.text('3 de 3'), findsOneWidget);
+    expect(find.text('2 de 3'), findsOneWidget);
     await tester.enterText(campo('Bultos'), '4');
     await tester.enterText(campo('Peso kg'), '7x');
     await tester.pump();
     await tocar(tester, find.text('Guardar'));
-    expect(find.text('3 de 3'), findsOneWidget, reason: 'no es un número');
+    expect(find.text('2 de 3'), findsOneWidget, reason: 'no es un número');
     await tester.enterText(campo('Peso kg'), '7');
     await tester.pump();
     await tocar(tester, find.text('Guardar'));
@@ -582,11 +666,11 @@ void main() {
     expect(find.textContaining('Trae volumen (V)'), findsOneWidget);
     // Es opcional: no la frena.
     expect(find.text('Despachar 3 guías'), findsOneWidget);
-    await tocar(tester, find.byIcon(Icons.zoom_in).at(2));
+    await tocar(tester, find.byIcon(Icons.zoom_in).first);
     await tester.enterText(campo('Vol. m³'), 'x');
     await tester.pump();
     await tocar(tester, find.text('Guardar'));
-    expect(find.text('3 de 3'), findsOneWidget, reason: 'no es un número');
+    expect(find.text('1 de 3'), findsOneWidget, reason: 'no es un número');
     await tester.enterText(campo('Vol. m³'), '1,2');
     await tester.pump();
     await tocar(tester, find.text('Guardar'));
@@ -627,6 +711,7 @@ void main() {
 
       servidor.lecturas.add(_lectura('T001-9', bultos: 1, peso: 1));
       await tocar(tester, find.text('Repetir foto').first);
+      await tocar(tester, disparador());
       expect(find.text('Foto borrosa'), findsNothing);
       expect(find.text('Despachar 2 guías'), findsOneWidget);
       await tocar(tester, find.text('Quitar'));
@@ -692,6 +777,7 @@ void main() {
     expect(servidor.despachos, isEmpty);
     servidor.lecturas.add(_lectura('T001-6', ruc: '20999999999'));
     await tocar(tester, find.text('Repetir foto'));
+    await tocar(tester, disparador());
     expect(find.textContaining('más de un RUC'), findsOneWidget);
     await tocar(tester, find.text('Registrar consolidado'));
     final d = servidor.despachos.single;
@@ -714,7 +800,8 @@ void main() {
     await abrirTraslado(tester);
     await nuevaHoja(tester);
     await tocar(tester, find.text('Tomar foto'));
-    await tocar(tester, find.text('Terminar'));
+    await tocar(tester, disparador());
+    await tocar(tester, find.text('Listo'));
     await tocar(tester, find.text('Despachar 1 guía'));
     await tocar(tester, find.text('Imprimir'));
     expect(impresas.single, contains('DESP-0001'));
