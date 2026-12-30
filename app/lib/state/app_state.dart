@@ -641,6 +641,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<List<Despacho>> listarTraslados(DateTime desde, DateTime hasta) =>
+      _api.listarTraslados(desde, hasta);
+
   Future<DiaKm> kilometrajesDelDia(String dia) => _api.kilometrajesDelDia(dia);
 
   Future<void> corregirKm(RegistroKm r, int inicial, int? finalKm) =>

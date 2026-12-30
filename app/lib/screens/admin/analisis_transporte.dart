@@ -606,30 +606,9 @@ class _FiltrosTransporte extends StatelessWidget {
   final ValueChanged<FiltrosTransporte> onFiltros;
   final VoidCallback? onExportar;
 
-  Future<void> _elegirFechas(BuildContext context) async {
-    final hoy = _hoyDia();
-    final (desde, hasta) = periodo.dias(DateTime.now());
-    final elegido = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2024),
-      lastDate: hoy,
-      initialDateRange: DateTimeRange(start: desde, end: hasta),
-      helpText: 'Fecha de inicio y fin',
-      saveText: 'Ver',
-    );
-    if (elegido == null) return;
-    onPeriodo(PeriodoResumen.fechas(elegido.start, elegido.end));
-  }
-
   @override
   Widget build(BuildContext context) {
     final f = analisis.filtros;
-    final rapidos = [
-      ('Hoy', PeriodoResumen.hoy),
-      ('7 días', _ultimos7()),
-      ('Este mes', _esteMes()),
-    ];
-    final rapido = rapidos.lastIndexWhere((r) => r.$2 == periodo);
 
     Future<void> elegir(
       String titulo,
@@ -646,20 +625,7 @@ class _FiltrosTransporte extends StatelessWidget {
       runSpacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        // En celulares angostos los cuatro no caben: se desplazan de lado.
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: _Segmentos(
-            opciones: [
-              for (final r in rapidos) r.$1,
-              rapido == -1 ? periodo.corta : 'Fechas',
-            ],
-            iconos: const {3: Icons.calendar_month_outlined},
-            elegido: rapido == -1 ? 3 : rapido,
-            onCambio: (i) =>
-                i == 3 ? _elegirFechas(context) : onPeriodo(rapidos[i].$2),
-          ),
-        ),
+        _PeriodoRapido(periodo: periodo, onPeriodo: onPeriodo),
         _BotonFiltro(
           etiqueta: 'Transportista',
           todos: 'Todos',
@@ -699,21 +665,78 @@ class _FiltrosTransporte extends StatelessWidget {
             icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
             label: const Text('Limpiar'),
           ),
-        FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Ipesa.radio),
-            ),
-          ),
-          onPressed: onExportar,
-          icon: const Icon(Icons.download_rounded, size: 18),
-          label: const Text('Exportar a Excel'),
-        ),
+        _BotonExportar(onPressed: onExportar),
       ],
     );
   }
+}
+
+/// "Hoy", "7 días", "Este mes" o un rango de fechas.
+class _PeriodoRapido extends StatelessWidget {
+  const _PeriodoRapido({required this.periodo, required this.onPeriodo});
+
+  final PeriodoResumen periodo;
+  final ValueChanged<PeriodoResumen> onPeriodo;
+
+  Future<void> _elegirFechas(BuildContext context) async {
+    final hoy = _hoyDia();
+    final (desde, hasta) = periodo.dias(DateTime.now());
+    final elegido = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: hoy,
+      initialDateRange: DateTimeRange(start: desde, end: hasta),
+      helpText: 'Fecha de inicio y fin',
+      saveText: 'Ver',
+    );
+    if (elegido == null) return;
+    onPeriodo(PeriodoResumen.fechas(elegido.start, elegido.end));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rapidos = [
+      ('Hoy', PeriodoResumen.hoy),
+      ('7 días', _ultimos7()),
+      ('Este mes', _esteMes()),
+    ];
+    final rapido = rapidos.lastIndexWhere((r) => r.$2 == periodo);
+
+    // En celulares angostos los cuatro no caben: se desplazan de lado.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: _Segmentos(
+        opciones: [
+          for (final r in rapidos) r.$1,
+          rapido == -1 ? periodo.corta : 'Fechas',
+        ],
+        iconos: const {3: Icons.calendar_month_outlined},
+        elegido: rapido == -1 ? 3 : rapido,
+        onCambio: (i) =>
+            i == 3 ? _elegirFechas(context) : onPeriodo(rapidos[i].$2),
+      ),
+    );
+  }
+}
+
+class _BotonExportar extends StatelessWidget {
+  const _BotonExportar({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Ipesa.radio),
+      ),
+    ),
+    onPressed: onPressed,
+    icon: const Icon(Icons.download_rounded, size: 18),
+    label: const Text('Exportar a Excel'),
+  );
 }
 
 /// Promedio de entregas de cada día de la semana en el periodo.

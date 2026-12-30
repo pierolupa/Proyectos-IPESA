@@ -312,7 +312,10 @@ function sinCamposInternos(guia) {
   return resto;
 }
 
-/** Lo que cuesta el flete solo lo ve el almacén, en su hoja de despacho; Rastrear lo ven todos. */
+/**
+ * Lo que cuesta el flete solo lo ven el almacén, en su hoja de despacho, y el
+ * administrador, en "Análisis por proveedor"; Rastrear lo ven todos.
+ */
 function sinFlete({ flete, ...despacho }) {
   return despacho;
 }
@@ -2103,6 +2106,34 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
       return null;
     });
     return res.json({ hoja: completa, codigo, resultados, cerradas: suyas.map(sinCamposInternos) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Los traslados en [desde, hasta) con su flete, para "Análisis por proveedor".
+// Los de hojas anuladas no salieron: no vienen. El sub administrador ve solo
+// los de los almacenes de su equipo.
+app.get('/traslados', soloAdministradores, async (req, res, next) => {
+  try {
+    const desde = Date.parse(req.query.desde);
+    const hasta = Date.parse(req.query.hasta);
+    if (!Number.isFinite(desde) || !Number.isFinite(hasta)) {
+      return res.status(400).json({ error: 'Fechas inválidas (usa formato ISO; desde y hasta son obligatorios).' });
+    }
+    const esSub = req.usuario.rol === ROLES.SUB_ADMINISTRADOR;
+    const [traslados, usuarios] = await Promise.all([
+      repo.listarDespachos({ desde, hasta, fuente: 'traslado' }),
+      esSub ? repo.listarUsuarios() : [],
+    ]);
+    const deSuEquipo = (almacen) => !esSub || usuarios.some(
+      (u) => mismoNombre(u.nombre, almacen) && mismoNombre(u.encargado, req.usuario.nombre),
+    );
+    return res.json((traslados || []).filter((d) => {
+      // La hoja se lee por días completos.
+      const t = Date.parse(d.fecha);
+      return t >= desde && t < hasta && deSuEquipo(d.almacen);
+    }));
   } catch (err) {
     return next(err);
   }

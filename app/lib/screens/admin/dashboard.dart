@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -5,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/despacho.dart';
 import '../../models/estado_guia.dart';
+import '../../models/flete.dart' show ciudadDe, nombreLugar;
 import '../../models/guia.dart';
 import '../../models/tipo_entrega.dart';
 import '../../services/archivo_imagen.dart';
@@ -15,6 +18,7 @@ import 'admin_dashboard_screen.dart';
 import 'transportistas.dart';
 
 part 'analisis_agencias.dart';
+part 'analisis_proveedor.dart';
 part 'analisis_transporte.dart';
 part 'recorrido.dart';
 
@@ -531,24 +535,29 @@ class PestanaDashboard extends StatefulWidget {
 class _PestanaDashboardState extends State<PestanaDashboard> {
   PeriodoResumen _periodo = PeriodoResumen.hoy;
 
-  /// 0 = General, 1 = Análisis de agencias, 2 = Análisis por transporte.
+  /// 0 = General, 1 = Análisis de agencias, 2 = Análisis por transporte,
+  /// 3 = Análisis por proveedor.
   int _vista = 0;
 
   @override
   Widget build(BuildContext context) {
-    // En celular las tres opciones no caben: se desplazan de lado.
+    // En celular las cuatro opciones no caben: se desplazan de lado.
     final vista = SingleChildScrollView(
+      // Al cambiar de vista sigue donde estaba: se ve la elegida.
+      key: const PageStorageKey('vistas-dashboard'),
       scrollDirection: Axis.horizontal,
       child: _Segmentos(
         opciones: const [
           'General',
           'Análisis de agencias',
           'Análisis por transporte',
+          'Análisis por proveedor',
         ],
         iconos: const {
           0: Icons.bar_chart_rounded,
           1: Icons.local_shipping_outlined,
           2: Icons.badge_outlined,
+          3: Icons.handshake_outlined,
         },
         elegido: _vista,
         onCambio: (i) => setState(() => _vista = i),
@@ -572,6 +581,13 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
           periodo: _periodo,
           onPeriodo: (p) => setState(() => _periodo = p),
         ),
+      );
+    }
+    if (_vista == 3) {
+      return VistaAnalisisProveedor(
+        cabecera: Align(alignment: Alignment.centerLeft, child: vista),
+        periodo: _periodo,
+        onPeriodo: (p) => setState(() => _periodo = p),
       );
     }
     final appState = context.watch<AppState>();

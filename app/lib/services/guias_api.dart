@@ -486,6 +486,20 @@ class GuiasApi {
     return _despachosValidos(jsonDecode(res.body) as List<dynamic>);
   }
 
+  /// Lo que se mandó con un proveedor en [desde, hasta), con su flete
+  /// (administrador).
+  Future<List<Despacho>> listarTraslados(DateTime desde, DateTime hasta) async {
+    final uri = Uri.parse('$apiBaseUrl/traslados').replace(
+      queryParameters: {
+        'desde': desde.toUtc().toIso8601String(),
+        'hasta': hasta.toUtc().toIso8601String(),
+      },
+    );
+    final res = await _client.get(uri);
+    if (res.statusCode != 200) _lanzarError(res);
+    return _despachosValidos(jsonDecode(res.body) as List<dynamic>);
+  }
+
   List<Despacho> _despachosValidos(List<dynamic> lista) {
     final despachos = <Despacho>[];
     for (final e in lista) {

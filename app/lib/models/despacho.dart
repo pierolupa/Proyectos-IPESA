@@ -78,6 +78,10 @@ class Despacho {
     this.loLlevaHasta = '',
     this.almacenTraslado = '',
     this.consolidado = '',
+    this.loLlevaDesde = '',
+    this.flete,
+    this.hojaDespacho = '',
+    this.reescaneo = '',
   });
 
   final String numeroGuia;
@@ -115,6 +119,14 @@ class Despacho {
 
   /// El consolidado en el que va ("CONS-0001"; vacío si va sola).
   final String consolidado;
+
+  /// Solo en "Análisis por proveedor": de dónde sale el flete y cuánto
+  /// cuesta (el de todo el lote, si va en un [consolidado]), la hoja de
+  /// despacho ("DESP-0001") y la nota si la guía ya se había escaneado.
+  final String loLlevaDesde;
+  final double? flete;
+  final String hojaDespacho;
+  final String reescaneo;
 
   bool get esSantaClara => origen == 'santa_clara';
   bool get esTraslado => origen == 'traslado';
@@ -167,5 +179,9 @@ class Despacho {
     loLlevaHasta: json['flete_hasta'] as String? ?? '',
     almacenTraslado: json['almacen'] as String? ?? '',
     consolidado: json['consolidado'] as String? ?? '',
+    loLlevaDesde: json['flete_desde'] as String? ?? '',
+    flete: (json['flete'] as num?)?.toDouble(),
+    hojaDespacho: json['hoja'] as String? ?? '',
+    reescaneo: json['reescaneo'] as String? ?? '',
   );
 }

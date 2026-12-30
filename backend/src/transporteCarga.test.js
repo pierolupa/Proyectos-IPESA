@@ -237,3 +237,33 @@ describe('se lee como una hoja de despachos más', () => {
     });
   });
 });
+
+describe('traslados con su flete, para el panel', () => {
+  const pedir = (sesion, query = { desde: '2026-12-24T05:00:00Z', hasta: '2026-12-25T05:00:00Z' }) =>
+    supertest(app).get('/traslados').query(query).set(...cabecera(sesion));
+  beforeEach(() => repo.listarDespachos.mockResolvedValue([
+    traslado({ fecha: '2026-12-24T15:00:00.000Z', flete: 36 }),
+    traslado({ numero_guia: 'T001-2', fecha: '2026-12-24T16:00:00.000Z', almacen: 'Almacen Piura' }),
+    traslado({ numero_guia: 'T001-3', fecha: '2026-12-25T06:00:00.000Z' }),
+  ]));
+
+  it('el administrador ve los de todos los almacenes en esas fechas', async () => {
+    const res = await pedir(admin);
+    expect(res.status).toBe(200);
+    expect(res.body.map((d) => d.numero_guia)).toEqual(['T001-1', 'T001-2']);
+    expect(res.body[0].flete).toBe(36);
+    expect(repo.listarDespachos).toHaveBeenCalledWith(expect.objectContaining({ fuente: 'traslado' }));
+    expect((await pedir(admin, { desde: '2026-12-24T05:00:00Z' })).status).toBe(400);
+  });
+
+  it('el sub administrador, solo los de los almacenes de su equipo; los demás, ninguno', async () => {
+    repo.listarUsuarios.mockResolvedValue([
+      { nombre: 'Almacen Piura', encargado: 'Encargado Demo' }, { nombre: 'Almacen Chiclayo', encargado: 'Otro Demo' },
+    ]);
+    const res = await pedir({ nombre: 'Encargado Demo', rol: ROLES.SUB_ADMINISTRADOR });
+    expect(res.body.map((d) => d.numero_guia)).toEqual(['T001-2']);
+    for (const sesion of [almacen, chofer, { nombre: 'Comercial', rol: ROLES.COMERCIAL }]) {
+      expect((await pedir(sesion)).status).toBe(403);
+    }
+  });
+});

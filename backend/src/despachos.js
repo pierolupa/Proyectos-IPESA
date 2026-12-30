@@ -124,6 +124,7 @@ function columnasTraslados(encabezado) {
     consolidado: buscar('consolidado'),
     hoja: buscar('hoja'),
     escaneo: buscar('escaneo'),
+    reescaneo: buscar('reescaneo'),
   };
 }
 
@@ -243,6 +244,7 @@ function filasADespachos(filas, cols, origen = 'ate') {
         almacen: cols.almacen >= 0 ? textoDe(f[cols.almacen]) : '',
         consolidado: cols.consolidado >= 0 ? textoDe(f[cols.consolidado]) : '',
         hoja: cols.hoja >= 0 ? textoDe(f[cols.hoja]) : '',
+        reescaneo: cols.reescaneo >= 0 ? textoDe(f[cols.reescaneo]) : '',
         // Una fila agregada a mano no trae código de escaneo.
         escaneo: (cols.escaneo >= 0 && textoDe(f[cols.escaneo])) || `${claveGuia(numero)}@${t}`,
       }),

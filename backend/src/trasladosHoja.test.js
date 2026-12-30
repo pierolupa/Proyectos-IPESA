@@ -64,7 +64,7 @@ describe('pestañas de Traslado proveedor', () => {
     expect(await hoy()).toEqual([]);
     await repo.crearTraslados([traslado(1), traslado(2)]);
     expect(filasDe('Traslados')[0].slice(0, 4)).toEqual(['24/12/2026', '10:05:09', 'T001-100201', 'Cliente Demo']);
-    const { ruc, partida, reescaneo, ...leido } = traslado(1);
+    const { ruc, partida, ...leido } = traslado(1);
     const [uno, dos] = await hoy();
     expect(uno).toEqual({ ...leido, sucursal: '', origen: 'traslado', consolidado: '' });
     expect(dos.numero_guia).toBe('T001-100202');

@@ -403,6 +403,7 @@ Al terminar, Vercel te da una URL pública (algo como
 | `GET` | `/api/transportes` | La lista de transportes de carga (solo almaceneros). |
 | `POST` | `/api/ocr/leer-traslado` | La IA lee la foto de una guía para "Traslado proveedor" (`{ imagenBase64, mediaType }`). No guarda la foto. |
 | `POST` | `/api/despachos-transporte` | `{ hoja, transporte, guias, consolidado? }`: despacha guías en una hoja (`hoja` es el id que genera la app; si ya existe, se le agregan). Repetir el envío no duplica: cada guía lleva su `escaneo`. |
+| `GET` | `/api/traslados?desde=ISO&hasta=ISO` | Lo que se mandó con un proveedor en esas fechas, con su flete, para "Análisis por proveedor" (administrador; el sub administrador, los almacenes de su equipo). |
 | `GET` | `/api/hojas-despacho?dia=AAAA-MM-DD` | Las hojas de despacho de ese día del almacén que consulta, la última primero. |
 | `POST` | `/api/hojas-despacho/:codigo/anular` | Anula una hoja de despacho. |
 | `GET` | `/api/kilometraje` | Cómo va el transportista hoy: `{ aplica, dia, hoy, pendiente, ultimo }`. `aplica: false` para almaceneros y los demás perfiles. |
