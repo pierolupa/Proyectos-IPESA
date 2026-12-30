@@ -884,7 +884,6 @@ class _TarjetaBorrador extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = borrador;
     final ocupado = b.enCola || b.leyendo || b.enviando || b.registrada != null;
-    final rojo = Colors.red[700]!;
 
     Widget campo(TextEditingController c, String etiqueta) => Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -900,7 +899,7 @@ class _TarjetaBorrador extends StatelessWidget {
     final Color colorEstado;
     if (b.registrada != null) {
       estado = 'Registrada · en ruta';
-      colorEstado = const Color(0xFF1D6B41);
+      colorEstado = Ipesa.texto;
     } else if (b.enviando) {
       estado = 'Registrando…';
       colorEstado = Ipesa.negro;
@@ -912,13 +911,13 @@ class _TarjetaBorrador extends StatelessWidget {
       colorEstado = Ipesa.negro;
     } else if (b.error != null) {
       estado = b.error!;
-      colorEstado = rojo;
+      colorEstado = Ipesa.atencion;
     } else if (falta != null) {
       estado = falta!;
-      colorEstado = const Color(0xFF8A4F00);
+      colorEstado = Ipesa.atencion;
     } else {
       estado = b.avisoLectura ?? 'Lista para registrar';
-      colorEstado = const Color(0xFF1D6B41);
+      colorEstado = Ipesa.texto;
     }
 
     return Card(
@@ -1002,7 +1001,7 @@ class _TarjetaBorrador extends StatelessWidget {
                           const Icon(
                             Icons.storefront_outlined,
                             size: 18,
-                            color: Ipesa.verdeTexto,
+                            color: Ipesa.negro,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

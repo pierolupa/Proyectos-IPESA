@@ -22,12 +22,12 @@ class AvisoSucursal extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Ipesa.verdeBorde),
+        border: Border.all(color: Ipesa.segmento),
         borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Row(
         children: [
-          const Icon(Icons.storefront_outlined, color: Ipesa.verdeTexto),
+          const Icon(Icons.storefront_outlined, color: Ipesa.negro),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

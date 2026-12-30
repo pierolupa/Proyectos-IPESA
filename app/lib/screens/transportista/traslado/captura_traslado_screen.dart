@@ -1045,7 +1045,7 @@ class _Estado extends StatelessWidget {
     style: TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,
-      color: bien ? Ipesa.verdeTexto : colorAviso,
+      color: bien ? Ipesa.textoSuave : colorAviso,
     ),
   );
 }

@@ -22,9 +22,9 @@ const _aLaVez = 3;
 /// Lo que se espera desde que deja de escribir un número para revisarlo.
 const _pausaRevision = Duration(milliseconds: 700);
 
-const _verde = Color(0xFF1D6B41);
-const _azul = Color(0xFF2459A8);
-const _ambar = Color(0xFF8A4F00);
+/// Lo que está bien, en negro; con color, solo lo que hay que mirar.
+const _bien = Ipesa.texto;
+const _ambar = Ipesa.atencion;
 const _rojo = Color(0xFFB42318);
 
 /// Una guía que llegó: su foto, el número leído y qué pasa con ella.
@@ -512,7 +512,7 @@ class _RecepcionScreenState extends State<RecepcionScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: recibidas > 0 ? FontWeight.w700 : null,
-                  color: recibidas > 0 ? _verde : Ipesa.textoSuave,
+                  color: recibidas > 0 ? _bien : Ipesa.textoSuave,
                 ),
               ),
             ),
@@ -587,38 +587,38 @@ class _TarjetaLlegada extends StatelessWidget {
       return (l.aviso ?? 'Leyendo con IA…', Ipesa.negro, '');
     }
     if (l.enviando) return ('Recepcionando…', Ipesa.negro, cliente);
-    if (l.recibida) return ('Recepcionada', _verde, cliente);
-    if (l.error != null) return (l.error!, _rojo, cliente);
+    if (l.recibida) return ('Recepcionada', _bien, cliente);
+    if (l.error != null) return (l.error!, _ambar, cliente);
     if (l.numero.text.trim().isEmpty) {
       return (l.aviso ?? 'Escribe el número de guía.', _ambar, '');
     }
     if (repetida) return ('Está en otra foto de esta lista', _ambar, cliente);
     if (l.revisando) return ('Buscando la guía…', Ipesa.negro, cliente);
     if (l.regularizacion) {
-      return ('Lista: regularización', _verde, cliente);
+      return ('Lista: regularización', _bien, cliente);
     }
     final otro = l.recibidaPorOtro(yo);
     return switch (l.revision?.situacion) {
       SituacionRecepcion.existe => (
         'Lista',
-        _verde,
+        _bien,
         [cliente, _despacho(guia!)].where((t) => t.isNotEmpty).join('\n'),
       ),
       SituacionRecepcion.nueva => (
         'Nueva: nadie la escaneó al salir',
-        _azul,
+        _bien,
         [cliente, 'Se registra ahora'].where((t) => t.isNotEmpty).join('\n'),
       ),
       SituacionRecepcion.yaRecibida => (
         otro == null ? 'Ya la recepcionaste' : 'Ya la recepcionó $otro',
-        otro == null ? _ambar : _rojo,
+        _ambar,
         [
           cliente,
           if (guia?.recepcionFecha case final f?)
             'El ${_fechaHora.format(f.toLocal())}',
         ].where((t) => t.isNotEmpty).join('\n'),
       ),
-      null => ('Lista', _verde, cliente),
+      null => ('Lista', _bien, cliente),
     };
   }
 
@@ -672,7 +672,7 @@ class _TarjetaLlegada extends StatelessWidget {
                           child: Icon(
                             Icons.check_circle,
                             size: 16,
-                            color: _verde,
+                            color: _bien,
                           ),
                         ),
                       Expanded(

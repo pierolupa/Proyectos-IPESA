@@ -537,7 +537,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
               const SizedBox(height: 18),
               Text(
                 n == 1 ? 'Para entregar · 1' : 'Para entregar · $n',
-                style: Ipesa.titulo(16, color: const Color(0xFF1D6B41)),
+                style: Ipesa.titulo(16),
               ),
               for (final f in encontradas) _fila(f),
             ],
@@ -550,7 +550,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
               const SizedBox(height: 18),
               Text(
                 'No se entregarán · ${otras.length}',
-                style: Ipesa.titulo(16, color: EstadoGuia.rechazado.color),
+                style: Ipesa.titulo(16),
               ),
               for (final f in otras) _fila(f),
             ],
@@ -565,7 +565,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
       _Estado.leyendo => (
         'Leyendo con IA…',
         f.aviso ?? 'Buscando el número de guía',
-        Ipesa.negro,
+        Ipesa.textoSuave,
       ),
       _Estado.encontrada => (
         f.guia!.numeroGuia,
@@ -575,27 +575,27 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
                 : _documento(f) != null
                 ? 'Pide el ${_documento(f)!.nombre}: entrégala aparte'
                 : '${f.guia!.destinatario} · ${f.guia!.destino}'),
-        f.error != null ? EstadoGuia.rechazado.color : const Color(0xFF1D6B41),
+        f.error != null ? Ipesa.atencion : Ipesa.textoSuave,
       ),
       _Estado.noEncontrada => (
         f.numeroLeido ?? '',
         'No está en tus tareas en ruta',
-        EstadoGuia.rechazado.color,
+        Ipesa.atencion,
       ),
       _Estado.sinNumero => (
         'Sin número',
         'La IA no pudo leer el número de guía',
-        EstadoGuia.rechazado.color,
+        Ipesa.atencion,
       ),
       _Estado.repetida => (
         f.numeroLeido ?? '',
         'Repetida: ya está en otra foto',
-        Ipesa.textoSuave,
+        Ipesa.atencion,
       ),
       _Estado.error => (
         'Error',
         f.aviso ?? 'No se pudo leer la foto',
-        EstadoGuia.rechazado.color,
+        Ipesa.atencion,
       ),
     };
     return Padding(
@@ -620,15 +620,12 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(titulo, style: Ipesa.titulo(14.5, color: color)),
+                  Text(titulo, style: Ipesa.titulo(14.5)),
                   Text(
                     detalle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Ipesa.textoSuave,
-                    ),
+                    style: TextStyle(fontSize: 13, color: color),
                   ),
                   if (f.comprobante case final c?
                       when f.estado == _Estado.encontrada)

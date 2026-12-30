@@ -243,7 +243,7 @@ class CamposMedidas extends StatelessWidget {
   }
 }
 
-const colorAviso = Color(0xFF8A4F00);
+const colorAviso = Ipesa.atencion;
 
 /// Qué falta en bultos y peso (null si están bien). El volumen puede ir
 /// vacío, pero no mal escrito.

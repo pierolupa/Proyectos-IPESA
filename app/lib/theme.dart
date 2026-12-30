@@ -23,6 +23,10 @@ abstract final class Ipesa {
   static const segmento = Color(0xFFE3E6E4);
   static const suaveSobreNegro = Color(0xFFC9CFCB);
 
+  /// Lo que hay que corregir. En las pantallas de fotos, lo que está bien va
+  /// en negro y gris: el color queda solo para esto y para el botón.
+  static const atencion = Color(0xFF8A4F00);
+
   static const mapaFondo = Color(0xFFE3E6E4);
 
   static const fuenteTitulos = 'IpesaTitulos';

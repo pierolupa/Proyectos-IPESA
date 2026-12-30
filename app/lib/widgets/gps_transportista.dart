@@ -112,10 +112,11 @@ mixin GpsTransportista<T extends StatefulWidget> on State<T> {
       color: aproximado
           ? const Color(0xFFFFF4DB)
           : gpsActivo
-          ? Ipesa.verdeClaro
+          ? Colors.white
           : Colors.red[50],
       child: SwitchListTile(
         value: gpsActivo,
+        activeTrackColor: Ipesa.negro,
         onChanged: cargandoGps
             ? null
             : (v) => v ? activarGps() : desactivarGps(),
@@ -144,7 +145,7 @@ mixin GpsTransportista<T extends StatefulWidget> on State<T> {
                 color: aproximado
                     ? const Color(0xFFA86500)
                     : gpsActivo
-                    ? Colors.green
+                    ? Ipesa.negro
                     : Colors.red,
               ),
       ),

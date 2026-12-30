@@ -70,26 +70,35 @@ class ResumenRevisar extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1DC),
+        color: Colors.white,
+        border: Border.all(color: Ipesa.segmento),
         borderRadius: BorderRadius.circular(Ipesa.radio),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Revisa ${cuantos.values.reduce((a, b) => a + b)} de $de',
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF8A4F00),
-            ),
+          Row(
+            children: [
+              const Icon(Icons.error_outline, size: 20, color: Ipesa.atencion),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Revisa ${cuantos.values.reduce((a, b) => a + b)} de $de',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Ipesa.texto,
+                  ),
+                ),
+              ),
+            ],
           ),
           for (final MapEntry(key: motivo, value: n) in cuantos.entries)
             Padding(
-              padding: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.only(top: 3, left: 28),
               child: Text(
                 '$n $motivo',
-                style: const TextStyle(fontSize: 15, color: Ipesa.texto),
+                style: const TextStyle(fontSize: 15, color: Ipesa.textoSuave),
               ),
             ),
         ],

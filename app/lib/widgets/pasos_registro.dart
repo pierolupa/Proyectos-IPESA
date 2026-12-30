@@ -3,9 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../theme.dart';
 
-/// La ventana de carga conserva sus colores de siempre.
-const _petroleo = Color(0xFF0F4C5C);
-const _texto = Color(0xFF14232A);
+/// Lo hecho va en negro y gris; solo lo que falta lleva color.
+const _enCurso = Ipesa.negro;
+const _texto = Ipesa.texto;
 
 enum EstadoPaso { pendiente, activo, hecho, aviso }
 
@@ -20,11 +20,10 @@ class PasoRegistro {
   final DateTime? hora;
 }
 
-const _panel = Color(0xFFF3F6F5);
-const _verde = Color(0xFF17663D);
-const _verdeTinte = Color(0xFFE5F2EA);
-const _petroleoTinte = Color(0xFFE7F0F1);
-const _ambar = Color(0xFF9A5B00);
+const _panel = Color(0xFFF5F6F5);
+const _hecho = Ipesa.negro;
+const _tinte = Ipesa.segmento;
+const _ambar = Ipesa.atencion;
 const _ambarFuerte = Color(0xFFC27C0E);
 const _ambarTinte = Color(0xFFFDF3E1);
 const _ambarBorde = Color(0xFFE3B866);
@@ -37,7 +36,7 @@ final _hora = DateFormat('HH:mm');
 
 /// Los pasos en un panel: cada uno con su icono, que gana un check al
 /// completarse (o un "!" si falta algo), y la línea entre pasos que se
-/// llena de verde. El paso en curso se rodea con un anillo que gira.
+/// llena. El paso en curso se rodea con un anillo que gira.
 class PasosRegistro extends StatelessWidget {
   const PasosRegistro({super.key, required this.pasos});
 
@@ -136,7 +135,7 @@ class _PintaUnion extends CustomPainter {
         Offset(0, y),
         Offset(size.width * avance, y),
         Paint()
-          ..color = _verde
+          ..color = _hecho
           ..strokeWidth = 2,
       );
     }
@@ -156,13 +155,13 @@ class _Paso extends StatelessWidget {
     final e = paso.estado;
     final (fondo, color, borde) = switch (e) {
       EstadoPaso.pendiente => (Colors.white, _tenue, _borde),
-      EstadoPaso.activo => (_petroleoTinte, _petroleo, _petroleoTinte),
-      EstadoPaso.hecho => (_verdeTinte, _verde, _verdeTinte),
+      EstadoPaso.activo => (_tinte, _enCurso, _tinte),
+      EstadoPaso.hecho => (_tinte, _hecho, _tinte),
       EstadoPaso.aviso => (_ambarTinte, _ambar, _ambarBorde),
     };
     final colorNombre = switch (e) {
       EstadoPaso.pendiente => _tenue,
-      EstadoPaso.activo => _petroleo,
+      EstadoPaso.activo => _enCurso,
       EstadoPaso.hecho => _texto,
       EstadoPaso.aviso => _ambar,
     };
@@ -200,7 +199,7 @@ class _Paso extends StatelessWidget {
                   bottom: -4,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: _petroleo,
+                    color: _enCurso,
                     backgroundColor: Colors.transparent,
                   ),
                 ),
@@ -215,7 +214,7 @@ class _Paso extends StatelessWidget {
                     width: 16,
                     height: 16,
                     decoration: BoxDecoration(
-                      color: e == EstadoPaso.aviso ? _ambarFuerte : _verde,
+                      color: e == EstadoPaso.aviso ? _ambarFuerte : _hecho,
                       shape: BoxShape.circle,
                       border: Border.all(color: _panel, width: 2),
                     ),
