@@ -387,6 +387,64 @@ const _diasLargos = [
   'Domingo',
 ];
 
+/// Las columnas de un gráfico en el tiempo (etiqueta y nombre completo) y en
+/// cuál cae una fecha: horas de un día, días o, en más de dos meses, meses.
+(List<(String, String)>, int Function(DateTime)) _tramosDe(
+  PeriodoResumen periodo,
+  DateTime ahora,
+  Iterable<DateTime> fechas,
+) {
+  final (desde, hasta) = periodo.dias(ahora);
+  final List<(String, String)> tramos;
+  final int Function(DateTime) indice;
+  if (periodo.unDia) {
+    var primera = 7;
+    var ultima = 19;
+    for (final f in fechas) {
+      final h = f.hour;
+      primera = math.min(primera, h);
+      ultima = math.max(ultima, h);
+    }
+    tramos = [
+      for (var h = primera; h <= ultima; h++)
+        (
+          '$h h',
+          '${h.toString().padLeft(2, '0')}:00 – '
+              '${h.toString().padLeft(2, '0')}:59',
+        ),
+    ];
+    indice = (f) => f.hour - primera;
+  } else if (hasta.difference(desde).inDays + 1 > 62) {
+    final inicio = DateTime(desde.year, desde.month);
+    tramos = [
+      for (var m = inicio; !m.isAfter(hasta); m = DateTime(m.year, m.month + 1))
+        (
+          '${_meses[m.month - 1].substring(0, 3)} ${m.year % 100}',
+          '${_meses[m.month - 1][0].toUpperCase()}'
+              '${_meses[m.month - 1].substring(1)} de ${m.year}',
+        ),
+    ];
+    indice = (f) => (f.year - inicio.year) * 12 + f.month - inicio.month;
+  } else {
+    final dias = hasta.difference(desde).inDays + 1;
+    tramos = [
+      for (var i = 0; i < dias; i++)
+        () {
+          final dia = DateTime(desde.year, desde.month, desde.day + i);
+          return (
+            dias > 10
+                ? '${dia.day}'
+                : '${_diasCortos[dia.weekday - 1]} ${dia.day}',
+            '${_diasLargos[dia.weekday - 1]} ${dia.day} de '
+                '${_meses[dia.month - 1]}',
+          );
+        }(),
+    ];
+    indice = (f) => DateTime(f.year, f.month, f.day).difference(desde).inDays;
+  }
+  return (tramos, indice);
+}
+
 /// El gasto por hora (un día), por día o por mes (más de dos meses). Cada
 /// guía suma su parte del comprobante en su día: el de la entrega si es un
 /// solo día, si no el de su registro (como el filtro del periodo).
@@ -399,58 +457,11 @@ List<PuntoGasto> _serieGasto(
     for (final c in a.comprobantes)
       for (final g in c.guias) g: c,
   };
-  final (desde, hasta) = periodo.dias(ahora);
-  final List<PuntoGasto> puntos;
-  final int Function(DateTime) indice;
   DateTime fechaDe(Guia g) => periodo.unDia && g.estado.esCerrada
       ? (g.fechaCierre ?? g.fechaActualizacion).toLocal()
       : g.fechaCreacion.toLocal();
-
-  if (periodo.unDia) {
-    var primera = 7;
-    var ultima = 19;
-    for (final g in porGuia.keys) {
-      final h = fechaDe(g).hour;
-      primera = math.min(primera, h);
-      ultima = math.max(ultima, h);
-    }
-    puntos = [
-      for (var h = primera; h <= ultima; h++)
-        PuntoGasto(
-          '$h h',
-          '${h.toString().padLeft(2, '0')}:00 – '
-              '${h.toString().padLeft(2, '0')}:59',
-        ),
-    ];
-    indice = (f) => f.hour - primera;
-  } else if (hasta.difference(desde).inDays + 1 > 62) {
-    final inicio = DateTime(desde.year, desde.month);
-    puntos = [
-      for (var m = inicio; !m.isAfter(hasta); m = DateTime(m.year, m.month + 1))
-        PuntoGasto(
-          '${_meses[m.month - 1].substring(0, 3)} ${m.year % 100}',
-          '${_meses[m.month - 1][0].toUpperCase()}'
-              '${_meses[m.month - 1].substring(1)} de ${m.year}',
-        ),
-    ];
-    indice = (f) => (f.year - inicio.year) * 12 + f.month - inicio.month;
-  } else {
-    final dias = hasta.difference(desde).inDays + 1;
-    puntos = [
-      for (var i = 0; i < dias; i++)
-        () {
-          final dia = DateTime(desde.year, desde.month, desde.day + i);
-          return PuntoGasto(
-            dias > 10
-                ? '${dia.day}'
-                : '${_diasCortos[dia.weekday - 1]} ${dia.day}',
-            '${_diasLargos[dia.weekday - 1]} ${dia.day} de '
-            '${_meses[dia.month - 1]}',
-          );
-        }(),
-    ];
-    indice = (f) => DateTime(f.year, f.month, f.day).difference(desde).inDays;
-  }
+  final (tramos, indice) = _tramosDe(periodo, ahora, porGuia.keys.map(fechaDe));
+  final puntos = [for (final (e, d) in tramos) PuntoGasto(e, d)];
 
   for (final MapEntry(key: g, value: c) in porGuia.entries) {
     final i = indice(fechaDe(g));
@@ -1537,172 +1548,173 @@ class _GastoEnElTiempo extends StatelessWidget {
   final AnalisisAgencias analisis;
   final void Function(String, List<Guia>) ver;
 
+  static String _mensaje(PuntoGasto punto) {
+    if (punto.guias.isEmpty) return '${punto.detalle}\nSin envíos';
+    final agencias = punto.porAgencia.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [
+      punto.detalle,
+      '${soles(punto.costo)} · '
+          '${_plural(punto.comprobantes.length, 'comprobante')} · '
+          '${_plural(punto.guias.length, 'guía')}',
+      for (final e in agencias.take(4)) '${e.key}: ${soles(e.value)}',
+      if (agencias.length > 4) 'y ${agencias.length - 4} más',
+    ].join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) => _Tarjeta(
+    titulo: 'Gasto por ${_unidadDe(analisis.periodo)}',
+    subtitulo: 'Lo pagado a las agencias en el periodo',
+    child: _Columnas([
+      for (final p in analisis.serie)
+        (
+          etiqueta: p.etiqueta,
+          mensaje: _mensaje(p),
+          valor: p.costo,
+          onTap: p.guias.isEmpty
+              ? null
+              : () => ver('Gasto · ${p.detalle}', p.guias),
+        ),
+    ]),
+  );
+}
+
+/// Cada cuánto es una columna del gráfico (ver [_tramosDe]).
+String _unidadDe(PeriodoResumen periodo) {
+  if (periodo.unDia) return 'hora';
+  final (desde, hasta) = periodo.dias(DateTime.now());
+  return hasta.difference(desde).inDays + 1 > 62 ? 'mes' : 'día';
+}
+
+/// Columnas en el tiempo con su eje; tocar una abre su detalle.
+class _Columnas extends StatelessWidget {
+  const _Columnas(this.serie);
+
+  final List<
+    ({String etiqueta, String mensaje, double valor, VoidCallback? onTap})
+  >
+  serie;
+
   static const _alto = 180.0;
 
   @override
   Widget build(BuildContext context) {
-    final a = analisis;
-    final serie = a.serie;
-    final maximo = serie.fold<double>(0, (m, p) => math.max(m, p.costo));
+    final maximo = serie.fold<double>(0, (m, p) => math.max(m, p.valor));
     final tope = _GraficoEntregas._topeRedondo(maximo.ceil());
     final marcas = [for (var i = 0; i <= 2; i++) tope * i ~/ 2];
     final etiquetaCada = serie.length > 16 ? 5 : (serie.length > 10 ? 2 : 1);
-    final unidad = a.periodo.unDia
-        ? 'hora'
-        : serie.isNotEmpty && serie.first.detalle.contains(' de 20')
-        ? 'mes'
-        : 'día';
     final f = NumberFormat('#,##0');
+    return SizedBox(
+      height: _alto + 34,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          SizedBox(
+            width: 48,
+            height: _alto + 34,
+            child: Stack(
+              children: [
+                for (final m in marcas)
+                  Positioned(
+                    right: 6,
+                    bottom: 24 + _alto * m / tope - 8,
+                    child: Text(
+                      f.format(m),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Ipesa.textoSuave,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Stack(
+              // La línea del tope cae justo en el borde.
+              clipBehavior: Clip.none,
+              children: [
+                for (final m in marcas)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 24 + _alto * m / tope,
+                    child: Container(
+                      height: 1,
+                      color: m == 0 ? Ipesa.borde : Ipesa.segmento,
+                    ),
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (i, p) in serie.indexed)
+                      Expanded(
+                        child: Tooltip(
+                          message: p.mensaje,
+                          waitDuration: Duration.zero,
+                          child: _Tocable(
+                            onTap: p.onTap,
+                            child: _columna(
+                              p.valor / tope,
+                              i % etiquetaCada == 0 || i == serie.length - 1
+                                  ? p.etiqueta
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    return _Tarjeta(
-      titulo: 'Gasto por $unidad',
-      subtitulo: 'Lo pagado a las agencias en el periodo',
-      child: SizedBox(
-        height: _alto + 34,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            SizedBox(
-              width: 48,
-              height: _alto + 34,
-              child: Stack(
-                children: [
-                  for (final m in marcas)
-                    Positioned(
-                      right: 6,
-                      bottom: 24 + _alto * m / tope - 8,
+  Widget _columna(double fraccion, String? etiqueta) => LayoutBuilder(
+    builder: (context, c) => Container(
+      // Zona de toque de todo el alto, más ancha que la barra.
+      color: Colors.transparent,
+      height: _alto + 24,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Center(
+            child: Container(
+              width: math.min(22, math.max(4, c.maxWidth - 6)),
+              height: _alto * fraccion,
+              decoration: const BoxDecoration(
+                color: Ipesa.verdeTexto,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 24,
+            child: etiqueta == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
-                        f.format(m),
+                        etiqueta,
+                        maxLines: 1,
                         style: const TextStyle(
                           fontSize: 12,
                           color: Ipesa.textoSuave,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Stack(
-                children: [
-                  for (final m in marcas)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 24 + _alto * m / tope,
-                      child: Container(
-                        height: 1,
-                        color: m == 0 ? Ipesa.borde : Ipesa.segmento,
-                      ),
-                    ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < serie.length; i++)
-                        Expanded(
-                          child: _ColumnaGasto(
-                            punto: serie[i],
-                            tope: tope,
-                            alto: _alto,
-                            conEtiqueta:
-                                i % etiquetaCada == 0 || i == serie.length - 1,
-                            onTap: () => ver(
-                              'Gasto · ${serie[i].detalle}',
-                              serie[i].guias,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ColumnaGasto extends StatelessWidget {
-  const _ColumnaGasto({
-    required this.punto,
-    required this.tope,
-    required this.alto,
-    required this.conEtiqueta,
-    required this.onTap,
-  });
-
-  final PuntoGasto punto;
-  final int tope;
-  final double alto;
-  final bool conEtiqueta;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final agencias = punto.porAgencia.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final mensaje = punto.guias.isEmpty
-        ? '${punto.detalle}\nSin envíos'
-        : [
-            punto.detalle,
-            '${soles(punto.costo)} · '
-                '${_plural(punto.comprobantes.length, 'comprobante')} · '
-                '${_plural(punto.guias.length, 'guía')}',
-            for (final e in agencias.take(4)) '${e.key}: ${soles(e.value)}',
-            if (agencias.length > 4) 'y ${agencias.length - 4} más',
-          ].join('\n');
-    return Tooltip(
-      message: mensaje,
-      waitDuration: Duration.zero,
-      child: _Tocable(
-        onTap: punto.guias.isEmpty ? null : onTap,
-        child: LayoutBuilder(
-          builder: (context, c) => Container(
-            color: Colors.transparent,
-            height: alto + 24,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Center(
-                  child: Container(
-                    width: math.min(22, math.max(4, c.maxWidth - 6)),
-                    height: tope == 0 ? 0 : alto * punto.costo / tope,
-                    decoration: const BoxDecoration(
-                      color: Ipesa.verdeTexto,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 24,
-                  child: conEtiqueta
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              punto.etiqueta,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Ipesa.textoSuave,
-                              ),
-                            ),
-                          ),
-                        )
-                      : null,
-                ),
-              ],
-            ),
           ),
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Un comprobante por fila, con sus guías y la foto.

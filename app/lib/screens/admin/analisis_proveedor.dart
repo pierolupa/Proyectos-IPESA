@@ -126,6 +126,28 @@ class FiltrosProveedor {
   );
 }
 
+/// Qué se mide en los gráficos.
+enum MedidaProveedor {
+  guias('Guías'),
+  flete('Flete'),
+  peso('Peso');
+
+  const MedidaProveedor(this.nombre);
+  final String nombre;
+
+  double de(SumaEnvios s) => switch (this) {
+    guias => s.guias.toDouble(),
+    flete => s.flete,
+    peso => s.peso,
+  };
+
+  String texto(double n) => switch (this) {
+    guias => _plural(n.round(), 'guía'),
+    flete => soles(n),
+    peso => '${_cantidad(n)} kg',
+  };
+}
+
 enum OrdenProveedor { guias, peso, flete, nombre }
 
 class AnalisisProveedor {
@@ -166,7 +188,35 @@ class AnalisisProveedor {
     a.opcionesUsuario = opciones((e) => e.usuario);
     a.opcionesDestino = opciones((e) => e.destino);
 
+    // Los que más pesan en alguna de las medidas, con o sin filtros: así cada
+    // uno conserva su color en el gráfico.
+    final todo = SumaEnvios('Todos', delPeriodo);
+    double mayorParte(SumaEnvios s) => MedidaProveedor.values
+        .map((m) => m.de(todo) == 0 ? 0.0 : m.de(s) / m.de(todo))
+        .reduce(math.max);
+    a.principales = [
+      for (final s in _agrupar(
+        delPeriodo,
+        (e) => e.proveedor,
+      )..sort((x, y) => mayorParte(y).compareTo(mayorParte(x))))
+        s.nombre.toLowerCase(),
+    ].take(coloresProveedor.length).toList();
+
     final envios = a.total.envios;
+    final (tramos, indice) = _tramosDe(
+      periodo,
+      ahora,
+      envios.map((e) => e.fecha.toLocal()),
+    );
+    final porTramo = [for (final _ in tramos) <EnvioProveedor>[]];
+    for (final e in envios) {
+      final i = indice(e.fecha.toLocal());
+      if (i >= 0 && i < porTramo.length) porTramo[i].add(e);
+    }
+    a.serie = [
+      for (final (i, (etiqueta, detalle)) in tramos.indexed)
+        (etiqueta, SumaEnvios(detalle, porTramo[i])),
+    ];
     a.proveedores = _agrupar(envios, (e) => e.proveedor);
     _ordenar(a.proveedores, orden);
     a.usuarios = _agrupar(envios, (e) => e.usuario);
@@ -183,6 +233,11 @@ class AnalisisProveedor {
   /// Lo mismo en el periodo anterior de igual largo.
   final SumaEnvios anterior;
 
+  /// Los que llevan color propio en el gráfico (en minúsculas), en orden.
+  List<String> principales = [];
+
+  /// Por hora, día o mes: la etiqueta de la columna y lo que se envió.
+  List<(String, SumaEnvios)> serie = [];
   List<SumaEnvios> proveedores = [];
   List<SumaEnvios> usuarios = [];
   List<SumaEnvios> destinos = [];
@@ -306,6 +361,7 @@ class VistaAnalisisProveedor extends StatefulWidget {
 class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
   FiltrosProveedor _filtros = const FiltrosProveedor();
   OrdenProveedor _orden = OrdenProveedor.guias;
+  MedidaProveedor _medida = MedidaProveedor.guias;
 
   /// Lo leído para [_periodoLeido] (con el anterior, para comparar).
   List<Despacho>? _traslados;
@@ -357,10 +413,6 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
   }
 
   void _filtrar(FiltrosProveedor f) => setState(() => _filtros = f);
-
-  /// Tocar una fila filtra por ella (o quita el filtro).
-  Set<String> _alternar(Set<String> elegidos, String valor) =>
-      elegidos.length == 1 && elegidos.contains(valor) ? {} : {valor};
 
   Future<void> _exportar(AnalisisProveedor a) async {
     final mensajero = ScaffoldMessenger.of(context);
@@ -448,31 +500,59 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
     final anchoCifra = (ancho - 48 - sep * (columnas - 1)) / columnas;
     final usuarios = _BarrasEnvios(
       titulo: 'Por usuario',
-      subtitulo: 'Quién lo registró',
+      subtitulo: 'Quién lo registró · toca uno para ver sus guías',
       filas: a.usuarios,
-      elegidos: a.filtros.usuarios,
-      onElegir: (n) => _filtrar(
-        _filtros.copyWith(usuarios: _alternar(_filtros.usuarios, n)),
-      ),
+      onVer: ver,
     );
     final destinos = _BarrasEnvios(
       titulo: 'Por destino',
-      subtitulo: 'Hasta dónde lo lleva el proveedor',
+      subtitulo: 'Hasta dónde lo lleva · toca uno para ver sus guías',
       filas: a.destinos,
-      elegidos: a.filtros.destinos,
-      onElegir: (n) => _filtrar(
-        _filtros.copyWith(destinos: _alternar(_filtros.destinos, n)),
-      ),
+      onVer: ver,
+    );
+    final enElTiempo = _EnviosEnElTiempo(
+      analisis: a,
+      medida: _medida,
+      onVer: ver,
+    );
+    final reparto = _RepartoProveedores(
+      analisis: a,
+      medida: _medida,
+      onVer: ver,
     );
     return [
       Wrap(
         spacing: sep,
         runSpacing: sep,
         children: [
-          for (final cifra in _cifras(a, () => ver(a.total, 'Envíos')))
+          for (final cifra in _cifras(a, () => ver(a.total, 'Guías enviadas')))
             SizedBox(width: anchoCifra, child: cifra),
         ],
       ),
+      SizedBox(height: sep),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _Segmentos(
+          opciones: [for (final m in MedidaProveedor.values) m.nombre],
+          elegido: _medida.index,
+          onCambio: (i) => setState(() => _medida = MedidaProveedor.values[i]),
+        ),
+      ),
+      const SizedBox(height: 10),
+      if (ancha)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 58, child: enElTiempo),
+            SizedBox(width: sep),
+            Expanded(flex: 42, child: reparto),
+          ],
+        )
+      else ...[
+        enElTiempo,
+        SizedBox(height: sep),
+        reparto,
+      ],
       SizedBox(height: sep),
       _TablaProveedor(
         analisis: a,
@@ -671,7 +751,7 @@ class _TablaProveedor extends StatelessWidget {
       subtitulo: filas.isEmpty
           ? 'Lo que se registra en Traslado proveedor'
           : '${filas.length == 1 ? '1 proveedor' : '${filas.length} proveedores'}'
-                ' · toca uno para ver sus envíos',
+                ' · toca uno para ver sus guías',
       child: filas.isEmpty
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -847,21 +927,19 @@ String _detalleDe(SumaEnvios f) => [
   if (f.sinFlete > 0) '${f.sinFlete} sin flete',
 ].join(' · ');
 
-/// Usuarios o destinos, con sus guías; tocar uno filtra por él.
+/// Usuarios o destinos; tocar uno abre sus guías.
 class _BarrasEnvios extends StatelessWidget {
   const _BarrasEnvios({
     required this.titulo,
     required this.subtitulo,
     required this.filas,
-    required this.elegidos,
-    required this.onElegir,
+    required this.onVer,
   });
 
   final String titulo;
   final String subtitulo;
   final List<SumaEnvios> filas;
-  final Set<String> elegidos;
-  final ValueChanged<String> onElegir;
+  final ValueChanged<SumaEnvios> onVer;
 
   @override
   Widget build(BuildContext context) {
@@ -878,10 +956,9 @@ class _BarrasEnvios extends StatelessWidget {
               children: [
                 for (final f in filas)
                   _Tocable(
-                    onTap: () => onElegir(f.nombre),
+                    onTap: () => onVer(f),
                     child: _FilaBarra(
                       nombre: f.nombre,
-                      elegido: elegidos.contains(f.nombre),
                       derecha: _plural(f.guias, 'guía'),
                       detalle: _detalleDe(f),
                       fraccion: f.guias / maximo,
@@ -893,13 +970,17 @@ class _BarrasEnvios extends StatelessWidget {
   }
 }
 
-/// Los envíos detrás de un número, del más reciente al más antiguo.
+/// Las guías detrás de un número, de la más reciente a la más antigua.
 void _mostrarEnvios(
   BuildContext context,
   String titulo,
   SumaEnvios suma,
   String periodo,
 ) {
+  final guias = [
+    for (final e in suma.envios)
+      for (final g in e.guias.reversed) (e, g),
+  ];
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -949,19 +1030,22 @@ void _mostrarEnvios(
             ),
           ),
           Expanded(
-            child: suma.envios.isEmpty
+            child: guias.isEmpty
                 ? const Center(
                     child: Text(
-                      'Sin envíos.',
+                      'Sin guías.',
                       style: TextStyle(color: Ipesa.textoSuave),
                     ),
                   )
                 : ListView.separated(
                     controller: scroll,
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    itemCount: suma.envios.length,
+                    itemCount: guias.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _TarjetaEnvio(envio: suma.envios[i]),
+                    itemBuilder: (_, i) => _TarjetaGuiaProveedor(
+                      envio: guias[i].$1,
+                      guia: guias[i].$2,
+                    ),
                   ),
           ),
         ],
@@ -970,75 +1054,334 @@ void _mostrarEnvios(
   );
 }
 
-class _TarjetaEnvio extends StatelessWidget {
-  const _TarjetaEnvio({required this.envio});
+/// Una guía enviada con un proveedor; al tocarla se ve su línea de tiempo.
+class _TarjetaGuiaProveedor extends StatelessWidget {
+  const _TarjetaGuiaProveedor({required this.envio, required this.guia});
 
   final EnvioProveedor envio;
+  final Despacho guia;
 
   @override
   Widget build(BuildContext context) {
     final e = envio;
+    final junta = e.consolidado.isNotEmpty;
     const suave = TextStyle(fontSize: 13, color: Ipesa.textoSuave);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Ipesa.borde),
+    final medidas = textoMedidas(e.bultos, e.peso, e.volumen);
+    final flete = e.flete == null ? 'Sin flete' : soles(e.flete!);
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(Ipesa.radio),
+      child: InkWell(
         borderRadius: BorderRadius.circular(Ipesa.radio),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => RastreoDetalleScreen.despacho(guia),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  e.guias.map((g) => g.numeroGuia).join(', '),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(guia.numeroGuia, style: Ipesa.titulo(15)),
+                  ),
+                  const SizedBox(width: 12),
+                  // El de un consolidado es de todo el lote: va abajo.
+                  Text(
+                    junta ? e.consolidado : flete,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: !junta && e.flete == null
+                          ? Ipesa.atencion
+                          : Ipesa.texto,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (guia.cliente.isNotEmpty)
+                Text(
+                  guia.cliente,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Ipesa.texto,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
               Text(
-                e.flete == null ? 'Sin flete' : soles(e.flete!),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: e.flete == null ? Ipesa.atencion : Ipesa.texto,
-                ),
+                '${e.proveedor} · ${sedeDe(e.usuario)} → ${e.destino}',
+                style: suave,
               ),
+              Text(
+                [
+                  DateFormat('dd/MM/yyyy HH:mm').format(guia.fecha.toLocal()),
+                  if (e.hoja.isNotEmpty) e.hoja,
+                  if (!junta && medidas.isNotEmpty) medidas,
+                ].join(' · '),
+                style: suave,
+              ),
+              if (junta)
+                Text(
+                  [
+                    'Entre ${_plural(e.guias.length, 'guía')}',
+                    if (medidas.isNotEmpty) medidas,
+                    flete,
+                  ].join(' · '),
+                  style: suave,
+                ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            {
-              for (final g in e.guias)
-                if (g.cliente.isNotEmpty) g.cliente,
-            }.join(', '),
-            style: const TextStyle(fontSize: 14, color: Ipesa.texto),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${e.proveedor} · ${sedeDe(e.usuario)} → ${e.destino}',
-            style: suave,
-          ),
-          Text(
-            [
-              DateFormat('dd/MM/yyyy HH:mm').format(e.fecha.toLocal()),
-              if (e.hoja.isNotEmpty) e.hoja,
-              if (e.consolidado.isNotEmpty) e.consolidado,
-              if (textoMedidas(e.bultos, e.peso, e.volumen) case final m
-                  when m.isNotEmpty)
-                m,
-            ].join(' · '),
-            style: suave,
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Los colores de los proveedores en el gráfico, en este orden (vecinos que
+/// se distinguen también con daltonismo); los demás van en gris.
+const coloresProveedor = [
+  Color(0xFF12A150),
+  Color(0xFF1F4E9E),
+  Color(0xFFF0A020),
+  Color(0xFFB0306A),
+  Color(0xFF5AA9E6),
+];
+const _colorOtros = Color(0xFF9AA19D);
+
+/// Guías, flete o peso por hora, día o mes.
+class _EnviosEnElTiempo extends StatelessWidget {
+  const _EnviosEnElTiempo({
+    required this.analisis,
+    required this.medida,
+    required this.onVer,
+  });
+
+  final AnalisisProveedor analisis;
+  final MedidaProveedor medida;
+  final ValueChanged<SumaEnvios> onVer;
+
+  @override
+  Widget build(BuildContext context) => _Tarjeta(
+    titulo: '${medida.nombre} por ${_unidadDe(analisis.periodo)}',
+    subtitulo: 'Toca una columna para ver sus guías',
+    child: _Columnas([
+      for (final (etiqueta, s) in analisis.serie)
+        (
+          etiqueta: etiqueta,
+          mensaje: s.guias == 0
+              ? '${s.nombre}\nSin envíos'
+              : [
+                  s.nombre,
+                  for (final m in MedidaProveedor.values) m.texto(m.de(s)),
+                ].join('\n'),
+          valor: medida.de(s),
+          onTap: s.guias == 0 ? null : () => onVer(s),
+        ),
+    ]),
+  );
+}
+
+/// Qué parte se lleva cada proveedor: un anillo y su leyenda con números.
+class _RepartoProveedores extends StatelessWidget {
+  const _RepartoProveedores({
+    required this.analisis,
+    required this.medida,
+    required this.onVer,
+  });
+
+  final AnalisisProveedor analisis;
+  final MedidaProveedor medida;
+  final ValueChanged<SumaEnvios> onVer;
+
+  List<(Color, SumaEnvios)> _partes() {
+    final a = analisis;
+    final resto = <SumaEnvios>[];
+    final conColor = <int, SumaEnvios>{};
+    for (final p in a.proveedores) {
+      final i = a.principales.indexOf(p.nombre.toLowerCase());
+      if (i < 0) {
+        resto.add(p);
+      } else {
+        conColor[i] = p;
+      }
+    }
+    return [
+      for (var i = 0; i < coloresProveedor.length; i++)
+        if (conColor[i] case final p?) (coloresProveedor[i], p),
+      if (resto.length == 1) (_colorOtros, resto.single),
+      if (resto.length > 1)
+        (
+          _colorOtros,
+          SumaEnvios('Otros ${resto.length}', [
+            for (final p in resto) ...p.envios,
+          ]),
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = medida.de(analisis.total);
+    final partes = _partes();
+    final anillo = SizedBox(
+      width: 150,
+      height: 150,
+      child: CustomPaint(
+        painter: _PintorAnillo([
+          for (final (color, p) in partes)
+            if (total > 0) (color, medida.de(p) / total),
+        ]),
+        child: Center(
+          child: SizedBox(
+            width: 88,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                medida.texto(total),
+                style: Ipesa.titulo(16, color: Ipesa.texto),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final leyenda = Column(
+      children: [
+        for (final (color, p) in partes)
+          _Tocable(
+            onTap: () => onVer(p),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      p.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: Ipesa.texto,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    medida == MedidaProveedor.guias
+                        ? '${p.guias}'
+                        : medida.texto(medida.de(p)),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Ipesa.textoSuave,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 46,
+                    child: Text(
+                      total == 0 ? '—' : _porcentaje(medida.de(p) / total),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: Ipesa.texto,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+    return _Tarjeta(
+      titulo: '${medida.nombre} por proveedor',
+      subtitulo: 'Toca uno para ver sus guías',
+      child: partes.isEmpty
+          ? const Text(
+              'Sin envíos en este periodo.',
+              style: TextStyle(color: Ipesa.textoSuave),
+            )
+          : LayoutBuilder(
+              builder: (context, c) => c.maxWidth < 380
+                  ? Column(
+                      children: [
+                        Center(child: anillo),
+                        const SizedBox(height: 14),
+                        leyenda,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        anillo,
+                        const SizedBox(width: 24),
+                        Expanded(child: leyenda),
+                      ],
+                    ),
+            ),
+    );
+  }
+}
+
+class _PintorAnillo extends CustomPainter {
+  _PintorAnillo(this.partes);
+
+  /// Color y fracción del total (suman 1).
+  final List<(Color, double)> partes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const grosor = 24.0;
+    final radio = (size.shortestSide - grosor) / 2;
+    final arco = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: radio,
+    );
+    final trazo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = grosor;
+    final visibles = [
+      for (final p in partes)
+        if (p.$2 > 0) p,
+    ];
+    if (visibles.isEmpty) {
+      canvas.drawArc(
+        arco,
+        0,
+        2 * math.pi,
+        false,
+        trazo..color = Ipesa.segmento,
+      );
+      return;
+    }
+    // 2 px de aire entre una parte y otra.
+    final hueco = visibles.length == 1 ? 0.0 : 2 / radio;
+    var inicio = -math.pi / 2;
+    for (final (color, fraccion) in visibles) {
+      final giro = 2 * math.pi * fraccion;
+      canvas.drawArc(
+        arco,
+        inicio + hueco / 2,
+        math.max(giro - hueco, .01),
+        false,
+        trazo..color = color,
+      );
+      inicio += giro;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PintorAnillo anterior) => true;
 }

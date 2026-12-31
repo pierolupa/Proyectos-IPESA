@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:ipesa_guias/models/despacho.dart';
 import 'package:ipesa_guias/screens/admin/dashboard.dart';
 import 'package:ipesa_guias/screens/admin/transportistas.dart';
+import 'package:ipesa_guias/screens/comercial/rastreo_detalle_screen.dart';
 import 'package:ipesa_guias/services/guias_api.dart';
 import 'package:ipesa_guias/state/app_state.dart';
 
@@ -132,6 +133,24 @@ void main() {
     );
   });
 
+  test('Los gráficos: por hora y con el color fijo de cada proveedor', () {
+    final a = _calcular();
+    expect(
+      [
+        for (final (hora, s) in a.serie)
+          if (s.guias > 0) (hora, s.guias, s.flete),
+      ],
+      [('9 h', 1, 20.0), ('10 h', 2, 90.0), ('11 h', 1, 0.0)],
+    );
+    // Los colores salen de todo el periodo: filtrar no los cambia.
+    expect(a.principales, ['cargo demo', 'otro demo']);
+    expect(
+      _calcular(filtros: const FiltrosProveedor(proveedores: {'Otro Demo'}))
+          .principales,
+      a.principales,
+    );
+  });
+
   test('El Excel lleva una fila por guía y cada columna suma bien', () {
     final bytes = hojaProveedor(_calcular());
     final texto = String.fromCharCodes(
@@ -201,13 +220,32 @@ void main() {
       expect(find.text('1 envío sin flete'), findsOneWidget);
       expect(find.text('Exportar a Excel'), findsOneWidget);
       expect(find.text('Usuario: '), findsOneWidget);
-      expect(find.text('Almacen Chiclayo'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Cargo Demo'));
-      await tester.tap(find.text('Cargo Demo'));
+      // Los gráficos cambian de medida.
+      expect(find.text('Guías por hora'), findsOneWidget);
+      await tester.ensureVisible(find.text('Peso').last);
+      await tester.tap(find.text('Peso').last);
       await tester.pumpAndSettle();
-      expect(find.text('T001-1'), findsOneWidget);
+      expect(find.text('Peso por hora'), findsOneWidget);
+      expect(find.text('Peso por proveedor'), findsOneWidget);
+
+      // Tocar un usuario abre sus guías, y una guía su línea de tiempo.
+      await tester.scrollUntilVisible(
+        find.text('Almacen Chiclayo'),
+        200,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+      await tester.tap(find.text('Almacen Chiclayo'));
+      await tester.pumpAndSettle();
+      expect(find.text('T001-2'), findsOneWidget);
       expect(find.text('Sin flete'), findsOneWidget);
+      await tester.tap(find.text('T001-1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RastreoDetalleScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

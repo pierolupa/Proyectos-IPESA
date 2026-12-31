@@ -14,6 +14,7 @@ import '../../models/tipo_entrega.dart';
 import '../../services/archivo_imagen.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../comercial/rastreo_detalle_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'transportistas.dart';
 
