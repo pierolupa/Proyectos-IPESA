@@ -1050,7 +1050,7 @@ class TarjetaGuiaAdmin extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (guia.tieneComprobanteAgencia)
+              if (guia.tieneComprobanteAgencia || guia.agenciaPaga.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Row(
@@ -1917,6 +1917,7 @@ class _LineasComprobante extends StatelessWidget {
     final principal = [
       if (guia.agenciaComprobante.isNotEmpty) 'N° ${guia.agenciaComprobante}',
       if (guia.agenciaMonto case final m?) 'S/ ${m.toStringAsFixed(2)}',
+      if (guia.agenciaPaga.isNotEmpty) 'Paga: ${guia.agenciaPaga}',
     ];
     final agencia = [
       if (guia.agenciaRazonSocial.isNotEmpty) guia.agenciaRazonSocial,

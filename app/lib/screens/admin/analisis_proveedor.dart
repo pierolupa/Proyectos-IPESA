@@ -345,6 +345,9 @@ class VistaAnalisisProveedor extends StatefulWidget {
     required this.cabecera,
     required this.periodo,
     required this.onPeriodo,
+    required this.traslados,
+    required this.error,
+    required this.onCargar,
   });
 
   /// Va arriba de todo (el selector de vistas del Dashboard).
@@ -354,6 +357,11 @@ class VistaAnalisisProveedor extends StatefulWidget {
   final PeriodoResumen periodo;
   final ValueChanged<PeriodoResumen> onPeriodo;
 
+  /// Los del periodo y el anterior; null si aún no se leen.
+  final List<Despacho>? traslados;
+  final String? error;
+  final Future<void> Function() onCargar;
+
   @override
   State<VistaAnalisisProveedor> createState() => _VistaAnalisisProveedorState();
 }
@@ -362,55 +370,6 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
   FiltrosProveedor _filtros = const FiltrosProveedor();
   OrdenProveedor _orden = OrdenProveedor.guias;
   MedidaProveedor _medida = MedidaProveedor.guias;
-
-  /// Lo leído para [_periodoLeido] (con el anterior, para comparar).
-  List<Despacho>? _traslados;
-  PeriodoResumen? _periodoLeido;
-  String? _error;
-  Timer? _reloj;
-
-  @override
-  void initState() {
-    super.initState();
-    _cargar();
-    _reloj = Timer.periodic(const Duration(minutes: 1), (_) => _cargar());
-  }
-
-  @override
-  void didUpdateWidget(VistaAnalisisProveedor anterior) {
-    super.didUpdateWidget(anterior);
-    if (anterior.periodo != widget.periodo) {
-      _error = null;
-      _cargar();
-    }
-  }
-
-  @override
-  void dispose() {
-    _reloj?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _cargar() async {
-    final periodo = widget.periodo;
-    final ahora = DateTime.now();
-    final (_, hasta) = periodo.dias(ahora);
-    final (desde, _) = periodoAnterior(periodo, ahora).dias(ahora);
-    try {
-      final lista = await context.read<AppState>().listarTraslados(
-        desde,
-        DateTime(hasta.year, hasta.month, hasta.day + 1),
-      );
-      if (!mounted || periodo != widget.periodo) return;
-      setState(() {
-        _traslados = lista;
-        _periodoLeido = periodo;
-        _error = null;
-      });
-    } catch (e) {
-      if (mounted && periodo == widget.periodo) setState(() => _error = '$e');
-    }
-  }
 
   void _filtrar(FiltrosProveedor f) => setState(() => _filtros = f);
 
@@ -433,9 +392,9 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
 
   @override
   Widget build(BuildContext context) {
-    final leido = _periodoLeido == widget.periodo;
+    final leido = widget.traslados != null;
     final a = AnalisisProveedor.calcular(
-      leido ? _traslados! : const [],
+      widget.traslados ?? const [],
       widget.periodo,
       ahora: DateTime.now(),
       filtros: _filtros,
@@ -443,7 +402,7 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
     );
     const sep = 16.0;
     return RefreshIndicator(
-      onRefresh: _cargar,
+      onRefresh: widget.onCargar,
       child: LayoutBuilder(
         builder: (context, c) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -465,20 +424,17 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 64),
                 child: Center(
-                  child: _error == null
+                  child: widget.error == null
                       ? const CircularProgressIndicator()
                       : Column(
                           children: [
                             Text(
-                              'No se pudo cargar: $_error',
+                              'No se pudo cargar: ${widget.error}',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
                             FilledButton(
-                              onPressed: () {
-                                setState(() => _error = null);
-                                _cargar();
-                              },
+                              onPressed: widget.onCargar,
                               child: const Text('Reintentar'),
                             ),
                           ],
@@ -966,6 +922,98 @@ class _BarrasEnvios extends StatelessWidget {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// En General: lo gastado en proveedores ("Traslado proveedor"), por usuario.
+class _GastoProveedores extends StatelessWidget {
+  const _GastoProveedores({
+    required this.traslados,
+    required this.error,
+    required this.periodo,
+    required this.onReintentar,
+    required this.onAnalisis,
+  });
+
+  /// Null si aún no se leen.
+  final List<Despacho>? traslados;
+  final String? error;
+  final PeriodoResumen periodo;
+  final VoidCallback onReintentar;
+
+  /// Abre "Análisis por proveedor".
+  final VoidCallback onAnalisis;
+
+  @override
+  Widget build(BuildContext context) {
+    final leidos = traslados;
+    if (leidos == null) {
+      return _Tarjeta(
+        titulo: 'Gasto en proveedores',
+        subtitulo: 'Traslado proveedor, por usuario',
+        child: error == null
+            ? const Text('Cargando…', style: TextStyle(color: Ipesa.textoSuave))
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('No se pudo cargar: $error'),
+                  TextButton(
+                    onPressed: onReintentar,
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+      );
+    }
+    final a = AnalisisProveedor.calcular(
+      leidos,
+      periodo,
+      ahora: DateTime.now(),
+    );
+    final usuarios = [...a.usuarios]
+      ..sort((x, y) {
+        final c = y.flete.compareTo(x.flete);
+        return c != 0 ? c : y.guias.compareTo(x.guias);
+      });
+    final maximo = usuarios.fold<double>(0, (m, u) => math.max(m, u.flete));
+    return _Tarjeta(
+      titulo: 'Gasto en proveedores',
+      subtitulo: 'Total: ${soles(a.total.flete)} · por usuario',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (usuarios.isEmpty)
+            const Text(
+              'Sin envíos con proveedor en este periodo.',
+              style: TextStyle(color: Ipesa.textoSuave),
+            ),
+          for (final u in usuarios)
+            _Tocable(
+              onTap: () =>
+                  _mostrarEnvios(context, u.nombre, u, periodo.etiqueta),
+              child: _FilaBarra(
+                nombre: u.nombre,
+                derecha: soles(u.flete),
+                detalle: [
+                  _plural(u.guias, 'guía'),
+                  if (u.peso > 0) '${_cantidad(u.peso)} kg',
+                  if (u.sinFlete > 0) '${u.sinFlete} sin flete',
+                ].join(' · '),
+                fraccion: maximo == 0 ? 0 : u.flete / maximo,
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onAnalisis,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('Ver análisis por proveedor'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

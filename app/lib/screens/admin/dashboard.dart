@@ -14,6 +14,7 @@ import '../../models/tipo_entrega.dart';
 import '../../services/archivo_imagen.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/quien_paga.dart' show pagadoresAgencia;
 import '../comercial/rastreo_detalle_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'transportistas.dart';
@@ -540,6 +541,71 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
   /// 3 = Análisis por proveedor.
   int _vista = 0;
 
+  /// Los de "Traslado proveedor" para [_periodoTraslados] (con el anterior,
+  /// para comparar). Los usan General y Análisis por proveedor.
+  List<Despacho>? _traslados;
+  PeriodoResumen? _periodoTraslados;
+  String? _errorTraslados;
+  Timer? _reloj;
+
+  bool get _usaTraslados => _vista == 0 || _vista == 3;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarTraslados();
+    _reloj = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_usaTraslados) _cargarTraslados();
+    });
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cargarTraslados() async {
+    final periodo = _periodo;
+    final ahora = DateTime.now();
+    final (_, hasta) = periodo.dias(ahora);
+    final (desde, _) = periodoAnterior(periodo, ahora).dias(ahora);
+    try {
+      final lista = await context.read<AppState>().listarTraslados(
+        desde,
+        DateTime(hasta.year, hasta.month, hasta.day + 1),
+      );
+      if (!mounted || periodo != _periodo) return;
+      setState(() {
+        _traslados = lista;
+        _periodoTraslados = periodo;
+        _errorTraslados = null;
+      });
+    } catch (e) {
+      if (mounted && periodo == _periodo) {
+        setState(() => _errorTraslados = '$e');
+      }
+    }
+  }
+
+  void _ponerPeriodo(PeriodoResumen p) {
+    setState(() {
+      _periodo = p;
+      _errorTraslados = null;
+    });
+    if (_usaTraslados) _cargarTraslados();
+  }
+
+  void _ponerVista(int i) {
+    setState(() => _vista = i);
+    if (_usaTraslados) _cargarTraslados();
+  }
+
+  Future<void> _reintentarTraslados() {
+    setState(() => _errorTraslados = null);
+    return _cargarTraslados();
+  }
+
   @override
   Widget build(BuildContext context) {
     // En celular las cuatro opciones no caben: se desplazan de lado.
@@ -561,7 +627,7 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
           3: Icons.handshake_outlined,
         },
         elegido: _vista,
-        onCambio: (i) => setState(() => _vista = i),
+        onCambio: _ponerVista,
       ),
     );
     if (_vista == 1) {
@@ -570,7 +636,7 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
         child: VistaAnalisisAgencias(
           cabecera: Align(alignment: Alignment.centerLeft, child: vista),
           periodo: _periodo,
-          onPeriodo: (p) => setState(() => _periodo = p),
+          onPeriodo: _ponerPeriodo,
         ),
       );
     }
@@ -580,15 +646,19 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
         child: VistaAnalisisTransporte(
           cabecera: Align(alignment: Alignment.centerLeft, child: vista),
           periodo: _periodo,
-          onPeriodo: (p) => setState(() => _periodo = p),
+          onPeriodo: _ponerPeriodo,
         ),
       );
     }
+    final traslados = _periodoTraslados == _periodo ? _traslados : null;
     if (_vista == 3) {
       return VistaAnalisisProveedor(
+        traslados: traslados,
+        error: _errorTraslados,
+        onCargar: _reintentarTraslados,
         cabecera: Align(alignment: Alignment.centerLeft, child: vista),
         periodo: _periodo,
-        onPeriodo: (p) => setState(() => _periodo = p),
+        onPeriodo: _ponerPeriodo,
       );
     }
     final appState = context.watch<AppState>();
@@ -606,7 +676,10 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
     );
 
     return RefreshIndicator(
-      onRefresh: () => context.read<AppState>().cargarGuias(),
+      onRefresh: () => Future.wait([
+        context.read<AppState>().cargarGuias(),
+        _reintentarTraslados(),
+      ]),
       child: LayoutBuilder(
         builder: (context, c) {
           final ancha = c.maxWidth >= 1000;
@@ -642,7 +715,14 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
             ),
             total: datos.costoAgencias,
             porPedido: datos.costoPromedioAgencia,
-            onAnalisis: () => setState(() => _vista = 1),
+            onAnalisis: () => _ponerVista(1),
+          );
+          final proveedores = _GastoProveedores(
+            traslados: traslados,
+            error: _errorTraslados,
+            periodo: _periodo,
+            onReintentar: _reintentarTraslados,
+            onAnalisis: () => _ponerVista(3),
           );
 
           Widget fila(List<Widget> hijos, List<int> flex) => IntrinsicHeight(
@@ -665,10 +745,7 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
                 runSpacing: 12,
                 children: [
                   vista,
-                  SelectorPeriodo(
-                    periodo: _periodo,
-                    onCambio: (p) => setState(() => _periodo = p),
-                  ),
+                  SelectorPeriodo(periodo: _periodo, onCambio: _ponerPeriodo),
                 ],
               ),
               const SizedBox(height: 18),
@@ -688,11 +765,15 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
               if (ancha) ...[
                 fila([ranking, agencias], [58, 42]),
                 const SizedBox(height: sep),
+                proveedores,
+                const SizedBox(height: sep),
                 fila([grafico, almacenes], [58, 42]),
               ] else ...[
                 ranking,
                 const SizedBox(height: sep),
                 agencias,
+                const SizedBox(height: sep),
+                proveedores,
                 const SizedBox(height: sep),
                 grafico,
                 const SizedBox(height: sep),
@@ -1301,7 +1382,7 @@ class _Agencias extends StatelessWidget {
       titulo: 'Agencias',
       subtitulo: porPedido == null
           ? 'Lo pagado a cada agencia en el periodo'
-          : 'Pagado: ${soles(total)} · ${soles(porPedido!)} por pedido',
+          : 'Total: ${soles(total)} · ${soles(porPedido!)} por pedido',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1313,6 +1394,10 @@ class _Agencias extends StatelessWidget {
                 style: TextStyle(color: Ipesa.textoSuave),
               ),
             ),
+          if (analisis.guias.isNotEmpty) ...[
+            _QuienPagaAgencias(analisis: analisis),
+            const SizedBox(height: 18),
+          ],
           for (final a in filas)
             _Tocable(
               onTap: () => mostrarGuiasDelDashboard(
@@ -1346,6 +1431,96 @@ class _Agencias extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Cuánto paga IPESA y cuánto el cliente (y lo que no se indicó, como las
+/// entregas de antes de preguntarlo); tocar uno abre sus guías.
+class _QuienPagaAgencias extends StatelessWidget {
+  const _QuienPagaAgencias({required this.analisis});
+
+  final AnalisisAgencias analisis;
+
+  static String _titulo(String paga) => switch (paga) {
+    'IPESA' => 'Paga IPESA',
+    'Cliente' => 'Paga cliente',
+    _ => 'Sin indicar',
+  };
+
+  /// Si no entra se achica, sin cambiar de alto: los tres quedan parejos.
+  static Widget _linea(double alto, Widget texto) => SizedBox(
+    height: alto,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: texto,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final filas = [
+      for (final p in analisis.pagadores)
+        if (p.nombre.isNotEmpty || p.guias.isNotEmpty) p,
+    ];
+    return Row(
+      children: [
+        for (final (i, p) in filas.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _Tocable(
+              onTap: p.guias.isEmpty
+                  ? null
+                  : () => mostrarGuiasDelDashboard(
+                      context,
+                      'Agencias · ${_titulo(p.nombre)}',
+                      p.guias,
+                      periodo: analisis.periodo.etiqueta,
+                    ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: Ipesa.fondo,
+                  borderRadius: BorderRadius.circular(Ipesa.radio),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _linea(
+                      18,
+                      Text(
+                        _titulo(p.nombre),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Ipesa.etiqueta,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _linea(
+                      24,
+                      Text(
+                        soles(p.costo),
+                        style: Ipesa.titulo(18, color: Ipesa.texto),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _plural(p.guias.length, 'guía'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Ipesa.textoSuave,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

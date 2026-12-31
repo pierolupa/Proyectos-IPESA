@@ -53,6 +53,12 @@ class ComprobanteAgencia {
 
   bool get sinMonto => monto == null || monto == 0;
 
+  /// 'IPESA' o 'Cliente': lo respondido en cualquiera de sus guías (vacío si
+  /// en ninguna).
+  String get paga => todas
+      .map((g) => g.agenciaPaga)
+      .firstWhere((p) => p.isNotEmpty, orElse: () => '');
+
   /// La parte del monto que corresponde a cada una de sus guías.
   double get porGuia =>
       monto == null || todas.isEmpty ? 0 : monto! / todas.length;
@@ -207,6 +213,10 @@ class AnalisisAgencias {
     final clientes = <String, FilaAnalisis>{};
     final transportistas = <String, FilaAnalisis>{};
     final salidas = <String, FilaAnalisis>{};
+    final pagadores = {
+      for (final p in [...pagadoresAgencia, ''])
+        p.toUpperCase(): FilaAnalisis(p),
+    };
     void sumar(
       Map<String, FilaAnalisis> filas,
       String nombre,
@@ -239,6 +249,7 @@ class AnalisisAgencias {
       sumar(clientes, clienteDe(g), g, c);
       sumar(transportistas, transportistaDe(g), g, c);
       sumar(salidas, salidaDe(g), g, c);
+      sumar(pagadores, c == null ? g.agenciaPaga : c.paga, g, c);
     }
 
     r.comprobantes = porClave.values.where((c) => c.guias.isNotEmpty).toList()
@@ -256,6 +267,7 @@ class AnalisisAgencias {
     r.clientes = clientes.values.toList()..sort(porCosto);
     r.transportistas = transportistas.values.toList()..sort(porCosto);
     r.salidas = salidas.values.toList()..sort(porCosto);
+    r.pagadores = pagadores.values.toList();
 
     // Para revisar.
     r.sinMonto = r.comprobantes.where((c) => c.sinMonto).toList();
@@ -313,6 +325,9 @@ class AnalisisAgencias {
   List<FilaAnalisis> clientes = [];
   List<FilaAnalisis> transportistas = [];
   List<FilaAnalisis> salidas = [];
+
+  /// Quién paga: IPESA, Cliente y (sin nombre) las que no lo dicen.
+  List<FilaAnalisis> pagadores = [];
   List<PuntoGasto> serie = [];
 
   /// Marcadas como agencia pero sin comprobante leído.

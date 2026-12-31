@@ -28,6 +28,7 @@ Map<String, dynamic> _envio(
   int dias = 0,
   String tipo = 'agencia',
   bool conComprobante = true,
+  String paga = '',
 }) {
   final fecha = _hoy
       .add(const Duration(hours: 10))
@@ -46,6 +47,7 @@ Map<String, dynamic> _envio(
     'fecha_actualizacion': fecha,
     'fecha_cierre': fecha,
     'corregido_por_admin': false,
+    'agencia_paga': paga,
     if (conComprobante) ...{
       'agencia_razon_social': agencia,
       'agencia_comprobante': comprobante,
@@ -232,6 +234,103 @@ void main() {
     expect(find.text('El recorrido de las guías de hoy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('Separa lo que paga IPESA, lo del cliente y lo no indicado', () {
+    final a = AnalisisAgencias.calcular(
+      _guias([
+        // El mismo comprobante: basta con que una guía lo diga.
+        _envio('P1', comprobante: 'B001-1', monto: 50, paga: 'Cliente'),
+        _envio('P2', comprobante: 'B001-1', monto: 50),
+        _envio('P3', comprobante: 'B001-2', monto: 30, paga: 'IPESA'),
+        _envio('P4', conComprobante: false, paga: 'IPESA'),
+        _envio('P5', comprobante: 'B001-3', monto: 10),
+      ]),
+      _soloHoy,
+      ahora: _ahora,
+    );
+    expect(
+      [for (final p in a.pagadores) (p.nombre, p.guias.length, p.costo)],
+      [('IPESA', 2, 30.0), ('Cliente', 2, 50.0), ('', 1, 10.0)],
+    );
+  });
+
+  for (final ancho in [1400.0, 400.0]) {
+    testWidgets('General: quién paga las agencias y el gasto en proveedores '
+        'por usuario ($ancho)', (tester) async {
+      var falla = true;
+      final client = MockClient((request) async {
+        final ruta = request.url.path;
+        if (ruta.endsWith('/sucursales')) return http.Response('[]', 200);
+        if (ruta.endsWith('/traslados')) {
+          if (falla) return http.Response('{"error":"Sin señal"}', 503);
+          return http.Response(
+            jsonEncode([
+              for (final (i, u) in ['Almacen Uno', 'Almacen Dos'].indexed)
+                {
+                  'numero_guia': 'T9-$i',
+                  'cliente': 'Cliente Demo',
+                  'fecha': DateTime.now().toUtc().toIso8601String(),
+                  'transporte': 'Cargo Demo',
+                  'origen': 'traslado',
+                  'bultos': 1,
+                  'peso': 10,
+                  'flete': 20 + i * 15,
+                  'almacen': u,
+                },
+            ]),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode([
+            _envio('P1', comprobante: 'B001-1', monto: 51, paga: 'Cliente'),
+            _envio('P2', comprobante: 'B001-2', monto: 32, paga: 'IPESA'),
+          ]),
+          200,
+        );
+      });
+      tester.view.physicalSize = Size(ancho, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final appState = AppState(api: GuiasApi(client: client));
+      await appState.cargarGuias();
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: appState,
+          child: const MaterialApp(home: Scaffold(body: PestanaDashboard())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('S/ 32.00'), findsOneWidget);
+      // Todas lo dicen: no hay "Sin indicar".
+      expect(find.text('Sin indicar'), findsNothing);
+      await tester.tap(find.text('Paga cliente'));
+      await tester.pumpAndSettle();
+      expect(find.text('P1'), findsOneWidget);
+      expect(find.text('P2'), findsNothing);
+      expect(find.textContaining('Paga: Cliente'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      // Sin los traslados no se muestran ceros: se puede reintentar.
+      expect(find.text('Gasto en proveedores'), findsOneWidget);
+      falla = false;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Total: S/ 55.00 · por usuario'), findsOneWidget);
+      // El de más gasto va primero.
+      expect(
+        tester.getTopLeft(find.text('Almacen Dos')).dy,
+        lessThan(tester.getTopLeft(find.text('Almacen Uno')).dy),
+      );
+      await tester.tap(find.text('Almacen Dos'));
+      await tester.pumpAndSettle();
+      expect(find.text('T9-1'), findsOneWidget);
+      expect(find.text('T9-0'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('General y Análisis muestran lo mismo y comparten el periodo', (
     tester,
