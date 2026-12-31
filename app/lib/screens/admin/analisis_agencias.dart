@@ -1604,14 +1604,17 @@ String _unidadDe(PeriodoResumen periodo) {
 
 /// Columnas en el tiempo con su eje; tocar una abre su detalle.
 class _Columnas extends StatelessWidget {
-  const _Columnas(this.serie);
+  const _Columnas(this.serie, {double alto = altoTotal}) : _alto = alto - 34;
+
+  static const altoTotal = 214.0;
 
   final List<
     ({String etiqueta, String mensaje, double valor, VoidCallback? onTap})
   >
   serie;
 
-  static const _alto = 180.0;
+  /// Lo que mide la columna más alta: [altoTotal] menos el eje.
+  final double _alto;
 
   @override
   Widget build(BuildContext context) {
@@ -1698,12 +1701,17 @@ class _Columnas extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Center(
-            child: Container(
-              width: math.min(22, math.max(4, c.maxWidth - 6)),
-              height: _alto * fraccion,
-              decoration: const BoxDecoration(
-                color: Ipesa.verdeTexto,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: _alto * fraccion),
+              duration: _duracion(context, 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, alto, _) => Container(
+                width: math.min(22, math.max(4, c.maxWidth - 6)),
+                height: alto,
+                decoration: const BoxDecoration(
+                  color: Ipesa.verdeTexto,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+                ),
               ),
             ),
           ),

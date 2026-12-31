@@ -600,21 +600,27 @@ class _PorAlmacen extends StatelessWidget {
 
 /// Cuánto va de un total: verde sobre gris.
 class _BarraAvance extends StatelessWidget {
-  const _BarraAvance(this.fraccion);
+  const _BarraAvance(this.fraccion, {this.color = Ipesa.verde, this.alto = 10});
 
   final double fraccion;
+  final Color color;
+  final double alto;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
     child: SizedBox(
-      height: 10,
+      height: alto,
       child: Stack(
         children: [
           Container(color: Ipesa.segmento),
-          FractionallySizedBox(
-            widthFactor: fraccion.clamp(0, 1).toDouble(),
-            child: Container(color: Ipesa.verde),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: fraccion.clamp(0, 1).toDouble()),
+            duration: _duracion(context, 700),
+            curve: Curves.easeOutCubic,
+            builder: (context, ancho, barra) =>
+                FractionallySizedBox(widthFactor: ancho, child: barra),
+            child: Container(color: color),
           ),
         ],
       ),

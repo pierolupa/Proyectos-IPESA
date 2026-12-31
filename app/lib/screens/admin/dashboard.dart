@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -524,6 +525,12 @@ List<PuntoSerie> _serie(
 }
 
 String _porcentaje(double v) => '${(v * 100).round()}%';
+
+/// Lo que dura una animación; nada si el equipo pide menos movimiento.
+Duration _duracion(BuildContext context, int milisegundos) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : Duration(milliseconds: milisegundos);
 
 /// Pestaña "Dashboard" del administrador: los indicadores principales de la
 /// operación en el periodo elegido.

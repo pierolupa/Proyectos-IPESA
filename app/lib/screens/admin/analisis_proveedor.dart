@@ -466,15 +466,22 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
       filas: a.destinos,
       onVer: ver,
     );
+    // Los dos gráficos van uno al lado del otro: del mismo alto.
+    final alto = math.max(
+      _Columnas.altoTotal,
+      _partesDeProveedores(a).length * _AnilloProveedores.altoFila,
+    );
     final enElTiempo = _EnviosEnElTiempo(
       analisis: a,
       medida: _medida,
       onVer: ver,
+      alto: ancha ? alto : _Columnas.altoTotal,
     );
     final reparto = _RepartoProveedores(
       analisis: a,
       medida: _medida,
       onVer: ver,
+      alto: ancha ? alto : 0,
     );
     return [
       Wrap(
@@ -977,9 +984,55 @@ class _GastoProveedores extends StatelessWidget {
         return c != 0 ? c : y.guias.compareTo(x.guias);
       });
     final maximo = usuarios.fold<double>(0, (m, u) => math.max(m, u.flete));
+    void ver(SumaEnvios s) =>
+        _mostrarEnvios(context, s.nombre, s, periodo.etiqueta);
+    Widget parte(String nombre, Widget child) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          nombre,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: Ipesa.textoSuave,
+          ),
+        ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    );
+    final barras = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final u in usuarios)
+          _Tocable(
+            onTap: () => ver(u),
+            child: _FilaBarra(
+              nombre: u.nombre,
+              derecha: soles(u.flete),
+              detalle: [
+                _plural(u.guias, 'guía'),
+                if (u.peso > 0) '${_cantidad(u.peso)} kg',
+                if (u.sinFlete > 0) '${u.sinFlete} sin flete',
+              ].join(' · '),
+              fraccion: maximo == 0 ? 0 : u.flete / maximo,
+            ),
+          ),
+      ],
+    );
+    // En qué proveedor se fue; sin ningún flete no hay qué repartir.
+    final anillo = a.total.flete == 0
+        ? null
+        : _AnilloProveedores(
+            analisis: a,
+            medida: MedidaProveedor.flete,
+            onVer: ver,
+          );
     return _Tarjeta(
       titulo: 'Gasto en proveedores',
-      subtitulo: 'Total: ${soles(a.total.flete)} · por usuario',
+      subtitulo: anillo == null
+          ? 'Total: ${soles(a.total.flete)} · por usuario'
+          : 'Total: ${soles(a.total.flete)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -987,21 +1040,28 @@ class _GastoProveedores extends StatelessWidget {
             const Text(
               'Sin envíos con proveedor en este periodo.',
               style: TextStyle(color: Ipesa.textoSuave),
-            ),
-          for (final u in usuarios)
-            _Tocable(
-              onTap: () =>
-                  _mostrarEnvios(context, u.nombre, u, periodo.etiqueta),
-              child: _FilaBarra(
-                nombre: u.nombre,
-                derecha: soles(u.flete),
-                detalle: [
-                  _plural(u.guias, 'guía'),
-                  if (u.peso > 0) '${_cantidad(u.peso)} kg',
-                  if (u.sinFlete > 0) '${u.sinFlete} sin flete',
-                ].join(' · '),
-                fraccion: maximo == 0 ? 0 : u.flete / maximo,
-              ),
+            )
+          else if (anillo == null)
+            barras
+          else
+            LayoutBuilder(
+              builder: (context, c) => c.maxWidth >= 900
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: parte('Por proveedor', anillo)),
+                        const SizedBox(width: 48),
+                        Expanded(child: parte('Por usuario', barras)),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        parte('Por proveedor', anillo),
+                        const SizedBox(height: 20),
+                        parte('Por usuario', barras),
+                      ],
+                    ),
             ),
           Align(
             alignment: Alignment.centerRight,
@@ -1205,11 +1265,13 @@ class _EnviosEnElTiempo extends StatelessWidget {
     required this.analisis,
     required this.medida,
     required this.onVer,
+    required this.alto,
   });
 
   final AnalisisProveedor analisis;
   final MedidaProveedor medida;
   final ValueChanged<SumaEnvios> onVer;
+  final double alto;
 
   @override
   Widget build(BuildContext context) => _Tarjeta(
@@ -1228,13 +1290,77 @@ class _EnviosEnElTiempo extends StatelessWidget {
           valor: medida.de(s),
           onTap: s.guias == 0 ? null : () => onVer(s),
         ),
-    ]),
+    ], alto: alto),
   );
 }
 
-/// Qué parte se lleva cada proveedor: un anillo y su leyenda con números.
+/// Qué parte se lleva cada proveedor (los que no tienen color propio, juntos
+/// en gris), con su color.
+List<(Color, SumaEnvios)> _partesDeProveedores(AnalisisProveedor a) {
+  final resto = <SumaEnvios>[];
+  final conColor = <int, SumaEnvios>{};
+  for (final p in a.proveedores) {
+    final i = a.principales.indexOf(p.nombre.toLowerCase());
+    if (i < 0) {
+      resto.add(p);
+    } else {
+      conColor[i] = p;
+    }
+  }
+  return [
+    for (var i = 0; i < coloresProveedor.length; i++)
+      if (conColor[i] case final p?) (coloresProveedor[i], p),
+    if (resto.length == 1) (_colorOtros, resto.single),
+    if (resto.length > 1)
+      (
+        _colorOtros,
+        SumaEnvios('Otros ${resto.length}', [
+          for (final p in resto) ...p.envios,
+        ]),
+      ),
+  ];
+}
+
+/// "Guías por proveedor", junto a las columnas en el tiempo: [alto] es el de
+/// su contenido, para que las dos tarjetas queden parejas.
 class _RepartoProveedores extends StatelessWidget {
   const _RepartoProveedores({
+    required this.analisis,
+    required this.medida,
+    required this.onVer,
+    this.alto = 0,
+  });
+
+  final AnalisisProveedor analisis;
+  final MedidaProveedor medida;
+  final ValueChanged<SumaEnvios> onVer;
+  final double alto;
+
+  @override
+  Widget build(BuildContext context) => _Tarjeta(
+    titulo: '${medida.nombre} por proveedor',
+    subtitulo: 'Toca uno para ver sus guías',
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: alto),
+      child: analisis.proveedores.isEmpty
+          ? const Text(
+              'Sin envíos en este periodo.',
+              style: TextStyle(color: Ipesa.textoSuave),
+            )
+          : _AnilloProveedores(
+              analisis: analisis,
+              medida: medida,
+              onVer: onVer,
+            ),
+    ),
+  );
+}
+
+/// El anillo con su leyenda: se dibuja al abrir y se acomoda al cambiar de
+/// medida o de periodo. Con el mouse encima de un proveedor (en el anillo o
+/// en la leyenda), el resto se apaga y su número sale en el centro.
+class _AnilloProveedores extends StatefulWidget {
+  const _AnilloProveedores({
     required this.analisis,
     required this.medida,
     required this.onVer,
@@ -1244,52 +1370,119 @@ class _RepartoProveedores extends StatelessWidget {
   final MedidaProveedor medida;
   final ValueChanged<SumaEnvios> onVer;
 
-  List<(Color, SumaEnvios)> _partes() {
-    final a = analisis;
-    final resto = <SumaEnvios>[];
-    final conColor = <int, SumaEnvios>{};
-    for (final p in a.proveedores) {
-      final i = a.principales.indexOf(p.nombre.toLowerCase());
-      if (i < 0) {
-        resto.add(p);
-      } else {
-        conColor[i] = p;
-      }
-    }
-    return [
-      for (var i = 0; i < coloresProveedor.length; i++)
-        if (conColor[i] case final p?) (coloresProveedor[i], p),
-      if (resto.length == 1) (_colorOtros, resto.single),
-      if (resto.length > 1)
-        (
-          _colorOtros,
-          SumaEnvios('Otros ${resto.length}', [
-            for (final p in resto) ...p.envios,
-          ]),
-        ),
-    ];
+  /// Lo que ocupa cada proveedor en la leyenda.
+  static const altoFila = 42.0;
+
+  @override
+  State<_AnilloProveedores> createState() => _AnilloProveedoresState();
+}
+
+class _AnilloProveedoresState extends State<_AnilloProveedores> {
+  static const _lado = 196.0;
+  static const _grosor = 28.0;
+
+  /// El que está bajo el mouse.
+  Color? _elegido;
+
+  void _elegir(Color? color) {
+    if (color != _elegido) setState(() => _elegido = color);
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = medida.de(analisis.total);
-    final partes = _partes();
-    final anillo = SizedBox(
-      width: 150,
-      height: 150,
-      child: CustomPaint(
-        painter: _PintorAnillo([
-          for (final (color, p) in partes)
-            if (total > 0) (color, medida.de(p) / total),
-        ]),
-        child: Center(
-          child: SizedBox(
-            width: 88,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                medida.texto(total),
-                style: Ipesa.titulo(16, color: Ipesa.texto),
+    final medida = widget.medida;
+    final total = medida.de(widget.analisis.total);
+    final partes = _partesDeProveedores(widget.analisis);
+    double fraccion(SumaEnvios p) => total == 0 ? 0 : medida.de(p) / total;
+    final cuantos = widget.analisis.proveedores.length;
+    final elegido = partes.where((p) => p.$1 == _elegido).firstOrNull;
+
+    /// La parte del anillo en ese punto, si hay.
+    (Color, SumaEnvios)? enPunto(Offset punto) {
+      final d = punto - const Offset(_lado / 2, _lado / 2);
+      if (d.distance > _lado / 2 || d.distance < _lado / 2 - _grosor - 8) {
+        return null;
+      }
+      var resto =
+          (math.atan2(d.dy, d.dx) + math.pi / 2) % (2 * math.pi) / 2 / math.pi;
+      for (final p in partes) {
+        resto -= fraccion(p.$2);
+        if (resto < 0) return p;
+      }
+      return null;
+    }
+
+    final anillo = MouseRegion(
+      cursor: elegido == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      onHover: (e) => _elegir(enPunto(e.localPosition)?.$1),
+      onExit: (_) => _elegir(null),
+      child: GestureDetector(
+        onTapUp: (e) {
+          final parte = enPunto(e.localPosition);
+          if (parte != null) widget.onVer(parte.$2);
+        },
+        child: TweenAnimationBuilder<_Giros>(
+          tween: _GirosTween(
+            begin: const _Giros({}, {}),
+            end: _Giros(
+              {for (final (color, p) in partes) color: fraccion(p)},
+              {
+                for (final (color, _) in partes)
+                  color: elegido == null ? 0 : (elegido.$1 == color ? 1 : -1),
+              },
+            ),
+          ),
+          duration: _duracion(context, elegido == null ? 800 : 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, giros, centro) => CustomPaint(
+            size: const Size.square(_lado),
+            painter: _PintorAnillo(giros, _grosor),
+            child: centro,
+          ),
+          child: SizedBox.square(
+            dimension: _lado,
+            child: Center(
+              child: SizedBox(
+                width: _lado - 2 * _grosor - 34,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        elegido?.$2.nombre ?? 'Total',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Ipesa.textoSuave,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _NumeroQueSube(
+                        elegido == null ? total : medida.de(elegido.$2),
+                        texto: (n) => medida.texto(n),
+                        estilo: Ipesa.titulo(18, color: Ipesa.texto),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      elegido == null
+                          ? cuantos == 1
+                                ? '1 proveedor'
+                                : '$cuantos proveedores'
+                          : _porcentaje(fraccion(elegido.$2)),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Ipesa.textoSuave,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1297,139 +1490,205 @@ class _RepartoProveedores extends StatelessWidget {
       ),
     );
     final leyenda = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (final (color, p) in partes)
-          _Tocable(
-            onTap: () => onVer(p),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      p.nombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: Ipesa.texto,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    medida == MedidaProveedor.guias
-                        ? '${p.guias}'
-                        : medida.texto(medida.de(p)),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      color: Ipesa.textoSuave,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 46,
-                    child: Text(
-                      total == 0 ? '—' : _porcentaje(medida.de(p) / total),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: Ipesa.texto,
-                      ),
-                    ),
-                  ),
-                ],
+          MouseRegion(
+            onEnter: (_) => _elegir(color),
+            onExit: (_) => _elegir(null),
+            child: _Tocable(
+              onTap: () => widget.onVer(p),
+              child: AnimatedOpacity(
+                opacity: elegido == null || elegido.$1 == color ? 1 : .45,
+                duration: _duracion(context, 180),
+                child: _filaLeyenda(color, p, fraccion(p), total == 0),
               ),
             ),
           ),
       ],
     );
-    return _Tarjeta(
-      titulo: '${medida.nombre} por proveedor',
-      subtitulo: 'Toca uno para ver sus guías',
-      child: partes.isEmpty
-          ? const Text(
-              'Sin envíos en este periodo.',
-              style: TextStyle(color: Ipesa.textoSuave),
+    return LayoutBuilder(
+      builder: (context, c) => c.maxWidth < 420
+          ? Column(
+              children: [
+                Center(child: anillo),
+                const SizedBox(height: 16),
+                leyenda,
+              ],
             )
-          : LayoutBuilder(
-              builder: (context, c) => c.maxWidth < 380
-                  ? Column(
-                      children: [
-                        Center(child: anillo),
-                        const SizedBox(height: 14),
-                        leyenda,
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        anillo,
-                        const SizedBox(width: 24),
-                        Expanded(child: leyenda),
-                      ],
-                    ),
+          : Row(
+              children: [
+                anillo,
+                const SizedBox(width: 24),
+                Expanded(child: leyenda),
+              ],
             ),
+    );
+  }
+
+  Widget _filaLeyenda(
+    Color color,
+    SumaEnvios p,
+    double parte,
+    bool sinDato,
+  ) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: _AnilloProveedores.altoFila),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                p.nombre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: Ipesa.texto,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              widget.medida == MedidaProveedor.guias
+                  ? '${p.guias}'
+                  : widget.medida == MedidaProveedor.flete && p.flete == 0
+                  ? 'Sin flete'
+                  : widget.medida.texto(widget.medida.de(p)),
+              style: const TextStyle(fontSize: 13.5, color: Ipesa.textoSuave),
+            ),
+            SizedBox(
+              width: 46,
+              child: Text(
+                sinDato ? '—' : _porcentaje(parte),
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: Ipesa.texto,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        _BarraAvance(parte, color: color, alto: 6),
+      ],
+    ),
+  );
+}
+
+/// Un número que sube (o baja) hasta su valor.
+class _NumeroQueSube extends StatelessWidget {
+  const _NumeroQueSube(this.valor, {required this.texto, required this.estilo});
+
+  final double valor;
+  final String Function(double) texto;
+  final TextStyle estilo;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: valor),
+    duration: _duracion(context, 600),
+    curve: Curves.easeOutCubic,
+    builder: (context, n, _) => Text(texto(n), style: estilo),
+  );
+}
+
+/// Cuánto ocupa cada color en el anillo (de 0 a 1) y si está encendido (1),
+/// apagado (-1) o normal (0).
+@immutable
+class _Giros {
+  const _Giros(this.fraccion, this.enfasis);
+
+  final Map<Color, double> fraccion;
+  final Map<Color, double> enfasis;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Giros &&
+      mapEquals(fraccion, other.fraccion) &&
+      mapEquals(enfasis, other.enfasis);
+
+  @override
+  int get hashCode => Object.hashAll([...fraccion.values, ...enfasis.values]);
+}
+
+class _GirosTween extends Tween<_Giros> {
+  _GirosTween({super.begin, super.end});
+
+  @override
+  _Giros lerp(double t) {
+    // En el orden de los colores, para que ninguno salte de lugar.
+    final colores = [
+      for (final c in [...coloresProveedor, _colorOtros])
+        if (begin!.fraccion.containsKey(c) || end!.fraccion.containsKey(c)) c,
+    ];
+    Map<Color, double> entre(Map<Color, double> a, Map<Color, double> b) => {
+      for (final c in colores) c: (a[c] ?? 0) + ((b[c] ?? 0) - (a[c] ?? 0)) * t,
+    };
+    return _Giros(
+      entre(begin!.fraccion, end!.fraccion),
+      entre(begin!.enfasis, end!.enfasis),
     );
   }
 }
 
 class _PintorAnillo extends CustomPainter {
-  _PintorAnillo(this.partes);
+  _PintorAnillo(this.giros, this.grosor);
 
-  /// Color y fracción del total (suman 1).
-  final List<(Color, double)> partes;
+  final _Giros giros;
+  final double grosor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const grosor = 24.0;
-    final radio = (size.shortestSide - grosor) / 2;
+    // Deja sitio para que la parte elegida crezca hacia afuera.
+    final radio = (size.shortestSide - grosor) / 2 - 4;
     final arco = Rect.fromCircle(
       center: size.center(Offset.zero),
       radius: radio,
     );
-    final trazo = Paint()
+    Paint trazo(Color color, double ancho) => Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = grosor;
+      ..strokeWidth = ancho
+      ..color = color;
     final visibles = [
-      for (final p in partes)
-        if (p.$2 > 0) p,
+      for (final MapEntry(key: color, value: parte) in giros.fraccion.entries)
+        if (parte > .0005) (color, parte),
     ];
-    if (visibles.isEmpty) {
+    final suma = visibles.fold<double>(0, (s, p) => s + p.$2);
+    if (suma < .999) {
       canvas.drawArc(
         arco,
         0,
         2 * math.pi,
         false,
-        trazo..color = Ipesa.segmento,
+        trazo(Ipesa.segmento, grosor),
       );
-      return;
     }
     // 2 px de aire entre una parte y otra.
-    final hueco = visibles.length == 1 ? 0.0 : 2 / radio;
+    final hueco = visibles.length < 2 ? 0.0 : 2 / radio;
     var inicio = -math.pi / 2;
-    for (final (color, fraccion) in visibles) {
-      final giro = 2 * math.pi * fraccion;
+    for (final (color, parte) in visibles) {
+      final giro = 2 * math.pi * parte;
+      final enfasis = giros.enfasis[color] ?? 0;
       canvas.drawArc(
         arco,
         inicio + hueco / 2,
         math.max(giro - hueco, .01),
         false,
-        trazo..color = color,
+        trazo(
+          enfasis < 0 ? color.withValues(alpha: 1 + enfasis * .65) : color,
+          grosor + math.max(enfasis, 0) * 8,
+        ),
       );
       inicio += giro;
     }
   }
 
   @override
-  bool shouldRepaint(_PintorAnillo anterior) => true;
+  bool shouldRepaint(_PintorAnillo anterior) =>
+      anterior.giros != giros || anterior.grosor != grosor;
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -265,16 +266,20 @@ void main() {
           if (falla) return http.Response('{"error":"Sin señal"}', 503);
           return http.Response(
             jsonEncode([
-              for (final (i, u) in ['Almacen Uno', 'Almacen Dos'].indexed)
+              for (final (i, u) in [
+                'Almacen Uno',
+                'Almacen Dos',
+                'Almacen Uno',
+              ].indexed)
                 {
                   'numero_guia': 'T9-$i',
                   'cliente': 'Cliente Demo',
                   'fecha': DateTime.now().toUtc().toIso8601String(),
-                  'transporte': 'Cargo Demo',
+                  'transporte': ['Cargo Demo', 'Bus Demo', 'Sin Tarifa'][i],
                   'origen': 'traslado',
                   'bultos': 1,
                   'peso': 10,
-                  'flete': 20 + i * 15,
+                  'flete': i == 2 ? null : 20 + i * 15,
                   'almacen': u,
                 },
             ]),
@@ -318,7 +323,7 @@ void main() {
       falla = false;
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
-      expect(find.text('Total: S/ 55.00 · por usuario'), findsOneWidget);
+      expect(find.text('Total: S/ 55.00'), findsOneWidget);
       // El de más gasto va primero.
       expect(
         tester.getTopLeft(find.text('Almacen Dos')).dy,
@@ -328,6 +333,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('T9-1'), findsOneWidget);
       expect(find.text('T9-0'), findsNothing);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      // El anillo: con el mouse encima, el centro dice cuánto es de ese
+      // proveedor; al tocarlo salen sus guías. El que no tiene tarifa no
+      // sale con S/ 0.00.
+      expect(find.text('Sin flete'), findsOneWidget);
+      expect(find.text('3 proveedores'), findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Bus Demo')));
+      await tester.pumpAndSettle();
+      expect(find.text('3 proveedores'), findsNothing);
+      expect(find.text('64%'), findsNWidgets(2));
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      final centro = tester.getCenter(find.text('S/ 55.00'));
+      await tester.tapAt(centro + const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Cliente Demo'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
