@@ -147,6 +147,40 @@ void main() {
     expect(de('Almacen Viru', antes: 'Oscar').salioDe, 'C.P. CHOCOPE MZ 17');
   });
 
+  test('Dos usuarios del mismo almacén suman en uno y se ven por separado', () {
+    final r = RecorridoGuias.calcular(
+      [
+        _soloRecepcion('A', 'Despacho Uno', _hora(9)),
+        _soloRecepcion('B', 'Despacho Dos', _hora(10)),
+        _guia(
+          'C',
+          EstadoGuia.entregado,
+          recibida: _hora(9),
+          cerro: _hora(12),
+          almacen: 'DESPACHO DOS',
+        ),
+        // Uno que ya no está en la lista: sale de su nombre.
+        _soloRecepcion('D', 'Almacen Ica', _hora(11)),
+      ],
+      PeriodoResumen.hoy,
+      ahora: _ahora,
+      almaceneros: const {
+        'Despacho Uno': 'Lima',
+        'Despacho Dos': 'Lima',
+        'Almacen Piura': 'Piura',
+        'Almacen Cusco': 'Cusco',
+      },
+    );
+    String ver(FilaAlmacen a) =>
+        '${a.nombre} ${a.recepcionadas}/${a.entregadas}/${a.porEntregar}';
+    expect(r.almacenes.map(ver), ['Lima 3/1/2', 'Ica 1/0/1']);
+    expect(r.almacenes.first.usuarios.map(ver), [
+      'Despacho Dos 2/1/1',
+      'Despacho Uno 1/0/1',
+    ]);
+    expect(r.sinRecepcion, ['Cusco', 'Piura']);
+  });
+
   for (final (pantalla, ancho) in [
     ('computadora', 1366.0),
     ('celular', 390.0),

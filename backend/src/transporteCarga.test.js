@@ -283,3 +283,28 @@ describe('traslados con su flete, para el panel', () => {
     }
   });
 });
+
+describe('de qué almacén es cada usuario, para el panel', () => {
+  const pedir = (sesion) => supertest(app).get('/almaceneros').set(...cabecera(sesion));
+  beforeEach(() => repo.listarUsuarios.mockResolvedValue([
+    { nombre: 'Almacen Piura', pin: '1', activo: true, almacenero: true, provincia: 'Piura', encargado: 'Encargado Demo' },
+    { nombre: 'Despacho Demo ', pin: '2', activo: true, almacenero: true, provincia: 'Lima', encargado: 'Otro Demo' },
+    { nombre: 'Almacen Cerrado', pin: '3', activo: false, almacenero: true, provincia: 'Ica', encargado: 'Otro Demo' },
+    { nombre: 'Luis Demo', pin: '4', activo: true, almacenero: false, provincia: 'Lima', encargado: 'Otro Demo' },
+  ]));
+
+  it('solo los almaceneros activos, sin su PIN', async () => {
+    const res = await pedir(admin);
+    expect(res.body).toEqual([
+      { nombre: 'Almacen Piura', almacen: 'Piura' }, { nombre: 'Despacho Demo', almacen: 'Lima' },
+    ]);
+  });
+
+  it('el sub administrador ve su equipo; los demás perfiles, nada', async () => {
+    const res = await pedir({ nombre: 'Encargado Demo', rol: ROLES.SUB_ADMINISTRADOR });
+    expect(res.body).toEqual([{ nombre: 'Almacen Piura', almacen: 'Piura' }]);
+    for (const sesion of [almacen, chofer, { nombre: 'Comercial', rol: ROLES.COMERCIAL }]) {
+      expect((await pedir(sesion)).status).toBe(403);
+    }
+  });
+});

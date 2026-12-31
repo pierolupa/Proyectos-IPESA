@@ -1,6 +1,7 @@
 part of 'dashboard.dart';
 
-/// Un almacén en el periodo: qué recepcionó y qué pasó después con eso.
+/// Un almacén, o uno de sus usuarios, en el periodo: qué recepcionó y qué
+/// pasó después con eso.
 class FilaAlmacen {
   FilaAlmacen(this.nombre);
 
@@ -8,6 +9,15 @@ class FilaAlmacen {
   final List<Guia> guias = [];
   int entregadas = 0;
   int rechazadas = 0;
+
+  /// Los usuarios del almacén que recepcionaron, del que más al que menos.
+  List<FilaAlmacen> usuarios = [];
+
+  void _sumar(Guia g) {
+    guias.add(g);
+    if (g.estado.esFinal) entregadas++;
+    if (g.estado == EstadoGuia.rechazado) rechazadas++;
+  }
 
   int get recepcionadas => guias.length;
   int get porEntregar => recepcionadas - entregadas - rechazadas;
@@ -23,8 +33,16 @@ class RecorridoGuias {
     Iterable<Guia> todas,
     PeriodoResumen periodo, {
     required DateTime ahora,
+    Map<String, String> almaceneros = const {},
   }) {
     final r = RecorridoGuias._();
+    final nombres = <String, String>{};
+    final almacenPorUsuario = <String, String>{};
+    almaceneros.forEach((usuario, almacen) {
+      final clave = usuario.trim().toLowerCase();
+      nombres[clave] = usuario.trim();
+      if (almacen.trim().isNotEmpty) almacenPorUsuario[clave] = almacen.trim();
+    });
     String numero(Guia g) =>
         g.numeroGuia.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
@@ -79,13 +97,24 @@ class RecorridoGuias {
       }
       final almacen = g.recepcionada ? g.recepcionPor : almacenDe[g.clave];
       if (almacen == null) return;
-      final nombre = almacen.trim().isEmpty ? 'Sin almacén' : almacen.trim();
+      final anotado = almacen.trim().isEmpty ? 'Sin usuario' : almacen.trim();
+      // Como está en la lista de usuarios.
+      final usuario = nombres[anotado.toLowerCase()] ?? anotado;
+      final nombre =
+          almacenPorUsuario[usuario.toLowerCase()] ?? sedeDe(usuario);
       final fila = almacenes.putIfAbsent(
         nombre.toLowerCase(),
         () => FilaAlmacen(nombre),
-      )..guias.add(g);
-      if (g.estado.esFinal) fila.entregadas++;
-      if (g.estado == EstadoGuia.rechazado) fila.rechazadas++;
+      ).._sumar(g);
+      final suyo = fila.usuarios.firstWhere(
+        (u) => u.nombre.toLowerCase() == usuario.toLowerCase(),
+        orElse: () {
+          final nuevo = FilaAlmacen(usuario);
+          fila.usuarios.add(nuevo);
+          return nuevo;
+        },
+      );
+      suyo._sumar(g);
     }
 
     for (final g in registradas.values.expand((l) => l)) {
@@ -113,6 +142,13 @@ class RecorridoGuias {
             ? porFaltar
             : b.recepcionadas.compareTo(a.recepcionadas);
       });
+    for (final a in r.almacenes) {
+      a.usuarios.sort((x, y) => y.recepcionadas.compareTo(x.recepcionadas));
+    }
+    r.sinRecepcion = {
+      for (final a in almacenPorUsuario.values)
+        if (!almacenes.containsKey(a.toLowerCase())) a,
+    }.toList()..sort();
     return r;
   }
 
@@ -130,6 +166,9 @@ class RecorridoGuias {
 
   /// Del que más tiene por entregar al que menos.
   List<FilaAlmacen> almacenes = [];
+
+  /// Los almacenes que no recepcionaron nada.
+  List<String> sinRecepcion = [];
 
   String parte(List<Guia> lista) => guias.isEmpty
       ? ''
@@ -152,9 +191,10 @@ class _Flujo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = recorrido;
-    final almacenes = {
-      for (final g in r.recepcionadas) g.recepcionPor.trim().toLowerCase(),
-    }.length;
+    final enAlmacen = r.recepcionadas.toSet();
+    final almacenes = r.almacenes
+        .where((a) => a.guias.any(enAlmacen.contains))
+        .length;
     final pasos = [
       (
         'Salieron',
@@ -463,15 +503,18 @@ class _Rechazadas extends StatelessWidget {
   }
 }
 
-/// Lo que recepcionó cada almacén y cuánto de eso ya se entregó.
+/// Lo que recepcionó cada almacén, con sus usuarios debajo, y cuánto de eso
+/// ya se entregó.
 class _PorAlmacen extends StatelessWidget {
   const _PorAlmacen({
     required this.almacenes,
+    required this.sinRecepcion,
     required this.enTabla,
     required this.onVer,
   });
 
   final List<FilaAlmacen> almacenes;
+  final List<String> sinRecepcion;
 
   /// En columnas (computadora); si no, cada uno con su barra debajo.
   final bool enTabla;
@@ -488,7 +531,7 @@ class _PorAlmacen extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Tarjeta(
       titulo: 'Por almacén',
-      subtitulo: 'Lo que recepcionó cada uno y lo que falta entregar',
+      subtitulo: 'Lo que recepcionó cada almacén y cada usuario',
       child: almacenes.isEmpty
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -498,8 +541,12 @@ class _PorAlmacen extends StatelessWidget {
               ),
             )
           : !enTabla
-          ? Column(children: [for (final a in almacenes) _enCelular(a)])
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final a in almacenes) _enCelular(a), ?_faltan()],
+            )
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _fila(
                   const Text('Almacén', style: _suave),
@@ -508,7 +555,7 @@ class _PorAlmacen extends StatelessWidget {
                   const SizedBox(),
                   const Text('Por entregar', style: _suave),
                 ),
-                for (final a in almacenes)
+                for (final a in almacenes) ...[
                   _Tocable(
                     onTap: () => onVer(a.nombre, a.guias),
                     child: _fila(
@@ -519,10 +566,46 @@ class _PorAlmacen extends StatelessWidget {
                       Text('${a.porEntregar}', style: _numero),
                     ),
                   ),
+                  for (final u in a.usuarios)
+                    _Tocable(
+                      onTap: () => onVer(u.nombre, u.guias),
+                      child: _fila(
+                        Padding(
+                          padding: const EdgeInsets.only(left: 18),
+                          child: _nombreUsuario(u),
+                        ),
+                        Text('${u.recepcionadas}', style: _deUsuario),
+                        Text('${u.entregadas}', style: _deUsuario),
+                        const SizedBox(),
+                        Text('${u.porEntregar}', style: _deUsuario),
+                      ),
+                    ),
+                ],
+                ?_faltan(),
               ],
             ),
     );
   }
+
+  static const _deUsuario = TextStyle(fontSize: 14, color: Ipesa.texto);
+
+  Widget _nombreUsuario(FilaAlmacen u) => Text(
+    u.nombre,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: _deUsuario,
+  );
+
+  /// Los que no recepcionaron nada, para saber a quién pedírselo.
+  Widget? _faltan() => sinRecepcion.isEmpty
+      ? null
+      : Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            'Sin recepciones: ${sinRecepcion.join(', ')}',
+            style: _suave,
+          ),
+        );
 
   Widget _nombre(FilaAlmacen a) => Text(
     a.nombre,
@@ -570,10 +653,52 @@ class _PorAlmacen extends StatelessWidget {
     ),
   );
 
-  Widget _enCelular(FilaAlmacen a) => _Tocable(
+  Widget _enCelular(FilaAlmacen a) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _resumen(a),
+        const SizedBox(height: 4),
+        for (final u in a.usuarios)
+          _Tocable(
+            onTap: () => onVer(u.nombre, u.guias),
+            child: Container(
+              margin: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsets.fromLTRB(12, 6, 0, 6),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: Ipesa.borde, width: 2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _nombreUsuario(u)),
+                      const SizedBox(width: 12),
+                      Text(
+                        _plural(u.recepcionadas, 'recepcionada'),
+                        style: _deUsuario,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${_plural(u.entregadas, 'entregada')} · '
+                    '${u.porEntregar} por entregar',
+                    style: _suave,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _resumen(FilaAlmacen a) => _Tocable(
     onTap: () => onVer(a.nombre, a.guias),
     child: Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

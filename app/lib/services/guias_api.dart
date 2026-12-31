@@ -500,6 +500,16 @@ class GuiasApi {
     return _despachosValidos(jsonDecode(res.body) as List<dynamic>);
   }
 
+  /// De qué almacén es cada usuario almacenero (administrador).
+  Future<Map<String, String>> listarAlmaceneros() async {
+    final res = await _client.get(Uri.parse('$apiBaseUrl/almaceneros'));
+    if (res.statusCode != 200) _lanzarError(res);
+    return {
+      for (final e in jsonDecode(res.body) as List<dynamic>)
+        '${e['nombre']}': '${e['almacen']}',
+    };
+  }
+
   List<Despacho> _despachosValidos(List<dynamic> lista) {
     final despachos = <Despacho>[];
     for (final e in lista) {

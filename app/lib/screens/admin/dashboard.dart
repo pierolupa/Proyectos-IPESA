@@ -555,12 +555,17 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
   String? _errorTraslados;
   Timer? _reloj;
 
+  /// De qué almacén es cada usuario (para "Por almacén"). Mientras no se
+  /// lea, sale del nombre del usuario.
+  Map<String, String> _almaceneros = const {};
+
   bool get _usaTraslados => _vista == 0 || _vista == 3;
 
   @override
   void initState() {
     super.initState();
     _cargarTraslados();
+    _cargarAlmaceneros();
     _reloj = Timer.periodic(const Duration(minutes: 1), (_) {
       if (_usaTraslados) _cargarTraslados();
     });
@@ -570,6 +575,15 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
   void dispose() {
     _reloj?.cancel();
     super.dispose();
+  }
+
+  Future<void> _cargarAlmaceneros() async {
+    try {
+      final lista = await context.read<AppState>().listarAlmaceneros();
+      if (mounted) setState(() => _almaceneros = lista);
+    } catch (e) {
+      debugPrint('Almacenes no disponibles: $e');
+    }
   }
 
   Future<void> _cargarTraslados() async {
@@ -680,12 +694,14 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
       appState.guiasConRecepciones,
       _periodo,
       ahora: DateTime.now(),
+      almaceneros: _almaceneros,
     );
 
     return RefreshIndicator(
       onRefresh: () => Future.wait([
         context.read<AppState>().cargarGuias(),
         _reintentarTraslados(),
+        _cargarAlmaceneros(),
       ]),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -705,6 +721,7 @@ class _PestanaDashboardState extends State<PestanaDashboard> {
           );
           final almacenes = _PorAlmacen(
             almacenes: recorrido.almacenes,
+            sinRecepcion: recorrido.sinRecepcion,
             // En la computadora va en la columna angosta (42%).
             enTabla: c.maxWidth * (ancha ? .42 : 1) >= 640,
             onVer: ver,

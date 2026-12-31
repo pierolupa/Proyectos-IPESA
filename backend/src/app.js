@@ -2162,6 +2162,20 @@ app.get('/traslados', soloAdministradores, async (req, res, next) => {
   }
 });
 
+// De qué almacén es cada usuario almacenero (su Provincia), para "Por almacén"
+// del panel. El sub administrador, solo los de su equipo.
+app.get('/almaceneros', soloAdministradores, async (req, res, next) => {
+  try {
+    const esSub = req.usuario.rol === ROLES.SUB_ADMINISTRADOR;
+    return res.json((await repo.listarUsuarios())
+      .filter((u) => u.almacenero && u.activo && u.nombre.trim()
+        && (!esSub || mismoNombre(u.encargado, req.usuario.nombre)))
+      .map((u) => ({ nombre: u.nombre.trim(), almacen: String(u.provincia ?? '').trim() })));
+  } catch (err) {
+    return next(err);
+  }
+});
+
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Las hojas vigentes de [almacen] ese día, con sus guías; la última primero. */
