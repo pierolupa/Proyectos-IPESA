@@ -486,6 +486,13 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
         ],
       ),
       SizedBox(height: sep),
+      _TablaProveedor(
+        analisis: a,
+        orden: _orden,
+        onOrden: (o) => setState(() => _orden = o),
+        onVer: ver,
+      ),
+      SizedBox(height: sep),
       Align(
         alignment: Alignment.centerLeft,
         child: _Segmentos(
@@ -509,13 +516,6 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
         SizedBox(height: sep),
         reparto,
       ],
-      SizedBox(height: sep),
-      _TablaProveedor(
-        analisis: a,
-        orden: _orden,
-        onOrden: (o) => setState(() => _orden = o),
-        onVer: ver,
-      ),
       SizedBox(height: sep),
       if (ancha)
         IntrinsicHeight(
