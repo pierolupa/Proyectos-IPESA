@@ -126,7 +126,7 @@ describe('orden de la hoja de guías', () => {
     });
     await repo.listarGuias({ fresco: true });
     expect(escrito()).toEqual([
-      { range: 'Guias!T1:AJ1', values: [COLUMNS.slice(19)] },
+      { range: 'Guias!T1:AK1', values: [COLUMNS.slice(19)] },
     ]);
   });
 
@@ -138,7 +138,7 @@ describe('orden de la hoja de guías', () => {
     await repo.listarGuias({ fresco: true });
     expect(escrito()).toEqual([
       {
-        range: 'Guias!V1:AJ1',
+        range: 'Guias!V1:AK1',
         values: [COLUMNS.slice(21)],
       },
     ]);
@@ -164,11 +164,11 @@ describe('orden de la hoja de guías', () => {
     expect(guia.foto_entrega_url).toBe('drive:foto');
     expect(guia.numero_pedido).toBe('P-2');
     const [datos, encabezados] = escrito();
-    expect(datos.range).toBe('Guias!A2:AJ2');
+    expect(datos.range).toBe('Guias!A2:AK2');
     expect(datos.values[0][17]).toBe('drive:foto'); // R
     expect(datos.values[0].slice(19)).toEqual(Array(COLUMNS.length - 19).fill(''));
     expect(encabezados).toEqual({
-      range: 'Guias!T1:AJ1',
+      range: 'Guias!T1:AK1',
       values: [COLUMNS.slice(19)],
     });
   });
@@ -228,19 +228,19 @@ describe('orden de la hoja de guías', () => {
     });
     await repo.listarGuias({ fresco: true });
     expect(mockHojas.batchUpdate.mock.calls[0][0].requestBody.requests).toEqual([
-      { appendDimension: { sheetId: 77, dimension: 'COLUMNS', length: 4 } },
+      { appendDimension: { sheetId: 77, dimension: 'COLUMNS', length: 5 } },
     ]);
-    expect(escrito()).toEqual([{ range: 'Guias!AG1:AJ1', values: [COLUMNS.slice(32)] }]);
+    expect(escrito()).toEqual([{ range: 'Guias!AG1:AK1', values: [COLUMNS.slice(32)] }]);
   });
 
   it('actualizar una guía no toca las celdas de su recepción', async () => {
     await repo.actualizarGuia(5, { numero_guia: 'T1', recepcion_fecha: '', recepcion_por: '' });
     expect(mockValores.update.mock.calls[0][0].range).toBe("'Guias'!A5:AF5");
-    // Con datos después de la AJ, las de recepción van en null (Sheets no las cambia).
-    await repo.actualizarGuias([{ numero_guia: 'T1', _row: 6, _fila: [...Array(36).fill(''), 'propio'] }]);
+    // Con datos después de la AK, las de recepción van en null (Sheets no las cambia).
+    await repo.actualizarGuias([{ numero_guia: 'T1', _row: 6, _fila: [...Array(37).fill(''), 'propio'] }]);
     const [{ range, values: [fila] }] = escrito();
-    expect(range).toBe('Guias!A6:AK6');
-    expect(fila.slice(32)).toEqual([null, null, null, '', 'propio']);
+    expect(range).toBe('Guias!A6:AL6');
+    expect(fila.slice(32)).toEqual([null, null, null, '', '', 'propio']);
   });
 
   it('el transporte de carga se escribe, y se borra si la guía deja de ser un despacho', async () => {

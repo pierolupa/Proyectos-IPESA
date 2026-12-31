@@ -1038,6 +1038,7 @@ class GuiasApi {
     LecturaComprobante? comprobante,
     DocClienteEntrega? docCliente,
     String observacion = '',
+    String agenciaPaga = '',
   }) => enviarEstado(
     numeroGuia,
     cuerpoEstado(
@@ -1050,6 +1051,7 @@ class GuiasApi {
       comprobante: comprobante,
       docCliente: docCliente,
       observacion: observacion,
+      agenciaPaga: agenciaPaga,
     ),
   );
 
@@ -1065,6 +1067,7 @@ class GuiasApi {
     LecturaComprobante? comprobante,
     DocClienteEntrega? docCliente,
     String observacion = '',
+    String agenciaPaga = '',
   }) {
     final fotoDoc = docCliente?.foto;
     return {
@@ -1082,6 +1085,7 @@ class GuiasApi {
       else if (fotoDoc != null)
         'docCliente': _fotoJson(fotoDoc),
       if (observacion.trim().isNotEmpty) 'observacion': observacion.trim(),
+      if (agenciaPaga.isNotEmpty) 'agenciaPaga': agenciaPaga,
     };
   }
 

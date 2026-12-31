@@ -110,12 +110,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Galería'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.text(
-        'La foto muestra la guía firmada o el comprobante de la agencia',
-      ),
-    );
-    await tester.pumpAndSettle();
     return appState;
   }
 

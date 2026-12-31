@@ -125,7 +125,7 @@ describe('columnas por posición (hoja de guías)', () => {
     // Una nueva se escribe igual; sin recepción, vacías.
     expect(guiaToRow({ numero_guia: 'T2', recepcion_fecha: '2026-12-22T15:07:59.000Z' }).slice(32, 35))
       .toEqual(['22/12/2026', '', '10:07']);
-    expect(guiaToRow({ numero_guia: 'T3' }).slice(32)).toEqual(['', '', '', '']);
+    expect(guiaToRow({ numero_guia: 'T3' }).slice(32)).toEqual(['', '', '', '', '']);
     expect(rowToGuia(base('T4'), 2).recepcion_fecha).toBe('');
   });
 

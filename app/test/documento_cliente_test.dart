@@ -141,12 +141,6 @@ void main() {
       // La foto de la guía firmada.
       await tester.tap(find.text('Galería').first);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.text(
-          'La foto muestra la guía firmada o el comprobante de la agencia',
-        ),
-      );
-      await tester.pumpAndSettle();
     }
 
     bool confirmarHabilitado(WidgetTester tester) =>
@@ -216,6 +210,8 @@ void main() {
       };
       await abrir(tester, _guia());
       expect(find.textContaining('MIGO'), findsNothing);
+      await tester.tap(find.text('IPESA'));
+      await tester.pumpAndSettle();
       expect(confirmarHabilitado(tester), isTrue);
       await tester.tap(find.text('Confirmar'));
       await tester.pumpAndSettle();

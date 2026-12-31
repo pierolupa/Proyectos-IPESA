@@ -14,6 +14,7 @@ import '../../services/guias_api.dart';
 import '../../services/ubicacion.dart';
 import '../../state/app_state.dart';
 import '../../widgets/barra_ipesa.dart';
+import '../../widgets/quien_paga.dart';
 import '../../theme.dart';
 import '../../widgets/aviso_sucursal.dart';
 import '../../widgets/celebracion_jornada.dart';
@@ -169,8 +170,6 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
     );
   }
 
-  /// Confirmó que la foto muestra la guía firmada o el comprobante.
-  bool _fotoConfirmada = false;
   bool _dentroDeGeocerca = false;
   bool _verificandoPerimetro = false;
   String? _resultadoPerimetro;
@@ -197,6 +196,16 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
 
   bool get _documentoListo =>
       !_pideDocumento || _docPorCorreo || _docBytes != null;
+
+  /// Quién paga la agencia: 'IPESA' o 'Cliente' (vacío hasta que responde).
+  String _agenciaPaga = '';
+
+  /// Ya leída la foto, es una entrega en agencia: porque la guía es de ese
+  /// tipo o porque la IA vio el comprobante.
+  bool get _preguntaQuienPaga =>
+      _verificacion == _Verificacion.coincide &&
+      (widget.guia.tipoEntrega == TipoEntrega.agencia ||
+          _lectura?.comprobante != null);
 
   /// Observación de la entrega: opcional, solo si hubo algo que anotar.
   /// Vacía, la entrega se confirma igual.
@@ -300,9 +309,9 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
       return _fotoSimulada;
     }
     return _fotoSimulada &&
-        _fotoConfirmada &&
         _documentoListo &&
-        _verificacion == _Verificacion.coincide;
+        _verificacion == _Verificacion.coincide &&
+        (!_preguntaQuienPaga || _agenciaPaga.isNotEmpty);
   }
 
   /// Foto del documento del cliente: se guarda tal cual, sin IA.
@@ -520,6 +529,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
           comprobante: comprobante,
           docCliente: docCliente,
           observacion: _observacion.text,
+          agenciaPaga: _preguntaQuienPaga ? _agenciaPaga : '',
         );
         if (_lectura?.comprobante case final c?) {
           mensaje = 'Entrega en agencia registrada · ${c.resumen}';
@@ -802,15 +812,14 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
                 ),
                 const SizedBox(height: 12),
                 _avisoVerificacion(),
-                const SizedBox(height: 4),
-                if (g.tipoEntrega != TipoEntrega.entreSucursales)
-                  CheckboxListTile(
-                    value: _fotoConfirmada,
-                    onChanged: (v) =>
-                        setState(() => _fotoConfirmada = v ?? false),
-                    title: const Text(
-                      'La foto muestra la guía firmada o el comprobante de la '
-                      'agencia',
+                if (_preguntaQuienPaga)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: QuienPaga(
+                      elegido: _agenciaPaga,
+                      onElegir: _enviando
+                          ? null
+                          : (q) => setState(() => _agenciaPaga = q),
                     ),
                   ),
               ],

@@ -206,9 +206,14 @@ class _AdminGuiaEditScreenState extends State<AdminGuiaEditScreen> {
             '${guia.numeroEntrega.isNotEmpty ? '\nN° de entrega: ${guia.numeroEntrega}' : ''}',
             style: TextStyle(color: Colors.grey[700]),
           ),
-          if (guia.tieneComprobanteAgencia) ...[
+          if (guia.tieneComprobanteAgencia || guia.agenciaPaga.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('Comprobante de agencia', style: Ipesa.titulo(15)),
+            Text(
+              guia.tieneComprobanteAgencia
+                  ? 'Comprobante de agencia'
+                  : 'Entrega en agencia',
+              style: Ipesa.titulo(15),
+            ),
             const SizedBox(height: 4),
             Text(
               [
@@ -219,6 +224,7 @@ class _AdminGuiaEditScreenState extends State<AdminGuiaEditScreen> {
                 if (guia.agenciaRuc.isNotEmpty) 'RUC: ${guia.agenciaRuc}',
                 if (guia.agenciaMonto case final m?)
                   'Monto pagado: S/ ${m.toStringAsFixed(2)}',
+                if (guia.agenciaPaga.isNotEmpty) 'Paga: ${guia.agenciaPaga}',
               ].join('\n'),
               style: TextStyle(color: Colors.grey[700]),
             ),

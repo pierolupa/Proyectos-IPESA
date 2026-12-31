@@ -112,6 +112,10 @@ esté marcada como agencia. Se leen al registrar
 la guía (de la foto de registro) y al entregarla (de la foto de entrega; si
 la IA tarda más de 6 s o falla, la entrega se guarda igual sin esos datos).
 
+`agencia_paga` (AK): quién paga el envío por agencia, `IPESA` o `Cliente`. La app lo
+pregunta al entregar cuando la guía es de agencia o la IA ve su comprobante. El
+servidor agrega el encabezado solo.
+
 `eliminacion` queda en `pendiente` cuando el transportista pide borrar una
 tarea en ruta (con su `motivo_eliminacion`); si el administrador lo aprueba,
 la fila se borra de la hoja, y si no, queda en `rechazada`.

@@ -65,6 +65,9 @@ class Guia {
   /// comprobante está en varias guías, su monto se cuenta una vez.
   final String agenciaComprobante;
 
+  /// Quién paga la agencia: 'IPESA' o 'Cliente' (vacío si no se preguntó).
+  final String agenciaPaga;
+
   /// Cuándo el transportista dejó la guía en custodia: se quedó con la
   /// mercadería y la entrega directo al día siguiente (null si no).
   final DateTime? custodiaDesde;
@@ -116,6 +119,7 @@ class Guia {
     this.agenciaRuc = '',
     this.agenciaMonto,
     this.agenciaComprobante = '',
+    this.agenciaPaga = '',
     this.custodiaDesde,
     this.docCliente = '',
     this.observacionEntrega = '',
@@ -263,6 +267,7 @@ class Guia {
       agenciaRuc: '${json['agencia_ruc'] ?? ''}'.trim(),
       agenciaMonto: _coordenada(json['agencia_monto']),
       agenciaComprobante: '${json['agencia_comprobante'] ?? ''}'.trim(),
+      agenciaPaga: '${json['agencia_paga'] ?? ''}'.trim(),
       custodiaDesde: DateTime.tryParse('${json['custodia_desde'] ?? ''}'),
       docCliente: '${json['doc_cliente'] ?? ''}'.trim(),
       observacionEntrega: '${json['observacion_entrega'] ?? ''}'.trim(),
@@ -293,6 +298,7 @@ class Guia {
     String? numeroPedido,
     String? numeroEntrega,
     String? observacionEntrega,
+    String? agenciaPaga,
   }) {
     return Guia(
       numeroGuia: numeroGuia ?? this.numeroGuia,
@@ -324,6 +330,7 @@ class Guia {
       agenciaRuc: agenciaRuc,
       agenciaMonto: agenciaMonto,
       agenciaComprobante: agenciaComprobante,
+      agenciaPaga: agenciaPaga ?? this.agenciaPaga,
       custodiaDesde: custodiaDesde,
       docCliente: docCliente,
       observacionEntrega: observacionEntrega ?? this.observacionEntrega,

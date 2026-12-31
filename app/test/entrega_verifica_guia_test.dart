@@ -110,12 +110,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Galería'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.text(
-        'La foto muestra la guía firmada o el comprobante de la agencia',
-      ),
-    );
-    await tester.pumpAndSettle();
   }
 
   bool confirmarHabilitado(WidgetTester tester) => tester
@@ -143,12 +137,6 @@ void main() {
     // La misma foto, ya verificada para T501: sin avisos.
     expect(find.textContaining('Esta foto es de la guía'), findsNothing);
     expect(find.textContaining('verificada'), findsNothing);
-    await tester.tap(
-      find.text(
-        'La foto muestra la guía firmada o el comprobante de la agencia',
-      ),
-    );
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(entregas.single.$1, 'T501');
@@ -170,9 +158,16 @@ void main() {
     // Coincide: no sale ningún aviso, sigue su camino.
     expect(find.textContaining('verificada'), findsNothing);
     expect(find.textContaining('Esta foto es de la guía'), findsNothing);
+    // Ya no pide marcar que está firmada; en agencia, solo quién la paga.
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Observación (opcional)'), findsOneWidget);
+    expect(confirmarHabilitado(tester), isFalse);
+    await tester.tap(find.text('Cliente'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     final (numero, cuerpo) = entregas.single;
+    expect(cuerpo['agenciaPaga'], 'Cliente');
     expect(numero, 'T500');
     expect(cuerpo['estado'], 'finalizado');
     // Ya leído: el servidor no lo vuelve a pedir a la IA.
@@ -197,6 +192,8 @@ void main() {
     await tester.tap(find.text('Volver a leer'));
     await tester.pumpAndSettle();
     expect(confirmarHabilitado(tester), isTrue);
+    // A un cliente no se le pregunta quién paga.
+    expect(find.text('¿Quién paga la agencia?'), findsNothing);
   });
 
   testWidgets('Sin número legible tampoco se puede entregar', (tester) async {

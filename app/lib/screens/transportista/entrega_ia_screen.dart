@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../../widgets/barra_ipesa.dart';
 import '../../theme.dart';
 import '../../widgets/gps_transportista.dart';
+import '../../widgets/quien_paga.dart';
 import '../../widgets/revisar_fotos.dart';
 import 'camara_guias_screen.dart';
 import 'entrega_flow_screen.dart';
@@ -84,6 +85,9 @@ class _Foto {
   /// El comprobante de agencia pegado en la guía (null si no hay).
   ComprobanteAgencia? comprobante;
   Guia? guia;
+
+  /// Quién paga la agencia (vacío hasta que responde).
+  String agenciaPaga = '';
   String? aviso;
   bool enviando = false;
   String? error;
@@ -285,6 +289,24 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
       ? EstadoGuia.finalizado
       : EstadoGuia.entregado;
 
+  /// Es de agencia y aún no dice quién la paga.
+  static bool _faltaQuienPaga(_Foto f) =>
+      f.estado == _Estado.encontrada &&
+      _estadoFinal(f) == EstadoGuia.finalizado &&
+      f.agenciaPaga.isEmpty;
+
+  /// Un mismo comprobante puede cubrir varias guías: lo paga el mismo.
+  void _elegirQuienPaga(_Foto f, String quien) => setState(() {
+    f.agenciaPaga = quien;
+    final numero = f.comprobante?.numero ?? '';
+    if (numero.isEmpty) return;
+    for (final otra in _fotos) {
+      if (otra.comprobante?.numero == numero && otra.agenciaPaga.isEmpty) {
+        otra.agenciaPaga = quien;
+      }
+    }
+  });
+
   /// El cliente pide su documento (MIGO, H.E.S): esa guía no se entrega
   /// con las demás, sino aparte, con la foto del documento.
   static DocumentoCliente? _documento(_Foto f) =>
@@ -323,7 +345,8 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
             _documento(f) == null)
           f,
     ];
-    if (listas.isEmpty || !gpsActivo || lat == null || lng == null) return;
+    if (listas.isEmpty || listas.any(_faltaQuienPaga)) return;
+    if (!gpsActivo || lat == null || lng == null) return;
     final latitud = lat!;
     final longitud = lng!;
     setState(() {
@@ -349,6 +372,9 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
             fechaCreacion: g.fechaCreacion,
             // Ya se leyó con el número: el backend no lo vuelve a leer.
             comprobante: (f.comprobante,),
+            agenciaPaga: _estadoFinal(f) == EstadoGuia.finalizado
+                ? f.agenciaPaga
+                : '',
           );
           ok++;
           if (mounted) setState(() => _fotos.remove(f));
@@ -423,6 +449,7 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
         !_entregando &&
         _fotos.length < maxGuiasPorCarga;
     final n = encontradas.where((f) => _documento(f) == null).length;
+    final sinPagador = encontradas.where(_faltaQuienPaga).length;
 
     return Scaffold(
       appBar: BarraIpesa(title: const Text('Entrega inteligente')),
@@ -455,12 +482,31 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
                             style: const TextStyle(color: Ipesa.textoSuave),
                           ),
                         ),
+                      if (sinPagador > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            sinPagador == 1
+                                ? 'Falta decir quién paga la agencia en 1 guía'
+                                : 'Falta decir quién paga la agencia en '
+                                      '$sinPagador guías',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Ipesa.atencion,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(50),
                           backgroundColor: Ipesa.verde,
                         ),
-                        onPressed: n > 0 && gpsActivo && !_entregando
+                        onPressed:
+                            n > 0 &&
+                                sinPagador == 0 &&
+                                gpsActivo &&
+                                !_entregando
                             ? _entregar
                             : null,
                         icon: _entregando
@@ -608,60 +654,79 @@ class _EntregaIAScreenState extends State<EntregaIAScreen>
           borderRadius: BorderRadius.circular(Ipesa.radio),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: Image.memory(f.bytes, fit: BoxFit.cover, cacheWidth: 160),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(titulo, style: Ipesa.titulo(14.5)),
-                  Text(
-                    detalle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: color),
+            Row(
+              children: [
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: Image.memory(
+                    f.bytes,
+                    fit: BoxFit.cover,
+                    cacheWidth: 160,
                   ),
-                  if (f.comprobante case final c?
-                      when f.estado == _Estado.encontrada)
-                    Text(
-                      'Comprobante: ${c.resumen}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Ipesa.etiqueta,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(titulo, style: Ipesa.titulo(14.5)),
+                      Text(
+                        detalle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: color),
                       ),
+                      if (f.comprobante case final c?
+                          when f.estado == _Estado.encontrada)
+                        Text(
+                          'Comprobante: ${c.resumen}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Ipesa.etiqueta,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (f.estado == _Estado.encontrada &&
+                    _documento(f) != null &&
+                    !_entregando)
+                  TextButton(
+                    onPressed: () => _entregarAparte(f),
+                    child: const Text('Entregar'),
+                  ),
+                if (f.enviando)
+                  const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                ],
-              ),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Quitar foto',
+                    onPressed: _entregando ? null : () => _quitar(f),
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
             ),
             if (f.estado == _Estado.encontrada &&
-                _documento(f) != null &&
-                !_entregando)
-              TextButton(
-                onPressed: () => _entregarAparte(f),
-                child: const Text('Entregar'),
-              ),
-            if (f.enviando)
-              const Padding(
-                padding: EdgeInsets.all(14),
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                _estadoFinal(f) == EstadoGuia.finalizado)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: QuienPaga(
+                  compacto: true,
+                  elegido: f.agenciaPaga,
+                  onElegir: _entregando ? null : (q) => _elegirQuienPaga(f, q),
                 ),
-              )
-            else
-              IconButton(
-                tooltip: 'Quitar foto',
-                onPressed: _entregando ? null : () => _quitar(f),
-                icon: const Icon(Icons.close),
               ),
           ],
         ),

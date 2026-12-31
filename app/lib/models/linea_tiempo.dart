@@ -321,6 +321,8 @@ Iterable<(DateTime, PasoGuia)> _pasosDeTarea(
           resumen: enAgencia(g) ? g.agenciaRazonSocial : lugarEntrega(g),
           datos: [
             ('Entregada en', lugarEntrega(g)),
+            if (enAgencia(g) && g.agenciaPaga.isNotEmpty)
+              ('Paga la agencia', g.agenciaPaga),
             ('Transportista', g.transportista),
             if (foto == null) ('Foto', 'Esta entrega no tiene foto guardada'),
           ],

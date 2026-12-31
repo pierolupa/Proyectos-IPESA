@@ -425,6 +425,42 @@ describe('PATCH /guias/:numeroGuia/estado', () => {
     expect(res.body.geo_lat).toBe(-12.05);
   });
 
+  it('en agencia guarda quién la paga; a un cliente, no', async () => {
+    const entregar = async (cambios, body) => {
+      repo.buscarPorNumero.mockResolvedValue(guia(cambios));
+      return request(app)
+        .patch('/guias/IPE-2026-000123/estado')
+        .send({ geo: { lat: -12.1, lng: -77.02 }, foto: FOTO_PRUEBA, comprobante: null, ...body });
+    };
+    const agencia = await entregar(
+      { tipo_entrega: 'agencia' },
+      { estado: ESTADOS.FINALIZADO, agenciaPaga: 'Cliente' },
+    );
+    expect(agencia.status).toBe(200);
+    expect(agencia.body.agencia_paga).toBe('Cliente');
+
+    // Recién se sabe que es agencia por el comprobante de la foto.
+    const porFoto = await entregar(
+      { tipo_entrega: 'cliente_final' },
+      { estado: ESTADOS.ENTREGADO, agenciaPaga: 'IPESA', comprobante: { razonSocial: 'AGENCIA DEMO', ruc: '20601857457', monto: 13 } },
+    );
+    expect(porFoto.body).toMatchObject({ estado: ESTADOS.FINALIZADO, agencia_paga: 'IPESA' });
+
+    const cliente = await entregar(
+      { tipo_entrega: 'cliente_final' },
+      { estado: ESTADOS.ENTREGADO, agenciaPaga: 'IPESA' },
+    );
+    expect(cliente.status).toBe(200);
+    expect(cliente.body.agencia_paga).toBeUndefined();
+
+    const otro = await entregar({ tipo_entrega: 'agencia' }, { estado: ESTADOS.FINALIZADO, agenciaPaga: 'Otro' });
+    expect(otro.status).toBe(400);
+
+    // Una app sin actualizar no lo manda: se entrega igual.
+    const antigua = await entregar({ tipo_entrega: 'agencia' }, { estado: ESTADOS.FINALIZADO });
+    expect(antigua.status).toBe(200);
+  });
+
   it('guarda la observación de la entrega si la hay (opcional)', async () => {
     repo.buscarPorNumero.mockResolvedValue(guia());
     const conObs = await request(app)

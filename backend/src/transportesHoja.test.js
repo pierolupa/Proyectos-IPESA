@@ -43,7 +43,7 @@ describe('pestaña Transportes', () => {
   it('queda creada, para llenarla a mano, al agregar la columna a la hoja de guías', async () => {
     mockValores.batchUpdate.mockReset().mockResolvedValue({});
     const { COLUMNS } = require('./columns');
-    mockValores.get.mockResolvedValue({ data: { values: [COLUMNS.slice(0, -1)] } });
+    mockValores.get.mockResolvedValue({ data: { values: [COLUMNS.slice(0, COLUMNS.indexOf('transporte_carga'))] } });
     await repo.listarGuias({ fresco: true });
     const creadas = () => mockHojas.batchUpdate.mock.calls
       .flatMap((c) => c[0].requestBody.requests).filter((r) => r.addSheet);

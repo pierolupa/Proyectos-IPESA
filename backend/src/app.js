@@ -6,6 +6,7 @@ const {
   ESTADOS_CERRADOS,
   ELIMINACION,
   TIPOS_ENTREGA,
+  PAGADORES_AGENCIA,
   ROLES,
   TRANSBORDO,
 } = require('./columns');
@@ -1477,6 +1478,11 @@ app.patch('/guias/:numeroGuia/estado', async (req, res, next) => {
     if (observacion.length > 300) {
       return res.status(400).json({ error: 'La observación es muy larga (máx. 300 caracteres).' });
     }
+    // Quién paga la agencia. Es opcional: una app sin actualizar no lo manda.
+    const { agenciaPaga } = req.body || {};
+    if (agenciaPaga && !PAGADORES_AGENCIA.includes(agenciaPaga)) {
+      return res.status(400).json({ error: 'Indica si la agencia la paga IPESA o el cliente.' });
+    }
     // Solo un administrador corrige desde el panel (sin GPS ni fotos).
     const porAdmin = Boolean(req.body?.porAdmin)
       && [ROLES.ADMINISTRADOR, ROLES.SUB_ADMINISTRADOR].includes(req.usuario?.rol);
@@ -1615,6 +1621,9 @@ app.patch('/guias/:numeroGuia/estado', async (req, res, next) => {
       guia.corregido_por_admin = true;
     } else if (cierra) {
       if (observacion) guia.observacion_entrega = observacion;
+      if (guia.tipo_entrega === TIPOS_ENTREGA.AGENCIA && agenciaPaga) {
+        guia.agencia_paga = agenciaPaga;
+      }
       guia.cierre_lat = geo.lat;
       guia.cierre_lng = geo.lng;
       guia.fecha_cierre = guia.fecha_actualizacion;
@@ -2403,6 +2412,7 @@ app.patch('/guias/:numeroGuia/tipo', async (req, res, next) => {
       guia.agencia_ruc = '';
       guia.agencia_monto = '';
       guia.agencia_comprobante = '';
+      guia.agencia_paga = '';
       if (guia.estado === ESTADOS.FINALIZADO && !transporteCarga.despachada(guia)) {
         guia.estado = ESTADOS.ENTREGADO;
       }

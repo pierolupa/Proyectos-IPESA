@@ -1171,6 +1171,7 @@ class AppState extends ChangeNotifier {
     LecturaComprobante? comprobante,
     DocClienteEntrega? docCliente,
     String observacion = '',
+    String agenciaPaga = '',
   }) async {
     final (actualizada, avisoFoto) = await _api.actualizarEstado(
       numeroGuia,
@@ -1183,6 +1184,7 @@ class AppState extends ChangeNotifier {
       comprobante: comprobante,
       docCliente: docCliente,
       observacion: observacion,
+      agenciaPaga: agenciaPaga,
     );
     final index = _indiceDeRegistro(numeroGuia, fechaCreacion);
     if (index != -1) {
@@ -1262,6 +1264,7 @@ class AppState extends ChangeNotifier {
     LecturaComprobante? comprobante,
     DocClienteEntrega? docCliente,
     String observacion = '',
+    String agenciaPaga = '',
   }) {
     final comp = comprobante?.$1;
     final local = guia.copyWith(
@@ -1271,6 +1274,7 @@ class AppState extends ChangeNotifier {
       observacionEntrega: observacion.trim().isEmpty
           ? null
           : observacion.trim(),
+      agenciaPaga: agenciaPaga.isEmpty ? null : agenciaPaga,
     );
     _entregasEnviando[guia.clave] = local;
     _pendientes[guia.clave] = (
@@ -1284,6 +1288,7 @@ class AppState extends ChangeNotifier {
         comprobante: comprobante,
         docCliente: docCliente,
         observacion: observacion,
+        agenciaPaga: agenciaPaga,
       ),
     );
     final i = _guias.indexWhere((g) => g.clave == guia.clave);

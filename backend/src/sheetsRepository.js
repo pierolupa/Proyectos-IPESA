@@ -75,7 +75,7 @@ function requireSheetId() {
  * A..S son las columnas de siempre y se leen por posición, se llame como se
  * llame su encabezado ("Nro Pedido", "Foto"...): esos encabezados nunca se
  * tocan. Las que se agregaron después van a continuación de la S (T..AJ), y
- * el servidor solo escribe esos encabezados. Lo que haya después de la AJ
+ * el servidor solo escribe esos encabezados. Lo que haya después de la AK
  * se reescribe tal cual estaba.
  */
 const ULTIMA_COLUMNA = 'ZZ';
@@ -277,6 +277,7 @@ function esDeSuColumna(fila, i) {
     case 'recepcion_por':
     case 'recepcion_hora':
     case 'transporte_carga':
+    case 'agencia_paga':
       return false;
     default:
       return true;

@@ -1,7 +1,7 @@
 /**
  * Estructura de la hoja "Guias" en Google Sheets (ver ARCHITECTURE.md,
  * sección 3). Fila 1 = encabezados; los datos empiezan en la fila 2.
- * El orden de este arreglo es el orden real de las columnas A..AJ.
+ * El orden de este arreglo es el orden real de las columnas A..AK.
  * geo_lat/geo_lng = ubicación del último evento mientras está abierta (al
  * registrarla, dónde se recogió); al entregarla no se toca, así el mapa
  * del admin muestra dónde se recogió. cierre_* = dónde y cuándo el
@@ -45,6 +45,8 @@
  * transporte_carga = el almacén la despachó con un transporte de carga: su
  * nombre. La guía queda "finalizado", pero no se entregó a un cliente (ver
  * transporteCarga.js).
+ * agencia_paga = quién paga el envío por agencia, según lo que respondió el
+ * transportista al entregar: 'IPESA' o 'Cliente' (vacía si no se preguntó).
  */
 const COLUMNS = [
   'numero_guia',
@@ -83,7 +85,11 @@ const COLUMNS = [
   'recepcion_por',
   'recepcion_hora',
   'transporte_carga',
+  'agencia_paga',
 ];
+
+/** Quién paga el envío por agencia (columna agencia_paga). */
+const PAGADORES_AGENCIA = Object.freeze(['IPESA', 'Cliente']);
 
 // Solo las escribe la recepción (repo.anotarRecepcion): las demás rutas no
 // las tocan, para no borrar una recepción que se anotó mientras tanto.
@@ -191,6 +197,7 @@ const ROL_ALMACENERO = 'almacenero';
 
 module.exports = {
   COLUMNS,
+  PAGADORES_AGENCIA,
   COLUMNS_RECEPCION,
   letraColumna,
   SHEET_NAME,
