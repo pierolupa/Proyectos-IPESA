@@ -25,7 +25,10 @@ class EnvioProveedor {
       ? 'Sin proveedor'
       : _sinEspacios(_una.transporte);
 
-  String get almacen => _una.almacen.isEmpty ? 'Sin almacén' : _una.almacen;
+  /// La cuenta que lo registró ("Almacen Chiclayo").
+  String get usuario => _sinEspacios(_una.almacenTraslado).isEmpty
+      ? 'Sin usuario'
+      : _sinEspacios(_una.almacenTraslado);
 
   /// Hasta dónde lo lleva el proveedor; si no se anotó, la ciudad de la guía.
   String get destino {
@@ -50,7 +53,7 @@ class EnvioProveedor {
   }
 }
 
-/// La suma de varios envíos: de un proveedor, un almacén o un destino.
+/// La suma de varios envíos: de un proveedor, un usuario o un destino.
 class SumaEnvios {
   SumaEnvios(this.nombre, this.envios);
 
@@ -92,20 +95,20 @@ class SumaEnvios {
 class FiltrosProveedor {
   const FiltrosProveedor({
     this.proveedores = const {},
-    this.almacenes = const {},
+    this.usuarios = const {},
     this.destinos = const {},
   });
 
   final Set<String> proveedores;
-  final Set<String> almacenes;
+  final Set<String> usuarios;
   final Set<String> destinos;
 
   bool get vacios =>
-      proveedores.isEmpty && almacenes.isEmpty && destinos.isEmpty;
+      proveedores.isEmpty && usuarios.isEmpty && destinos.isEmpty;
 
   bool incluye(EnvioProveedor e) =>
       _pasa(proveedores, e.proveedor) &&
-      _pasa(almacenes, e.almacen) &&
+      _pasa(usuarios, e.usuario) &&
       _pasa(destinos, e.destino);
 
   static bool _pasa(Set<String> elegidos, String valor) =>
@@ -114,11 +117,11 @@ class FiltrosProveedor {
 
   FiltrosProveedor copyWith({
     Set<String>? proveedores,
-    Set<String>? almacenes,
+    Set<String>? usuarios,
     Set<String>? destinos,
   }) => FiltrosProveedor(
     proveedores: proveedores ?? this.proveedores,
-    almacenes: almacenes ?? this.almacenes,
+    usuarios: usuarios ?? this.usuarios,
     destinos: destinos ?? this.destinos,
   );
 }
@@ -160,15 +163,15 @@ class AnalisisProveedor {
         [for (final s in _agrupar(delPeriodo, de)) s.nombre]
           ..sort((x, y) => x.toLowerCase().compareTo(y.toLowerCase()));
     a.opcionesProveedor = opciones((e) => e.proveedor);
-    a.opcionesAlmacen = opciones((e) => e.almacen);
+    a.opcionesUsuario = opciones((e) => e.usuario);
     a.opcionesDestino = opciones((e) => e.destino);
 
     final envios = a.total.envios;
     a.proveedores = _agrupar(envios, (e) => e.proveedor);
     _ordenar(a.proveedores, orden);
-    a.almacenes = _agrupar(envios, (e) => e.almacen);
+    a.usuarios = _agrupar(envios, (e) => e.usuario);
     a.destinos = _agrupar(envios, (e) => e.destino);
-    _ordenar(a.almacenes, OrdenProveedor.guias);
+    _ordenar(a.usuarios, OrdenProveedor.guias);
     _ordenar(a.destinos, OrdenProveedor.guias);
     return a;
   }
@@ -181,10 +184,10 @@ class AnalisisProveedor {
   final SumaEnvios anterior;
 
   List<SumaEnvios> proveedores = [];
-  List<SumaEnvios> almacenes = [];
+  List<SumaEnvios> usuarios = [];
   List<SumaEnvios> destinos = [];
   List<String> opcionesProveedor = [];
-  List<String> opcionesAlmacen = [];
+  List<String> opcionesUsuario = [];
   List<String> opcionesDestino = [];
 
   /// "LOG" y "Log" son el mismo: queda el nombre del más reciente.
@@ -230,7 +233,7 @@ Uint8List hojaProveedor(AnalisisProveedor a) {
       'Fecha',
       'Hora',
       'Proveedor',
-      'Almacén',
+      'Usuario',
       'Hoja de despacho',
       'Consolidado',
       'Guía',
@@ -252,7 +255,7 @@ Uint8List hojaProveedor(AnalisisProveedor a) {
           dia.format(g.fecha.toLocal()),
           hora.format(g.fecha.toLocal()),
           e.proveedor,
-          e.almacen,
+          e.usuario,
           g.hojaDespacho,
           g.consolidado,
           g.numeroGuia,
@@ -443,13 +446,13 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
     // Las 6 cifras en una fila en pantallas grandes.
     final columnas = ancho >= 1300 ? 6 : (ancha ? 3 : 2);
     final anchoCifra = (ancho - 48 - sep * (columnas - 1)) / columnas;
-    final almacenes = _BarrasEnvios(
-      titulo: 'Por almacén',
-      subtitulo: 'De dónde salió',
-      filas: a.almacenes,
-      elegidos: a.filtros.almacenes,
+    final usuarios = _BarrasEnvios(
+      titulo: 'Por usuario',
+      subtitulo: 'Quién lo registró',
+      filas: a.usuarios,
+      elegidos: a.filtros.usuarios,
       onElegir: (n) => _filtrar(
-        _filtros.copyWith(almacenes: _alternar(_filtros.almacenes, n)),
+        _filtros.copyWith(usuarios: _alternar(_filtros.usuarios, n)),
       ),
     );
     final destinos = _BarrasEnvios(
@@ -483,14 +486,14 @@ class _VistaAnalisisProveedorState extends State<VistaAnalisisProveedor> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: almacenes),
+              Expanded(child: usuarios),
               SizedBox(width: sep),
               Expanded(child: destinos),
             ],
           ),
         )
       else ...[
-        almacenes,
+        usuarios,
         SizedBox(height: sep),
         destinos,
       ],
@@ -605,11 +608,11 @@ class _FiltrosProveedor extends StatelessWidget {
           (s) => f.copyWith(proveedores: s),
         ),
         filtro(
-          'Almacén',
-          'Almacén de salida',
-          analisis.opcionesAlmacen,
-          f.almacenes,
-          (s) => f.copyWith(almacenes: s),
+          'Usuario',
+          'Usuario que lo registró',
+          analisis.opcionesUsuario,
+          f.usuarios,
+          (s) => f.copyWith(usuarios: s),
         ),
         filtro(
           'Destino',
@@ -844,7 +847,7 @@ String _detalleDe(SumaEnvios f) => [
   if (f.sinFlete > 0) '${f.sinFlete} sin flete',
 ].join(' · ');
 
-/// Almacenes o destinos, con sus guías; tocar uno filtra por él.
+/// Usuarios o destinos, con sus guías; tocar uno filtra por él.
 class _BarrasEnvios extends StatelessWidget {
   const _BarrasEnvios({
     required this.titulo,
@@ -1019,7 +1022,10 @@ class _TarjetaEnvio extends StatelessWidget {
             style: const TextStyle(fontSize: 14, color: Ipesa.texto),
           ),
           const SizedBox(height: 4),
-          Text('${e.proveedor} · ${e.almacen} → ${e.destino}', style: suave),
+          Text(
+            '${e.proveedor} · ${sedeDe(e.usuario)} → ${e.destino}',
+            style: suave,
+          ),
           Text(
             [
               DateFormat('dd/MM/yyyy HH:mm').format(e.fecha.toLocal()),

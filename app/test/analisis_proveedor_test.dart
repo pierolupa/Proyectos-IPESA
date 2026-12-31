@@ -119,10 +119,10 @@ void main() {
     ]);
   });
 
-  test('Filtra por proveedor, almacén y destino', () {
+  test('Filtra por proveedor, usuario y destino', () {
     int guias(FiltrosProveedor f) => _calcular(filtros: f).total.guias;
     expect(guias(const FiltrosProveedor(proveedores: {'cargo demo'})), 3);
-    expect(guias(const FiltrosProveedor(almacenes: {'Piura'})), 1);
+    expect(guias(const FiltrosProveedor(usuarios: {'Almacen Piura'})), 1);
     expect(guias(const FiltrosProveedor(destinos: {'Lima'})), 1);
     // Las opciones no dependen del filtro.
     expect(
@@ -200,6 +200,8 @@ void main() {
       expect(find.text('Todos los proveedores'), findsOneWidget);
       expect(find.text('1 envío sin flete'), findsOneWidget);
       expect(find.text('Exportar a Excel'), findsOneWidget);
+      expect(find.text('Usuario: '), findsOneWidget);
+      expect(find.text('Almacen Chiclayo'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Cargo Demo'));
       await tester.tap(find.text('Cargo Demo'));
