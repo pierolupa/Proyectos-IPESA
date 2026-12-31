@@ -42,6 +42,22 @@ beforeEach(() => {
 });
 
 describe('despacho con transporte de carga', () => {
+  it('con un transporte que tiene tarifas, no va sin la ruta del flete', async () => {
+    const uno = { transporte: 'Cargo Demo S.A.C.', guias: [datos('T001-1'), datos('T001-2', { flete: { desde: 'Chiclayo', hasta: 'Lima' } })] };
+    repo.listarFletes.mockResolvedValue([{ transporte: 'Otro', origen: 'LIMA', destino: 'ICA' }]);
+    expect((await despachar(uno)).body.resultados.map((r) => r.error)).toEqual([undefined, undefined]);
+    repo.listarFletes.mockResolvedValue([{ transporte: 'CARGO DEMO SAC', origen: 'LIMA', destino: 'ICA' }]);
+    const res = await despachar(uno);
+    expect(res.body.resultados).toEqual([
+      { error: expect.stringContaining('Falta la ruta del flete') }, { numero_guia: 'T001-2' },
+    ]);
+    expect(repo.crearTraslados.mock.calls[1][0]).toHaveLength(1);
+    // Un consolidado va completo o no va.
+    const lote = await despachar({ ...uno, consolidado: { id: 'lote-0001', bultos: 2, peso: 10 } });
+    expect(lote.body.hoja).toBeNull();
+    expect(repo.crearConsolidado).not.toHaveBeenCalled();
+  });
+
   it('individual: quedan en Traslados con sus bultos y su peso, no en la hoja de guías', async () => {
     const res = await despachar({ transporte: 'cargo demo sac', guias: [datos('T001-1'), datos('t001 - 2', { peso: '0,3', volumen: '0,5' })] });
     expect(res.status).toBe(200);

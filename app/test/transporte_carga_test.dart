@@ -197,8 +197,10 @@ Map<String, dynamic> _lectura(
   'error': ?error,
 };
 
-/// Precios de ejemplo: de Chiclayo no llega a Arequipa.
-Map<String, dynamic> _fletes() => {
+/// Precios de ejemplo: de Chiclayo no llega a Arequipa. El almacén está en
+/// [origen], diga lo que diga la guía.
+Map<String, dynamic> _fletes({String origen = 'Chiclayo'}) => {
+  'origen': origen,
   'kg_por_m3': {'terrestre': null, 'aereo': null},
   'rutas': [
     for (final (destino, porKg) in [('LIMA', 2), ('TRUJILLO', 1)])
@@ -503,7 +505,7 @@ void main() {
     );
   });
 
-  testWidgets('flete: sale solo, y si no llega a la ciudad pregunta', (
+  testWidgets('flete: sale solo, y si no llega a la ciudad va por Lima', (
     tester,
   ) async {
     fotos = 3;
@@ -518,24 +520,14 @@ void main() {
     await nuevaHoja(tester);
     await tocar(tester, find.text('Galería · 0/50'));
     expect(find.text('Flete · Chiclayo → Trujillo'), findsOneWidget);
-    expect(find.text('S/ 25.00'), findsNWidgets(2), reason: 'y el total');
+    // Las de Arequipa van a Lima, y de ahí se reembarcan.
+    expect(find.text('Flete · Chiclayo → Lima'), findsNWidgets(2));
     expect(
-      find.text('CARGO DEMO no llega a Arequipa. ¿Hasta dónde lo lleva?'),
+      find.text(
+        'CARGO DEMO no llega a Arequipa: va a Lima y de ahí se reembarca.',
+      ),
       findsNWidgets(2),
     );
-    // Esas esperan; la otra puede ir.
-    expect(find.text('Despachar 1 guía'), findsOneWidget);
-    expect(find.text('Falta elegir hasta dónde van 2 guías.'), findsOneWidget);
-
-    await tocar(tester, find.text('Elige el destino').first);
-    await tester.enterText(find.byType(TextField).last, 'lim');
-    await tester.pump();
-    expect(find.text('Trujillo'), findsNothing);
-    await tocar(tester, find.text('Lima'));
-    await tocar(tester, find.text('Guardar'));
-    // Vale para todas las que van a Arequipa.
-    expect(find.text('Flete · Chiclayo → Lima'), findsNWidgets(2));
-    expect(find.text('Destino final: Arequipa'), findsNWidgets(2));
     expect(find.text('S/ 115.00'), findsOneWidget, reason: 'el total');
 
     // Se ve de dónde sale, y se cambia solo esa a una que no está.
@@ -543,9 +535,14 @@ void main() {
     expect(find.text('Flete de T001-3'), findsOneWidget);
     expect(find.text('30 kg × S/ 2.00'), findsOneWidget);
     await tocar(tester, find.text('Cambiar ruta'));
+    expect(find.text('Sale de Chiclayo'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'tru');
+    await tester.pump();
+    expect(find.text('Lima'), findsNothing);
     await tocar(tester, find.text('No está en la lista'));
     await tester.enterText(find.byType(TextField).last, 'casma');
     await tester.pump();
+    await tocar(tester, find.text('Usar para todas las que van a Arequipa'));
     await tocar(tester, find.text('Guardar'));
     expect(find.text('Flete · Chiclayo → Casma'), findsOneWidget);
     expect(find.text('Flete · Chiclayo → Lima'), findsOneWidget);
@@ -607,7 +604,7 @@ void main() {
     });
   });
 
-  testWidgets('si no se cargan las tarifas, avisa y despacha sin flete', (
+  testWidgets('sin las tarifas no se despacha hasta que carguen', (
     tester,
   ) async {
     fotos = 1;
@@ -618,10 +615,53 @@ void main() {
     await nuevaHoja(tester);
     await tocar(tester, find.text('Galería · 0/50'));
     expect(find.textContaining('No se cargaron las tarifas'), findsOneWidget);
-    expect(find.text('Despachar 1 guía'), findsOneWidget);
+    expect(find.text('Faltan cargar las tarifas'), findsOneWidget);
+    expect(find.text('Despachar 1 guía'), findsNothing);
     servidor.fletes = _fletes();
     await tocar(tester, find.text('Reintentar'));
-    expect(find.text('Elige el destino'), findsOneWidget);
+    expect(find.text('Flete · Chiclayo → Lima'), findsOneWidget);
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+  });
+
+  testWidgets('un transporte sin tarifas se despacha sin flete', (
+    tester,
+  ) async {
+    fotos = 1;
+    servidor.lecturas.add(_lectura('T001-1', bultos: 1, peso: 20));
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.textContaining('Flete'), findsNothing);
+    await tocar(tester, find.text('Despachar 1 guía'));
+    expect(servidor.despachos, hasLength(1));
+  });
+
+  testWidgets('de Lima no se reembarca: pregunta hasta dónde lo lleva', (
+    tester,
+  ) async {
+    fotos = 2;
+    servidor.fletes = _fletes(origen: 'Lima')
+      ..['rutas'] = [
+        for (final r in _fletes()['rutas'] as List)
+          {...r as Map<String, dynamic>, 'origen': 'LIMA'},
+      ];
+    servidor.lecturas.addAll([
+      _lectura('T001-1', bultos: 1, peso: 20, destino: 'Trujillo'),
+      _lectura('T001-2', bultos: 1, peso: 10),
+    ]);
+    await abrir(tester);
+    await abrirTraslado(tester);
+    await nuevaHoja(tester);
+    await tocar(tester, find.text('Galería · 0/50'));
+    expect(find.text('Flete · Lima → Trujillo'), findsOneWidget);
+    expect(
+      find.text('CARGO DEMO no llega a Arequipa. ¿Hasta dónde lo lleva?'),
+      findsOneWidget,
+    );
+    // Esa espera; la otra puede ir.
+    expect(find.text('Despachar 1 guía'), findsOneWidget);
+    expect(find.text('Falta elegir hasta dónde va 1 guía.'), findsOneWidget);
   });
 
   testWidgets('volumen: opcional; si la V no se lee bien, avisa', (

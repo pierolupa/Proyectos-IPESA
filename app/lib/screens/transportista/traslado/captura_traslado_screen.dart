@@ -53,8 +53,8 @@ Future<List<Uint8List>> _deGaleria() async {
 /// si no está segura del peso o los bultos, la persona los escribe mirando
 /// la foto. Individual: cada guía con los suyos, y se despachan las que estén
 /// listas. Consolidado: todas juntas con un solo total. Si el transporte está
-/// en el tarifario sale también el flete, y si no llega a la ciudad de la guía
-/// hay que decir hasta dónde la lleva. Van a la hoja [hoja] (la
+/// en el tarifario sale también el flete (ver [FleteGuia]) y no se despacha sin
+/// saber la ruta. Van a la hoja [hoja] (la
 /// crea el primer envío) y al terminar devuelve cómo quedó. Las fotos no se
 /// guardan.
 class CapturaTrasladoScreen extends StatefulWidget {
@@ -118,7 +118,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
     _cargarTarifario();
   }
 
-  /// Si no se puede, se despacha igual, sin flete.
+  /// Sin ellas no se sabe si lleva flete: hasta que carguen no se despacha.
   Future<void> _cargarTarifario() async {
     try {
       final t = await context.read<AppState>().tarifario(widget.transporte);
@@ -350,7 +350,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
     for (final f in _fotos)
       if (_buena(f) &&
           (widget.consolidado ||
-              (f.falta == null && !_cargandoTarifario && !_faltaRuta(f))))
+              (f.falta == null && _tarifario != null && !_faltaRuta(f))))
         f,
   ];
 
@@ -358,10 +358,8 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
 
   String get _almacen => sedeDe(context.read<AppState>().transportistaActual);
 
-  /// Las que salen de la misma ciudad y van a la misma ciudad.
-  String _claveRuta(FotoTraslado f) =>
-      '${_tarifario?.origenDe(f.lectura.partida, _almacen, f.lectura.destino)}|'
-      '${ciudadDe(f.lectura.destino)}';
+  /// Las que van a la misma ciudad.
+  String _claveRuta(FotoTraslado f) => ciudadDe(f.lectura.destino);
 
   /// null si no hay tarifario de este transporte.
   FleteGuia? _flete(FotoTraslado f) {
@@ -369,7 +367,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
     if (t == null || t.vacio || !_buena(f)) return null;
     return FleteGuia.de(
       t,
-      guias: [(partida: f.lectura.partida, destino: f.lectura.destino)],
+      destinos: [f.lectura.destino],
       almacen: _almacen,
       elegida: f.ruta ?? _rutas[_claveRuta(f)],
       bultos: bultosEscritos(f.bultos.text),
@@ -386,10 +384,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
     if (t == null || t.vacio || leidas.isEmpty) return null;
     return FleteGuia.de(
       t,
-      guias: [
-        for (final f in leidas)
-          (partida: f.lectura.partida, destino: f.lectura.destino),
-      ],
+      destinos: [for (final f in leidas) f.lectura.destino],
       almacen: _almacen,
       elegida: _rutaLote,
       bultos: bultosEscritos(_bultos.text),
@@ -627,7 +622,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
                     children: [
                       const Expanded(
                         child: _Estado(
-                          'No se cargaron las tarifas: se despacha sin flete.',
+                          'No se cargaron las tarifas. Reintenta para despachar.',
                           bien: false,
                         ),
                       ),
@@ -672,7 +667,7 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
       final flete = _fleteLote;
       final faltaRuta = flete?.faltaElegir ?? false;
       final completo =
-          !_cargandoTarifario &&
+          _tarifario != null &&
           !faltaRuta &&
           _fotos.every(_buena) &&
           faltaMedidas(_bultos.text, _peso.text, _volumen.text) == null;
@@ -825,11 +820,14 @@ class _CapturaTrasladoScreenState extends State<CapturaTrasladoScreen> {
                                     : f.volumenPorVer
                                     ? 'Trae volumen (V) y no se lee bien: toca '
                                           'la foto para verlo'
+                                    : _tarifario == null
+                                    ? 'Faltan cargar las tarifas'
                                     : 'Lista para despachar'),
                             bien:
                                 f.error == null &&
                                 falta == null &&
-                                !f.volumenPorVer,
+                                !f.volumenPorVer &&
+                                _tarifario != null,
                           ),
                         ],
                         if (flete != null)

@@ -1985,11 +1985,18 @@ app.post('/ocr/leer-traslado', soloAlmaceneros, async (req, res) => {
 });
 
 // Las tarifas de un transporte (pestaña "Fletes"): con ellas la app calcula
-// el flete. Sin tarifas, `rutas` viene vacío.
+// el flete. Sin tarifas, `rutas` viene vacío. `origen`: de dónde sale lo que
+// manda este almacén (su "Provincia" en Usuarios), no lo que diga la guía.
 app.get('/fletes', soloAlmaceneros, async (req, res, next) => {
   try {
-    const [fletes, transportes] = await Promise.all([repo.listarFletes(), repo.listarTarifasTransporte()]);
-    res.json(tarifarioDe(String(req.query.transporte ?? ''), fletes, transportes));
+    const [fletes, transportes, usuarios] = await Promise.all([
+      repo.listarFletes(), repo.listarTarifasTransporte(), repo.listarUsuarios(),
+    ]);
+    const suyo = (usuarios || []).find((u) => mismoNombre(u.nombre, req.usuario.nombre));
+    res.json({
+      origen: String(suyo?.provincia ?? '').trim(),
+      ...tarifarioDe(String(req.query.transporte ?? ''), fletes, transportes),
+    });
   } catch (err) {
     next(err);
   }
@@ -2041,7 +2048,8 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
     if (!transporteCarga.ESCANEO.test(idHoja)) {
       return res.status(400).json({ error: 'Falta la hoja de despacho.' });
     }
-    const [lista, enHoja, previos, hojas] = await Promise.all([
+    const [fletes, lista, enHoja, previos, hojas] = await Promise.all([
+      repo.listarFletes(),
       repo.listarTransportes(),
       repo.listarGuias({ fresco: true }),
       repo.listarDespachos({ desde: Date.now() - REESCANEO_MS, fuente: 'traslado', fresco: true }),
@@ -2057,6 +2065,9 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
     const transporte = hoja?.transporte || transporteCarga.nombreDeTransporte(req.body.transporte, lista);
     if (!transporte) return res.status(400).json({ error: 'Elige el transporte de la lista.' });
 
+    // Con un transporte que tiene tarifas no se despacha sin decir la ruta
+    // (de ahí sale el flete): la app no las cargó o es una versión anterior.
+    const conTarifas = tarifarioDe(transporte, fletes || [], []).rutas.length > 0;
     const fecha = new Date().toISOString();
     const vistas = new Set();
     const traslados = [];
@@ -2071,6 +2082,9 @@ app.post('/despachos-transporte', soloAlmaceneros, async (req, res, next) => {
         transporte, almacen: quien, fecha, enConsolidado: Boolean(lote),
       });
       if (error) return { error };
+      if (conTarifas && !traslado.flete_hasta) {
+        return { error: 'Falta la ruta del flete. Cierra la app y vuelve a abrirla.' };
+      }
       const clave = claveGuia(traslado.numero_guia);
       if (vistas.has(clave)) return { error: 'Esta guía está dos veces en la lista.' };
       vistas.add(clave);

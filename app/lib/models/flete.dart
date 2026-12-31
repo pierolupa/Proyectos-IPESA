@@ -37,6 +37,9 @@ String nombreLugar(String texto) => texto
       (m) => '${m[1]}${m[2]!.toUpperCase()}',
     );
 
+/// Donde se reembarca lo que un transporte no lleva hasta su destino.
+const _lima = 'LIMA';
+
 /// La ciudad con la que figura en un tarifario una provincia (o un almacén)
 /// que se llama distinto.
 const _otrosNombres = {
@@ -266,7 +269,15 @@ class DestinoFlete {
 
 /// El tarifario de un transporte.
 class Tarifario {
-  Tarifario({this.rutas = const [], this.kgPorM3Terrestre, this.kgPorM3Aereo});
+  Tarifario({
+    this.origen = '',
+    this.rutas = const [],
+    this.kgPorM3Terrestre,
+    this.kgPorM3Aereo,
+  });
+
+  /// De dónde sale lo que manda este almacén: su "Provincia" en Usuarios.
+  final String origen;
 
   final List<RutaFlete> rutas;
 
@@ -277,6 +288,7 @@ class Tarifario {
   factory Tarifario.fromJson(Map<String, dynamic> json) {
     final kg = json['kg_por_m3'] as Map<String, dynamic>? ?? const {};
     return Tarifario(
+      origen: json['origen'] as String? ?? '',
       rutas: [
         for (final r in (json['rutas'] as List).cast<Map<String, dynamic>>())
           RutaFlete.fromJson(r),
@@ -288,27 +300,18 @@ class Tarifario {
 
   bool get vacio => rutas.isEmpty;
 
-  /// Las ciudades de las que sale.
-  late final List<String> origenes = <String>{
-    for (final r in rutas) nombreLugar(r.origen),
-  }.toList()..sort();
-
   final _destinos = <String, List<DestinoFlete>>{};
 
-  String? _ciudadDeSalida(String direccion) {
-    for (final n in _nombresDe(direccion)) {
-      final o = origenes.where((o) => _seLlama(o, n)).firstOrNull;
-      if (o != null) return o;
+  /// La ciudad de la que sale, como está en el tarifario si el transporte sale
+  /// de ahí. [almacen] es para el que no tiene provincia en Usuarios.
+  String salida(String almacen) {
+    final lugar = origen.isEmpty ? almacen : origen;
+    for (final n in _nombresDe(lugar)) {
+      for (final r in rutas) {
+        if (_seLlama(r.origen, n)) return nombreLugar(r.origen);
+      }
     }
-    return null;
-  }
-
-  /// De dónde sale: la partida de la guía o, si de ahí el transporte no sale o
-  /// no va a [llegada], la ciudad del almacén. null si no sale de ninguna.
-  String? origenDe(String partida, String almacen, String llegada) {
-    final salidas = [?_ciudadDeSalida(partida), ?_ciudadDeSalida(almacen)];
-    return salidas.where((o) => destinoPara(o, llegada) != null).firstOrNull ??
-        salidas.firstOrNull;
+    return nombreLugar(lugar);
   }
 
   /// A dónde llega desde [origen], por orden alfabético y primero por tierra.
@@ -340,6 +343,19 @@ class Tarifario {
     return null;
   }
 
+  /// Hasta dónde lleva algo que va a esa dirección: ahí mismo o, si no llega,
+  /// a Lima, donde se reembarca. null si hay que preguntarlo.
+  DestinoFlete? _parada(String origen, String llegada) {
+    final directo = destinoPara(origen, llegada);
+    if (directo != null || ciudadDe(llegada).isEmpty) return directo;
+    // Ya está en Lima, o no sale de su ciudad.
+    if (claveLugar(origen) == _lima ||
+        _nombresDe(llegada).any((n) => _seLlama(origen, n))) {
+      return null;
+    }
+    return destinoPara(origen, _lima);
+  }
+
   CuentaFlete? cuenta(
     DestinoFlete destino, {
     required double? peso,
@@ -360,74 +376,64 @@ class Tarifario {
   }
 }
 
-/// La ruta elegida a mano: a un destino del tarifario o, si no está en la
-/// lista, a una ciudad escrita (sin flete).
+/// Hasta dónde lo lleva, elegido a mano: a un destino del tarifario o, si no
+/// está en la lista, a una ciudad escrita (sin flete).
 class RutaElegida {
-  const RutaElegida({
-    required this.origen,
-    required this.hasta,
-    this.modo = '',
-  });
+  const RutaElegida({required this.hasta, this.modo = ''});
 
-  final String origen;
   final String hasta;
   final String modo;
 }
 
 /// Cómo va una guía (o un consolidado): de dónde sale, hasta dónde la lleva el
-/// transporte y cuánto cuesta.
+/// transporte y cuánto cuesta. Sale de la ciudad del almacén y va a la de la
+/// guía; si el transporte no llega ahí, va a Lima y de ahí se reembarca.
 class FleteGuia {
   const FleteGuia._({
+    required this.origen,
     required this.destinoGuia,
-    this.origen,
     this.destino,
     this.escrita = '',
     this.cuenta,
     this.peso,
   });
 
-  /// [ciudades]: a dónde dicen las guías que van. [elegida]: lo que se cambió
-  /// a mano, si se cambió.
+  /// [destinos]: las direcciones a las que van las guías. [elegida]: lo que se
+  /// cambió a mano, si se cambió.
   factory FleteGuia.de(
     Tarifario tarifario, {
-    required List<({String partida, String destino})> guias,
+    required List<String> destinos,
     required String almacen,
     RutaElegida? elegida,
     int? bultos,
     double? peso,
     double? volumen,
   }) {
-    final ciudades = <String>{for (final g in guias) ciudadDe(g.destino)}
+    final ciudades = <String>{for (final d in destinos) ciudadDe(d)}
       ..remove('');
-    var origen = elegida?.origen;
+    final origen = tarifario.salida(almacen);
+    final llega = tarifario.destinosDesde(origen);
     DestinoFlete? destino;
     var escrita = '';
     if (elegida != null) {
-      destino = tarifario
-          .destinosDesde(elegida.origen)
+      destino = llega
           .where((d) => d.nombre == elegida.hasta && d.modo == elegida.modo)
           .firstOrNull;
       if (destino == null) escrita = elegida.hasta;
+    } else if (llega.isEmpty) {
+      // De aquí no tiene tarifas: va sin flete.
+      escrita = _enumerar(ciudades.toList());
     } else {
-      final rutas = [
-        for (final g in guias)
-          (tarifario.origenDe(g.partida, almacen, g.destino), g.destino),
-      ];
-      final origenes = {for (final (o, _) in rutas) o};
-      origen = origenes.length == 1 ? origenes.single : null;
-      if (origen != null) {
-        final destinos = {
-          for (final (_, d) in rutas)
-            tarifario.destinoPara(origen, d)?.etiqueta,
-        };
-        if (destinos.length == 1 && destinos.single != null) {
-          destino = tarifario.destinoPara(origen, guias.first.destino);
-        }
+      final paradas = {
+        for (final d in destinos) tarifario._parada(origen, d)?.etiqueta: d,
+      };
+      if (paradas.length == 1) {
+        destino = tarifario._parada(origen, paradas.values.single);
       }
     }
     return FleteGuia._(
-      destinoGuia: _enumerar(ciudades.toList()),
       origen: origen,
+      destinoGuia: _enumerar(ciudades.toList()),
       destino: destino,
       escrita: escrita,
       peso: peso,
@@ -442,11 +448,11 @@ class FleteGuia {
     );
   }
 
+  final String origen;
+
   /// A dónde va según la guía.
   final String destinoGuia;
 
-  /// null si el transporte no sale de ahí (según el tarifario).
-  final String? origen;
   final DestinoFlete? destino;
 
   /// La ciudad escrita a mano, que no está en el tarifario.
@@ -454,12 +460,11 @@ class FleteGuia {
   final CuentaFlete? cuenta;
   final double? peso;
 
-  /// El transporte no llega a donde va la guía y nadie ha dicho hasta dónde
-  /// la lleva: así no se despacha.
-  bool get faltaElegir => origen != null && destino == null && escrita.isEmpty;
+  /// No se sabe hasta dónde la lleva: así no se despacha.
+  bool get faltaElegir => hasta.isEmpty;
 
   String get hasta => destino?.nombre ?? escrita;
-  String get ruta => '${origen ?? ''} → ${destino?.etiqueta ?? escrita}';
+  String get ruta => '$origen → ${destino?.etiqueta ?? escrita}';
 
   /// Lo lleva a otra ciudad que la de la guía.
   bool get quedaAntes =>
@@ -467,7 +472,11 @@ class FleteGuia {
       destinoGuia.isNotEmpty &&
       !_nombresDe(destinoGuia).any((n) => _seLlama(hasta, n));
 
+  /// Llega solo hasta Lima, y de ahí sale otra vez a su destino.
+  bool get reembarca =>
+      quedaAntes && claveLugar(hasta) == _lima && claveLugar(origen) != _lima;
+
   Map<String, dynamic>? toJson() => hasta.isEmpty
       ? null
-      : {'desde': ?origen, 'hasta': hasta, 'monto': ?cuenta?.total};
+      : {'desde': origen, 'hasta': hasta, 'monto': ?cuenta?.total};
 }

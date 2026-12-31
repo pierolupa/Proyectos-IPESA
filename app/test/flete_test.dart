@@ -100,7 +100,8 @@ void main() {
   });
 
   group('ruta', () {
-    final t = Tarifario(
+    Tarifario desde(String origen) => Tarifario(
+      origen: origen,
       kgPorM3Aereo: 200,
       rutas: [
         _ruta('LIMA', 'Arequipa'),
@@ -110,74 +111,91 @@ void main() {
         _ruta('Lima', 'TACNA'),
         _ruta('PIURA', 'LIMA'),
         _ruta('PIURA', 'TRUJILLO'),
+        _ruta('VIRU', 'TRUJILLO'),
       ],
     );
-    FleteGuia flete(String partida, List<String> destinos, [RutaElegida? e]) =>
+    FleteGuia flete(String origen, List<String> destinos, [RutaElegida? e]) =>
         FleteGuia.de(
-          t,
-          guias: [for (final d in destinos) (partida: partida, destino: d)],
+          desde(origen),
+          destinos: destinos,
           almacen: 'Piura',
           elegida: e,
           peso: 10,
         );
-    const ate = 'AV. 1, ATE - LIMA - LIMA';
     const arequipa = 'CAYMA - AREQUIPA - AREQUIPA';
+    const trujillo = 'JR. 2 - TRUJILLO - TRUJILLO - LA LIBERTAD';
 
-    test('sale de la dirección, por provincia y primero por tierra', () {
-      expect(flete(ate, [arequipa]).ruta, 'Lima → Arequipa');
-      final f = flete(ate, ['PUNCHANA - MAYNAS - LORETO']);
+    test('sale de la provincia del usuario; por provincia y por tierra', () {
+      expect(flete('Lima', [arequipa]).ruta, 'Lima → Arequipa');
+      final f = flete('Lima', ['PUNCHANA - MAYNAS - LORETO']);
       expect(f.ruta, 'Lima → Iquitos · Fluvial');
-      expect(f.quedaAntes, isTrue);
-      expect(t.destinosDesde('Lima').map((d) => d.etiqueta), [
+      expect((f.quedaAntes, f.reembarca), (true, false));
+      expect(desde('Lima').destinosDesde('Lima').map((d) => d.etiqueta), [
         'Arequipa',
         'Iquitos · Fluvial',
         'Iquitos · Aéreo',
         'Tacna',
       ]);
       // Repetida: la que tiene precio.
-      expect(flete(ate, ['TACNA - TACNA - TACNA']).cuenta!.total, 20);
+      expect(flete('Lima', ['TACNA - TACNA - TACNA']).cuenta!.total, 20);
+      // Sin provincia en Usuarios, la ciudad del almacén.
+      expect(flete('', [trujillo]).ruta, 'Piura → Trujillo');
+      expect(flete('Virú', [trujillo]).ruta, 'Viru → Trujillo');
     });
 
-    test('si no llega ahí, falta elegir; elegida o escrita, ya no', () {
-      final f = flete('PIURA - PIURA - PIURA', [arequipa]);
-      expect(
-        (f.faltaElegir, f.origen, f.destinoGuia),
-        (true, 'Piura', 'Arequipa'),
-      );
-      expect(f.toJson(), isNull);
-      final e = flete('PIURA - PIURA - PIURA', [
+    test('si no llega ahí va a Lima, donde se reembarca', () {
+      final f = flete('Piura', [arequipa]);
+      expect((f.faltaElegir, f.reembarca), (false, true));
+      expect(f.destinoGuia, 'Arequipa');
+      expect(f.toJson(), {'desde': 'Piura', 'hasta': 'Lima', 'monto': 20});
+      // A Lima misma no hay nada que reembarcar.
+      expect(flete('Piura', ['CALLAO - CALLAO - CALLAO']).reembarca, isFalse);
+    });
+
+    test('elegida o escrita a mano, vale esa', () {
+      final e = flete('Piura', [
         arequipa,
-      ], const RutaElegida(origen: 'Piura', hasta: 'Lima'));
-      expect((e.faltaElegir, e.quedaAntes), (false, true));
-      expect(e.toJson(), {'desde': 'Piura', 'hasta': 'Lima', 'monto': 20});
-      final escrita = flete('PIURA - PIURA - PIURA', [
+      ], const RutaElegida(hasta: 'Trujillo'));
+      expect((e.quedaAntes, e.reembarca), (true, false));
+      expect(e.toJson(), {'desde': 'Piura', 'hasta': 'Trujillo', 'monto': 20});
+      final escrita = flete('Piura', [
         arequipa,
-      ], const RutaElegida(origen: 'Piura', hasta: 'Paita'));
+      ], const RutaElegida(hasta: 'Paita'));
       expect(escrita.faltaElegir, isFalse);
       expect(escrita.toJson(), {'desde': 'Piura', 'hasta': 'Paita'});
     });
 
-    test('lo que ya está en otro almacén sale desde ahí', () {
-      expect(flete(ate, ['CALLAO - CALLAO - CALLAO']).ruta, 'Piura → Lima');
+    test('se pregunta si no hay cómo saberlo', () {
+      for (final (origen, destino) in [
+        ('Lima', 'CUSCO - CUSCO - CUSCO'),
+        ('Viru', arequipa),
+        ('Piura', 'PIURA - PIURA - PIURA'),
+        ('Piura', ''),
+      ]) {
+        final f = flete(origen, [destino]);
+        expect((f.faltaElegir, f.toJson()), (true, null), reason: destino);
+      }
     });
 
-    test('de una ciudad de la que no sale, no se obliga a elegir', () {
-      final f = FleteGuia.de(
-        t,
-        guias: [(partida: 'ICA - ICA - ICA', destino: arequipa)],
-        almacen: 'Chiclayo',
-        peso: 10,
-      );
-      expect((f.origen, f.faltaElegir, f.toJson()), (null, false, null));
+    test('de una ciudad sin tarifas va directo y sin flete', () {
+      final f = flete('Huancayo', [arequipa]);
+      expect((f.faltaElegir, f.reembarca, f.cuenta), (false, false, null));
+      expect(f.toJson(), {'desde': 'Huancayo', 'hasta': 'Arequipa'});
     });
 
     test('consolidado: una sola ruta, o hay que elegirla', () {
       expect(
-        flete(ate, [arequipa, 'YURA - AREQUIPA - AREQUIPA']).ruta,
+        flete('Lima', [arequipa, 'YURA - AREQUIPA - AREQUIPA']).ruta,
         'Lima → Arequipa',
       );
-      final f = flete(ate, [arequipa, 'TACNA - TACNA - TACNA']);
+      final f = flete('Lima', [arequipa, 'TACNA - TACNA - TACNA']);
       expect((f.faltaElegir, f.destinoGuia), (true, 'Arequipa y Tacna'));
+      // Las dos se reembarcan en Lima.
+      expect(
+        flete('Piura', [arequipa, 'TACNA - TACNA - TACNA']).ruta,
+        'Piura → Lima',
+      );
+      expect(flete('Piura', [arequipa, trujillo]).faltaElegir, isTrue);
     });
   });
 }

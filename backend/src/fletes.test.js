@@ -90,8 +90,13 @@ describe('GET /fletes', () => {
   it('solo para almaceneros', async () => {
     repo.listarFletes.mockResolvedValue(leer(fila('Uno', 'LIMA', 'Piura', { 'Tarifa por kg': 2 })));
     repo.listarTarifasTransporte.mockResolvedValue([{ nombre: 'Uno', terrestre: 250, aereo: null }]);
+    repo.listarUsuarios.mockResolvedValue([
+      { nombre: 'Otro', provincia: 'Lima' }, { nombre: 'ALMACEN DEMO', provincia: ' Trujillo ' },
+    ]);
     const res = await pedir({ nombre: 'Almacen Demo', rol: ROLES.TRANSPORTISTA, almacenero: true });
     expect(res.body.rutas).toHaveLength(1);
+    // De dónde sale: la provincia de quien pregunta.
+    expect(res.body.origen).toBe('Trujillo');
     expect(res.body.kg_por_m3.terrestre).toBe(250);
     expect((await pedir({ nombre: 'Luis Demo', rol: ROLES.TRANSPORTISTA })).status).toBe(403);
   });

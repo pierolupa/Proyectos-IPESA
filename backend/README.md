@@ -152,9 +152,11 @@ que cobran por el mayor entre el peso y el volumen tal como están anotados
 **Pestaña "Fletes"**: el tarifario, una fila por ruta de cada transporte. Se
 edita a mano y la app usa los precios nuevos la próxima vez que se escanea.
 Cómo cobra cada uno sale de las columnas de precio que tenga llenas (ver
-`src/fletes.js`). Con la partida y la llegada de la guía la app busca la ruta;
-si el transporte no llega a esa ciudad, el almacenero elige hasta dónde lo
-lleva. Lo que se guarda en `Flete desde`, `Flete hasta` y `Flete (S/)` no
+`src/fletes.js`). La ruta sale de la `Provincia` del almacén en "Usuarios" y va
+a la ciudad de la guía; si el transporte no llega ahí, va a Lima, donde se
+reembarca. El almacenero la puede cambiar, y elige él si no hay cómo saberla.
+Con un transporte que tiene tarifas no se despacha sin la ruta; los que no
+están en esta pestaña van sin flete. Lo que se guarda en `Flete desde`, `Flete hasta` y `Flete (S/)` no
 cambia si después cambian los precios. El monto solo lo ve el almacén: no sale
 en Rastrear ni en la hoja impresa.
 

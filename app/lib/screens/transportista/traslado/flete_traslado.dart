@@ -10,7 +10,7 @@ import 'piezas.dart';
 const _suave = TextStyle(fontSize: 14, color: Ipesa.textoSuave);
 
 /// La ruta y el flete de una guía (o de un consolidado); al tocarlo se ve de
-/// dónde sale. Si el transporte no llega a esa ciudad, pregunta hasta dónde.
+/// dónde sale. Si no se sabe hasta dónde lo lleva, lo pregunta.
 class FilaFlete extends StatelessWidget {
   const FilaFlete({
     super.key,
@@ -81,12 +81,9 @@ class FilaFlete extends StatelessWidget {
 
   Widget _monto() {
     final cuenta = flete.cuenta;
-    final sinOrigen = flete.origen == null;
     final sinPrecio = flete.destino != null && flete.peso != null;
     final (texto, bien) = cuenta != null
         ? (soles(cuenta.total), true)
-        : sinOrigen
-        ? ('Sin tarifa: elige la ruta', false)
         : flete.escrita.isNotEmpty
         ? ('Sin tarifa: va sin flete', false)
         : sinPrecio
@@ -102,12 +99,7 @@ class FilaFlete extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    sinOrigen
-                        ? 'Flete${flete.destinoGuia.isEmpty ? '' : ' · a ${flete.destinoGuia}'}'
-                        : 'Flete · ${flete.ruta}',
-                    style: _suave,
-                  ),
+                  Text('Flete · ${flete.ruta}', style: _suave),
                   Text(
                     texto,
                     style: TextStyle(
@@ -116,7 +108,13 @@ class FilaFlete extends StatelessWidget {
                       color: bien ? Ipesa.texto : colorAviso,
                     ),
                   ),
-                  if (flete.quedaAntes)
+                  if (flete.reembarca)
+                    Text(
+                      '$transporte no llega a ${flete.destinoGuia}: '
+                      'va a Lima y de ahí se reembarca.',
+                      style: const TextStyle(fontSize: 14, color: Ipesa.texto),
+                    )
+                  else if (flete.quedaAntes)
                     Text('Destino final: ${flete.destinoGuia}', style: _suave),
                 ],
               ),
@@ -338,12 +336,11 @@ class _ElegirRuta extends StatefulWidget {
 
 class _ElegirRutaState extends State<_ElegirRuta> {
   late final _texto = TextEditingController(text: widget.flete.escrita);
-  late String? _origen = widget.flete.origen;
   late String? _elegida = widget.flete.destino?.etiqueta;
-  late bool _aMano = widget.flete.escrita.isNotEmpty;
+  late bool _aMano = widget.flete.escrita.isNotEmpty || _destinos.isEmpty;
 
   /// Al cambiar una que ya se reconoció, lo normal es que sea solo esa.
-  late bool _todas = widget.flete.faltaElegir;
+  late bool _todas = widget.flete.faltaElegir || widget.flete.reembarca;
 
   @override
   void dispose() {
@@ -352,20 +349,16 @@ class _ElegirRutaState extends State<_ElegirRuta> {
   }
 
   List<DestinoFlete> get _destinos =>
-      _origen == null ? const [] : widget.tarifario.destinosDesde(_origen!);
+      widget.tarifario.destinosDesde(widget.flete.origen);
 
   RutaElegida? get _ruta {
-    final origen = _origen;
-    if (origen == null) return null;
     if (_aMano) {
       final ciudad = _texto.text.trim();
       if (claveLugar(ciudad).length < 3) return null;
-      return RutaElegida(origen: origen, hasta: nombreLugar(ciudad));
+      return RutaElegida(hasta: nombreLugar(ciudad));
     }
     final d = _destinos.where((d) => d.etiqueta == _elegida).firstOrNull;
-    return d == null
-        ? null
-        : RutaElegida(origen: origen, hasta: d.nombre, modo: d.modo);
+    return d == null ? null : RutaElegida(hasta: d.nombre, modo: d.modo);
   }
 
   @override
@@ -388,7 +381,14 @@ class _ElegirRutaState extends State<_ElegirRuta> {
             style: _suave,
           ),
           const SizedBox(height: 6),
-          _saleDe(),
+          Text(
+            'Sale de ${widget.flete.origen}',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Ipesa.texto,
+            ),
+          ),
           const SizedBox(height: 6),
           TextField(
             controller: _texto,
@@ -445,34 +445,6 @@ class _ElegirRutaState extends State<_ElegirRuta> {
     );
   }
 
-  Widget _saleDe() => Row(
-    children: [
-      const Text('Sale de', style: TextStyle(fontSize: 15)),
-      const SizedBox(width: 10),
-      Expanded(
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _origen,
-            isExpanded: true,
-            hint: const Text('Elige de dónde'),
-            icon: const Icon(Icons.expand_more, color: Ipesa.negro),
-            style: const TextStyle(
-              fontFamily: Ipesa.fuenteTexto,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: Ipesa.texto,
-            ),
-            items: [
-              for (final o in widget.tarifario.origenes)
-                DropdownMenuItem(value: o, child: Text(o)),
-            ],
-            onChanged: (o) => setState(() => _origen = o),
-          ),
-        ),
-      ),
-    ],
-  );
-
   Widget _lista() {
     final busca = claveLugar(_texto.text);
     final salen = [
@@ -491,9 +463,7 @@ class _ElegirRutaState extends State<_ElegirRuta> {
           ? Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-                _origen == null
-                    ? 'Elige primero de dónde sale.'
-                    : 'No hay ninguna ciudad con ese nombre.',
+                'No hay ninguna ciudad con ese nombre.',
                 style: _suave,
               ),
             )
