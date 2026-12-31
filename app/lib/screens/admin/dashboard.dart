@@ -1459,7 +1459,7 @@ class _Agencias extends StatelessWidget {
   }
 }
 
-/// Cuánto paga IPESA y cuánto el cliente (y lo que no se indicó, como las
+/// Cuánto paga el emisor y cuánto el receptor (y lo no indicado, como las
 /// entregas de antes de preguntarlo); tocar uno abre sus guías.
 class _QuienPagaAgencias extends StatelessWidget {
   const _QuienPagaAgencias({required this.analisis});
@@ -1467,9 +1467,8 @@ class _QuienPagaAgencias extends StatelessWidget {
   final AnalisisAgencias analisis;
 
   static String _titulo(String paga) => switch (paga) {
-    'IPESA' => 'Paga IPESA',
-    'Cliente' => 'Paga cliente',
-    _ => 'Sin indicar',
+    '' => 'Sin indicar',
+    _ => 'Paga ${paga.toLowerCase()}',
   };
 
   /// Si no entra se achica, sin cambiar de alto: los tres quedan parejos.

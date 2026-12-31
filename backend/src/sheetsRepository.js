@@ -19,6 +19,7 @@ const {
   ROLES,
   ROL_ALMACENERO,
   letraColumna,
+  pagadorAgencia,
 } = require('./columns');
 
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
@@ -168,6 +169,7 @@ function rowToGuia(row, rowNumber) {
     String(guia.corregido_por_admin).trim().toLowerCase() === 'true';
   guia.recepcion_fecha = recepcionDeCeldas(guia.recepcion_fecha, guia.recepcion_hora);
   delete guia.recepcion_hora;
+  guia.agencia_paga = pagadorAgencia(guia.agencia_paga);
   guia.estado = String(guia.estado).trim();
   guia.numero_guia = String(guia.numero_guia).trim();
   // Un valor que no es de transbordo (por ejemplo, un dato viejo en esa

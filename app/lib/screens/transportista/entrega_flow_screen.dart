@@ -197,7 +197,7 @@ class _EntregaFlowScreenState extends State<EntregaFlowScreen>
   bool get _documentoListo =>
       !_pideDocumento || _docPorCorreo || _docBytes != null;
 
-  /// Quién paga la agencia: 'IPESA' o 'Cliente' (vacío hasta que responde).
+  /// Quién paga la agencia: 'Emisor' o 'Receptor' (vacío hasta que responde).
   String _agenciaPaga = '';
 
   /// Ya leída la foto, es una entrega en agencia: porque la guía es de ese

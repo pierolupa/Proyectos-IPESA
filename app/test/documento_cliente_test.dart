@@ -210,7 +210,7 @@ void main() {
       };
       await abrir(tester, _guia());
       expect(find.textContaining('MIGO'), findsNothing);
-      await tester.tap(find.text('IPESA'));
+      await tester.tap(find.text('Emisor'));
       await tester.pumpAndSettle();
       expect(confirmarHabilitado(tester), isTrue);
       await tester.tap(find.text('Confirmar'));

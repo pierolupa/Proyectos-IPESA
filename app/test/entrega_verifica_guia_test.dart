@@ -162,12 +162,12 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
     expect(find.text('Observación (opcional)'), findsOneWidget);
     expect(confirmarHabilitado(tester), isFalse);
-    await tester.tap(find.text('Cliente'));
+    await tester.tap(find.text('Receptor'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     final (numero, cuerpo) = entregas.single;
-    expect(cuerpo['agenciaPaga'], 'Cliente');
+    expect(cuerpo['agenciaPaga'], 'Receptor');
     expect(numero, 'T500');
     expect(cuerpo['estado'], 'finalizado');
     // Ya leído: el servidor no lo vuelve a pedir a la IA.

@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Quién paga el envío por agencia, tal como se guarda en la hoja.
-const pagadoresAgencia = ['IPESA', 'Cliente'];
+/// Quién paga el envío por agencia, tal como se guarda en la hoja: el
+/// emisor (quien envía, y lo paga al dejarlo) o el receptor (quien recibe).
+const pagadoresAgencia = ['Emisor', 'Receptor'];
 
-/// "¿Quién paga la agencia?": un toque en IPESA o Cliente.
+/// "¿Quién paga la agencia?": un toque en Emisor o Receptor.
 class QuienPaga extends StatelessWidget {
   const QuienPaga({
     super.key,
@@ -56,13 +57,29 @@ class QuienPaga extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onElegir == null ? null : () => onElegir!(quien),
         style: OutlinedButton.styleFrom(
-          minimumSize: Size.fromHeight(compacto ? 44 : 50),
+          minimumSize: Size.fromHeight(compacto ? 50 : 56),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           backgroundColor: si ? Ipesa.negro : Colors.white,
           foregroundColor: si ? Colors.white : Ipesa.texto,
           disabledBackgroundColor: si ? Ipesa.negro : null,
           disabledForegroundColor: si ? Colors.white : null,
         ),
-        child: Text(quien),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(quien),
+            Text(
+              quien == pagadoresAgencia.first
+                  ? 'Paga quien envía'
+                  : 'Paga quien recibe',
+              style: const TextStyle(
+                fontFamily: Ipesa.fuenteTexto,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

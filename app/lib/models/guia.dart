@@ -65,7 +65,7 @@ class Guia {
   /// comprobante está en varias guías, su monto se cuenta una vez.
   final String agenciaComprobante;
 
-  /// Quién paga la agencia: 'IPESA' o 'Cliente' (vacío si no se preguntó).
+  /// Quién paga la agencia: 'Emisor' o 'Receptor' (vacío si no se preguntó).
   final String agenciaPaga;
 
   /// Cuándo el transportista dejó la guía en custodia: se quedó con la

@@ -234,7 +234,7 @@ void main() {
     await tester.tap(find.text('Entregar 2 guías'));
     await tester.pumpAndSettle();
     expect(entregas, isEmpty);
-    await tester.tap(find.text('IPESA'));
+    await tester.tap(find.text('Emisor'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Falta decir'), findsNothing);
 
@@ -249,7 +249,7 @@ void main() {
     expect(porNumero['T001-1']!['estado'], 'entregado');
     // La IA vio el comprobante de una agencia: queda finalizada.
     expect(porNumero['T001-2']!['estado'], 'finalizado');
-    expect(porNumero['T001-2']!['agenciaPaga'], 'IPESA');
+    expect(porNumero['T001-2']!['agenciaPaga'], 'Emisor');
     expect(porNumero['T001-1']!.containsKey('agenciaPaga'), isFalse);
     // El comprobante leído con el número va con la entrega (y la que no
     // tiene manda null, para que el backend no lo vuelva a leer).
@@ -302,7 +302,7 @@ void main() {
     await tester.tap(find.byTooltip('Quitar foto').first);
     await tester.pumpAndSettle();
     // Quedó la de agencia.
-    await tester.tap(find.text('IPESA'));
+    await tester.tap(find.text('Emisor'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Entregar 1 guía'));
     await tester.pumpAndSettle();

@@ -6,7 +6,7 @@ const {
   ESTADOS_CERRADOS,
   ELIMINACION,
   TIPOS_ENTREGA,
-  PAGADORES_AGENCIA,
+  pagadorAgencia,
   ROLES,
   TRANSBORDO,
 } = require('./columns');
@@ -1479,9 +1479,9 @@ app.patch('/guias/:numeroGuia/estado', async (req, res, next) => {
       return res.status(400).json({ error: 'La observación es muy larga (máx. 300 caracteres).' });
     }
     // Quién paga la agencia. Es opcional: una app sin actualizar no lo manda.
-    const { agenciaPaga } = req.body || {};
-    if (agenciaPaga && !PAGADORES_AGENCIA.includes(agenciaPaga)) {
-      return res.status(400).json({ error: 'Indica si la agencia la paga IPESA o el cliente.' });
+    const agenciaPaga = pagadorAgencia(req.body?.agenciaPaga);
+    if (req.body?.agenciaPaga && !agenciaPaga) {
+      return res.status(400).json({ error: 'Indica si la agencia la paga el emisor o el receptor.' });
     }
     // Solo un administrador corrige desde el panel (sin GPS ni fotos).
     const porAdmin = Boolean(req.body?.porAdmin)

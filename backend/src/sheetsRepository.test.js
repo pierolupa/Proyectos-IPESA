@@ -1,6 +1,7 @@
 // jest.mock automático de googleapis/google-auth-library no aplica aquí:
 // rowToUsuario/rowToGuia son funciones puras, no llaman a la API.
 const { rowToUsuario, rowToGuia } = require('./sheetsRepository');
+const { COLUMNS } = require('./columns');
 
 describe('rowToUsuario', () => {
   it('interpreta "TRUE" (mayúsculas, como autoformatea Google Sheets) como activo', () => {
@@ -38,6 +39,15 @@ it('"Almacenero" es un transportista que además recepciona', () => {
 });
 
 describe('rowToGuia', () => {
+  it('quién paga la agencia: los nombres de antes se leen con los de ahora', () => {
+    const paga = (valor) => {
+      const fila = [];
+      fila[COLUMNS.indexOf('agencia_paga')] = valor;
+      return rowToGuia(fila, 2).agencia_paga;
+    };
+    expect(['IPESA', 'Cliente', 'Receptor', undefined].map(paga)).toEqual(['Emisor', 'Receptor', 'Receptor', '']);
+  });
+
   it('interpreta "TRUE" en corregido_por_admin sin importar mayúsculas', () => {
     const guia = rowToGuia(
       [

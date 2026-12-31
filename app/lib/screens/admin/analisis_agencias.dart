@@ -53,7 +53,7 @@ class ComprobanteAgencia {
 
   bool get sinMonto => monto == null || monto == 0;
 
-  /// 'IPESA' o 'Cliente': lo respondido en cualquiera de sus guías (vacío si
+  /// 'Emisor' o 'Receptor': lo respondido en cualquiera de sus guías (vacío si
   /// en ninguna).
   String get paga => todas
       .map((g) => g.agenciaPaga)
@@ -326,7 +326,7 @@ class AnalisisAgencias {
   List<FilaAnalisis> transportistas = [];
   List<FilaAnalisis> salidas = [];
 
-  /// Quién paga: IPESA, Cliente y (sin nombre) las que no lo dicen.
+  /// Quién paga: emisor, receptor y (sin nombre) las que no lo dicen.
   List<FilaAnalisis> pagadores = [];
   List<PuntoGasto> serie = [];
 

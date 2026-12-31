@@ -46,7 +46,8 @@
  * nombre. La guía queda "finalizado", pero no se entregó a un cliente (ver
  * transporteCarga.js).
  * agencia_paga = quién paga el envío por agencia, según lo que respondió el
- * transportista al entregar: 'IPESA' o 'Cliente' (vacía si no se preguntó).
+ * transportista al entregar: 'Emisor' (quien envía) o 'Receptor' (quien
+ * recibe); vacía si no se preguntó.
  */
 const COLUMNS = [
   'numero_guia',
@@ -88,8 +89,14 @@ const COLUMNS = [
   'agencia_paga',
 ];
 
-/** Quién paga el envío por agencia (columna agencia_paga). */
-const PAGADORES_AGENCIA = Object.freeze(['IPESA', 'Cliente']);
+// Antes se llamaban IPESA y Cliente: así los manda una app sin actualizar.
+const PAGADORES_AGENCIA = {
+  emisor: 'Emisor', receptor: 'Receptor', ipesa: 'Emisor', cliente: 'Receptor',
+};
+
+/** Quién paga el envío por agencia (columna agencia_paga); '' si no es ninguno. */
+const pagadorAgencia = (valor) =>
+  PAGADORES_AGENCIA[String(valor ?? '').trim().toLowerCase()] || '';
 
 // Solo las escribe la recepción (repo.anotarRecepcion): las demás rutas no
 // las tocan, para no borrar una recepción que se anotó mientras tanto.
@@ -197,7 +204,7 @@ const ROL_ALMACENERO = 'almacenero';
 
 module.exports = {
   COLUMNS,
-  PAGADORES_AGENCIA,
+  pagadorAgencia,
   COLUMNS_RECEPCION,
   letraColumna,
   SHEET_NAME,

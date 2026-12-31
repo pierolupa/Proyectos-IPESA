@@ -434,17 +434,18 @@ describe('PATCH /guias/:numeroGuia/estado', () => {
     };
     const agencia = await entregar(
       { tipo_entrega: 'agencia' },
-      { estado: ESTADOS.FINALIZADO, agenciaPaga: 'Cliente' },
+      { estado: ESTADOS.FINALIZADO, agenciaPaga: 'Receptor' },
     );
     expect(agencia.status).toBe(200);
-    expect(agencia.body.agencia_paga).toBe('Cliente');
+    expect(agencia.body.agencia_paga).toBe('Receptor');
 
-    // Recién se sabe que es agencia por el comprobante de la foto.
+    // Recién se sabe que es agencia por el comprobante de la foto. Una app
+    // sin actualizar todavía dice IPESA.
     const porFoto = await entregar(
       { tipo_entrega: 'cliente_final' },
       { estado: ESTADOS.ENTREGADO, agenciaPaga: 'IPESA', comprobante: { razonSocial: 'AGENCIA DEMO', ruc: '20601857457', monto: 13 } },
     );
-    expect(porFoto.body).toMatchObject({ estado: ESTADOS.FINALIZADO, agencia_paga: 'IPESA' });
+    expect(porFoto.body).toMatchObject({ estado: ESTADOS.FINALIZADO, agencia_paga: 'Emisor' });
 
     const cliente = await entregar(
       { tipo_entrega: 'cliente_final' },

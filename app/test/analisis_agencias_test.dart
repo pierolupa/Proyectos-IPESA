@@ -236,14 +236,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('Separa lo que paga IPESA, lo del cliente y lo no indicado', () {
+  test('Separa lo que paga el emisor, lo del receptor y lo no indicado', () {
     final a = AnalisisAgencias.calcular(
       _guias([
         // El mismo comprobante: basta con que una guía lo diga.
-        _envio('P1', comprobante: 'B001-1', monto: 50, paga: 'Cliente'),
+        _envio('P1', comprobante: 'B001-1', monto: 50, paga: 'Receptor'),
         _envio('P2', comprobante: 'B001-1', monto: 50),
-        _envio('P3', comprobante: 'B001-2', monto: 30, paga: 'IPESA'),
-        _envio('P4', conComprobante: false, paga: 'IPESA'),
+        _envio('P3', comprobante: 'B001-2', monto: 30, paga: 'Emisor'),
+        _envio('P4', conComprobante: false, paga: 'Emisor'),
         _envio('P5', comprobante: 'B001-3', monto: 10),
       ]),
       _soloHoy,
@@ -251,7 +251,7 @@ void main() {
     );
     expect(
       [for (final p in a.pagadores) (p.nombre, p.guias.length, p.costo)],
-      [('IPESA', 2, 30.0), ('Cliente', 2, 50.0), ('', 1, 10.0)],
+      [('Emisor', 2, 30.0), ('Receptor', 2, 50.0), ('', 1, 10.0)],
     );
   });
 
@@ -288,8 +288,8 @@ void main() {
         }
         return http.Response(
           jsonEncode([
-            _envio('P1', comprobante: 'B001-1', monto: 51, paga: 'Cliente'),
-            _envio('P2', comprobante: 'B001-2', monto: 32, paga: 'IPESA'),
+            _envio('P1', comprobante: 'B001-1', monto: 51, paga: 'Receptor'),
+            _envio('P2', comprobante: 'B001-2', monto: 32, paga: 'Emisor'),
           ]),
           200,
         );
@@ -310,11 +310,11 @@ void main() {
       expect(find.text('S/ 32.00'), findsOneWidget);
       // Todas lo dicen: no hay "Sin indicar".
       expect(find.text('Sin indicar'), findsNothing);
-      await tester.tap(find.text('Paga cliente'));
+      await tester.tap(find.text('Paga receptor'));
       await tester.pumpAndSettle();
       expect(find.text('P1'), findsOneWidget);
       expect(find.text('P2'), findsNothing);
-      expect(find.textContaining('Paga: Cliente'), findsOneWidget);
+      expect(find.textContaining('Paga: Receptor'), findsOneWidget);
       await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
 
