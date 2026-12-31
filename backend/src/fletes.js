@@ -143,5 +143,5 @@ function fleteDe(datos) {
 }
 
 module.exports = {
-  COLUMNAS_FLETE, COLUMNAS_TRANSPORTE, leerFletes, leerTransportes, tarifarioDe, fleteDe, precio,
+  COLUMNAS_FLETE, COLUMNAS_TRANSPORTE, leerFletes, leerTransportes, tarifarioDe, fleteDe,
 };
