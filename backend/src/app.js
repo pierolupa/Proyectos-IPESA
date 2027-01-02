@@ -245,25 +245,22 @@ function buscarSucursal(sucursales, nombre) {
  * busca ese registro exacto; si no, el más reciente con ese número.
  */
 async function buscarRegistro(numeroGuia, fechaCreacion) {
-  if (fechaCreacion) {
-    const guias = await repo.listarGuias({ fresco: true });
-    const exacta = guias.find(
-      (g) =>
-        g.numero_guia === numeroGuia &&
-        Date.parse(g.fecha_creacion) === Date.parse(fechaCreacion),
-    );
+  const fecha = Date.parse(fechaCreacion);
+  const esEse = (g) => g.numero_guia === numeroGuia && Date.parse(g.fecha_creacion) === fecha;
+  // Puede estar archivada, aunque en la hoja activa haya otro registro con el
+  // mismo número (por ejemplo, un rechazo anterior a la entrega).
+  const enArchivo = async (rango) => {
+    const { pestanas } = await repo.infoArchivo();
+    return pestanas.length === 0 ? [] : repo.listarGuiasArchivadas(pestanas, rango);
+  };
+  if (Number.isFinite(fecha)) {
+    const exacta = (await repo.listarGuias({ fresco: true })).find(esEse)
+      || (await enArchivo({ desde: fecha, hasta: fecha + 1 })).find(esEse);
     if (exacta) return exacta;
   }
   const activa = await repo.buscarPorNumero(numeroGuia, { fresco: true });
-  if (activa) return activa;
-  // No está en la hoja activa: puede estar archivada (para corregirla).
-  const { pestanas } = await repo.infoArchivo();
-  if (pestanas.length === 0) return null;
-  const archivadas = (await repo.listarGuiasArchivadas(pestanas)).filter(
-    (g) =>
-      g.numero_guia === numeroGuia &&
-      (!fechaCreacion || Date.parse(g.fecha_creacion) === Date.parse(fechaCreacion)),
-  );
+  if (activa || fechaCreacion) return activa || null;
+  const archivadas = (await enArchivo()).filter((g) => g.numero_guia === numeroGuia);
   if (archivadas.length === 0) return null;
   return archivadas.reduce((a, b) =>
     Date.parse(b.fecha_creacion) > Date.parse(a.fecha_creacion) ? b : a,

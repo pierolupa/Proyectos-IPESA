@@ -1135,6 +1135,28 @@ describe('foto de la entrega', () => {
     expect(res.body.foto_entrega_url).toBe('https://blob/entregas/X.jpg');
   });
 
+  it('la de una entrega archivada, aunque la guía siga en la hoja con otro registro', async () => {
+    // Primero se rechazó (sigue en "Guias", sin foto) y después se entregó.
+    const rechazo = guia({
+      numero_guia: 'T001-1', estado: ESTADOS.RECHAZADO, foto_entrega_url: '',
+      fecha_creacion: '2026-10-20T13:48:33.603Z',
+    });
+    repo.listarGuias.mockResolvedValue([rechazo]);
+    repo.buscarPorNumero.mockResolvedValue(rechazo);
+    repo.infoArchivo.mockResolvedValue({ pestanas: ['Guías 2026'], ultima: Date.now() });
+    repo.listarGuiasArchivadas.mockResolvedValue([guia({
+      numero_guia: 'T001-1', foto_entrega_url: 'drive:entrega',
+      fecha_creacion: '2026-10-20T14:09:39.556Z', _archivo: 'Guías 2026',
+    })]);
+    fotos.enviarFoto.mockImplementation(async (_url, res) => res.send('foto'));
+
+    const res = await request(app)
+      .get('/guias/T001-1/foto')
+      .query({ fechaCreacion: '2026-10-20T14:09:39.556Z' });
+    expect(res.status).toBe(200);
+    expect(fotos.enviarFoto).toHaveBeenCalledWith('drive:entrega', expect.anything());
+  });
+
   it('sirve la foto guardada y da 404 si la guía no tiene foto', async () => {
     repo.buscarPorNumero.mockResolvedValue(guia({ foto_entrega_url: 'https://blob/e.jpg' }));
     fotos.enviarFoto.mockImplementation((_url, res) => res.type('image/jpeg').send('x'));
